@@ -212,15 +212,73 @@ async function appendBroadcastLog(log: BroadcastLogItem) {
 }
 
 /**
- * Wraps rich body HTML in college branding and standard email styles
+ * Wraps rich body HTML in college branding and standard email styles.
+ * Supports customizable top bar templates (Royal Navy, Minimal White, Urgent Crimson, Emerald Green, or None).
+ * Prevents duplicate headers if the body already contains custom branding or standalone HTML.
  */
 export async function wrapWithCollegeBranding(
   bodyHtml: string,
-  options?: { title?: string; preheader?: string }
+  options?: {
+    title?: string;
+    preheader?: string;
+    headerStyle?: "royal_navy" | "minimal_white" | "urgent_crimson" | "emerald_green" | "none" | string;
+  }
 ): Promise<string> {
   const branding = await getBrandingSettings();
   const title = options?.title || branding.collegeName || "Hedayet Rashida Memorial Degree College (HRMDC)";
   const preheader = options?.preheader || "";
+  const headerStyle = options?.headerStyle || "royal_navy";
+
+  // If the provided HTML is already a complete standalone HTML document, return it directly
+  if (bodyHtml.includes("<!DOCTYPE") || bodyHtml.includes("<html")) {
+    return bodyHtml.trim();
+  }
+
+  // Check if bodyHtml already contains a branded header banner or the college logo
+  const alreadyHasHeader =
+    headerStyle === "none" ||
+    (branding.logoUrl && bodyHtml.includes(branding.logoUrl)) ||
+    bodyHtml.includes("Official Campus Communication") ||
+    bodyHtml.includes("Official Notice") ||
+    bodyHtml.includes("data-email-header");
+
+  let headerHtml = "";
+  if (!alreadyHasHeader) {
+    if (headerStyle === "minimal_white") {
+      headerHtml = `
+    <!-- College Header (Minimal White Style) -->
+    <div style="background: #ffffff; border-bottom: 2px solid #e2e8f0; padding: 22px 20px; text-align: center; color: #0f172a;">
+      ${branding.logoUrl ? `<img src="${branding.logoUrl}" alt="${branding.collegeName}" style="height: 48px; width: 48px; border-radius: 50%; object-fit: cover; margin-bottom: 8px; border: 1px solid #cbd5e1; display: inline-block;" />` : ""}
+      <h1 style="margin: 0; font-size: 19px; font-weight: 800; letter-spacing: -0.01em; color: #0f172a;">${branding.collegeName}</h1>
+      <p style="margin: 3px 0 0; font-size: 11px; color: #64748b; letter-spacing: 0.05em; text-transform: uppercase;">Official Campus Communication</p>
+    </div>`;
+    } else if (headerStyle === "urgent_crimson") {
+      headerHtml = `
+    <!-- College Header (Urgent Crimson Alert Style) -->
+    <div style="background: linear-gradient(135deg, #991b1b 0%, #b91c1c 100%); padding: 24px 20px; text-align: center; color: #ffffff;">
+      ${branding.logoUrl ? `<img src="${branding.logoUrl}" alt="${branding.collegeName}" style="height: 50px; width: 50px; border-radius: 50%; object-fit: cover; margin-bottom: 8px; border: 2px solid rgba(255,255,255,0.6); display: inline-block;" />` : ""}
+      <h1 style="margin: 0; font-size: 19px; font-weight: 800; letter-spacing: -0.01em; color: #ffffff;">${branding.collegeName}</h1>
+      <p style="margin: 4px 0 0; font-size: 11px; color: #fecdd3; letter-spacing: 0.06em; text-transform: uppercase;">🚨 Urgent Administrative Circular</p>
+    </div>`;
+    } else if (headerStyle === "emerald_green") {
+      headerHtml = `
+    <!-- College Header (Academic Emerald Style) -->
+    <div style="background: linear-gradient(135deg, #064e3b 0%, #065f46 100%); padding: 24px 20px; text-align: center; color: #ffffff;">
+      ${branding.logoUrl ? `<img src="${branding.logoUrl}" alt="${branding.collegeName}" style="height: 50px; width: 50px; border-radius: 50%; object-fit: cover; margin-bottom: 8px; border: 2px solid rgba(255,255,255,0.6); display: inline-block;" />` : ""}
+      <h1 style="margin: 0; font-size: 19px; font-weight: 800; letter-spacing: -0.01em; color: #ffffff;">${branding.collegeName}</h1>
+      <p style="margin: 4px 0 0; font-size: 11px; color: #a7f3d0; letter-spacing: 0.06em; text-transform: uppercase;">📜 Academic Affairs Notice</p>
+    </div>`;
+    } else {
+      // Default: Royal Navy
+      headerHtml = `
+    <!-- College Header (Royal Navy Style) -->
+    <div style="background: linear-gradient(135deg, #1e3a8a 0%, #1e40af 100%); padding: 24px 20px; text-align: center; color: #ffffff;">
+      ${branding.logoUrl ? `<img src="${branding.logoUrl}" alt="${branding.collegeName}" style="height: 52px; width: 52px; border-radius: 50%; object-fit: cover; margin-bottom: 8px; border: 2px solid rgba(255,255,255,0.5); display: inline-block;" />` : ""}
+      <h1 style="margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -0.02em; color: #ffffff;">${branding.collegeName}</h1>
+      <p style="margin: 4px 0 0; font-size: 12px; color: #93c5fd; letter-spacing: 0.05em; text-transform: uppercase;">Official Campus Communication</p>
+    </div>`;
+    }
+  }
 
   return `
 <!DOCTYPE html>
@@ -245,24 +303,18 @@ export async function wrapWithCollegeBranding(
 <body style="margin: 0; padding: 0; background-color: #f3f4f6; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased;">
   ${preheader ? `<div style="display:none;font-size:1px;color:#333333;line-height:1px;max-height:0px;max-width:0px;opacity:0;overflow:hidden;">${preheader}</div>` : ""}
   
-  <div style="max-width: 640px; margin: 30px auto; background: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.06); border: 1px solid #e5e7eb;">
-    
-    <!-- College Header -->
-    <div style="background: linear-gradient(135deg, #1e3a8a 0%, #1e40af 100%); padding: 24px; text-align: center; color: #ffffff;">
-      ${branding.logoUrl ? `<img src="${branding.logoUrl}" alt="${branding.collegeName}" style="height: 52px; width: 52px; border-radius: 50%; object-fit: cover; margin-bottom: 8px; border: 2px solid rgba(255,255,255,0.4);" />` : ""}
-      <h1 style="margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -0.02em; color: #ffffff;">${branding.collegeName}</h1>
-      <p style="margin: 4px 0 0; font-size: 12px; color: #93c5fd; letter-spacing: 0.05em; text-transform: uppercase;">Official Campus Communication</p>
-    </div>
+  <div style="max-width: 640px; margin: 24px auto; background: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.06); border: 1px solid #e5e7eb;">
+    ${headerHtml}
 
     <!-- Main Content -->
-    <div style="padding: 32px 28px; color: #1f2937; font-size: 15px; line-height: 1.6;">
+    <div style="padding: 28px 24px; color: #1f2937; font-size: 15px; line-height: 1.6;">
       ${bodyHtml}
     </div>
 
     <!-- Footer -->
     <div style="background-color: #f9fafb; padding: 20px 24px; text-align: center; border-top: 1px solid #f3f4f6; color: #6b7280; font-size: 12px;">
-      <p style="margin: 0 0 6px; font-weight: 600; color: #374151;">${branding.collegeName}</p>
-      <p style="margin: 0; font-size: 11px;">EIIN: ${branding.eiin || "134250"} • College Code: ${branding.collegeCode || "1082"}</p>
+      <p style="margin: 0 0 4px; font-weight: 600; color: #374151;">${branding.collegeName}</p>
+      <p style="margin: 0; font-size: 11px;">EIIN: ${branding.eiin || "108386"} • College Code: ${branding.collegeCode || "DB-1043, NU-6633"}</p>
       <p style="margin: 8px 0 0; font-size: 11px; color: #9ca3af;">This is an official administrative notice. You received this email as an enrolled student or faculty member.</p>
     </div>
   </div>
@@ -306,6 +358,7 @@ export async function sendCustomEmailAction(
 
     const subject = (formData.get("subject") as string)?.trim();
     const rawHtml = (formData.get("html_content") as string) || "";
+    const headerStyle = (formData.get("header_style") as string) || "royal_navy";
 
     if (!subject) {
       return { success: false, error: "Please enter an email subject." };
@@ -361,7 +414,7 @@ export async function sendCustomEmailAction(
     }
 
     // 3. Wrap email with college branding
-    const finalHtml = await wrapWithCollegeBranding(rawHtml, { title: subject });
+    const finalHtml = await wrapWithCollegeBranding(rawHtml, { title: subject, headerStyle });
 
     // 4. Send via Brevo
     const result = await sendBrevoEmail({

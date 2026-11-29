@@ -296,15 +296,6 @@ export default function AiEmailGenerator({
                       <div>📅 <strong>Date:</strong> Upcoming Academic Session</div>
                       <div>⏰ <strong>Time:</strong> 09:00 AM Sharp</div>
                     </div>
-
-                    <div className="pt-1 text-center">
-                      <span
-                        style={{ backgroundColor: activeTemplate.primaryColor }}
-                        className="inline-block rounded-lg px-4 py-1.5 text-[11px] font-bold text-white shadow-2xs"
-                      >
-                        Action Button &rarr;
-                      </span>
-                    </div>
                   </div>
 
                   {/* Footer */}

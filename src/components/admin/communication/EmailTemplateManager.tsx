@@ -1,7 +1,11 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import type { EmailTemplateItem } from "@/features/communication/ai-types";
+import {
+  type EmailTemplateItem,
+  defaultBuiltInTemplates,
+  renderEmailTemplateHtml,
+} from "@/features/communication/ai-types";
 import {
   saveEmailTemplateAction,
   deleteEmailTemplateAction,
@@ -26,7 +30,9 @@ export default function EmailTemplateManager({
     initialTemplates[0] || null
   );
   const [previewDevice, setPreviewDevice] = useState<"desktop" | "mobile">("desktop");
+  const [previewViewMode, setPreviewViewMode] = useState<"render" | "code">("render");
   const [isEditing, setIsEditing] = useState(false);
+  const [editorTab, setEditorTab] = useState<"visual" | "html">("visual");
   const [editingTemplate, setEditingTemplate] = useState<Partial<EmailTemplateItem> | null>(
     null
   );
@@ -40,27 +46,51 @@ export default function EmailTemplateManager({
     setTimeout(() => setToast(null), 3500);
   };
 
+  const getDefaultHtmlForStyle = (primary = "#1e3a8a", badge = "OFFICIAL NOTICE") => `
+<div style="background-color: #f8fafc; padding: 20px 10px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+  <div style="max-width: 600px; margin: 0 auto; background-color: #ffffff; border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0; box-shadow: 0 4px 12px rgba(0,0,0,0.05);">
+    <div style="background: ${primary}; padding: 24px; text-align: center; color: #ffffff;">
+      <span style="display: inline-block; padding: 4px 12px; border-radius: 9999px; font-size: 11px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; background-color: rgba(255,255,255,0.2); color: #ffffff; border: 1px solid rgba(255,255,255,0.3); margin-bottom: 8px;">{{BADGE}}</span>
+      <h1 style="margin: 0; font-size: 20px; font-weight: 800; color: #ffffff; line-height: 1.3;">{{TITLE}}</h1>
+    </div>
+    <div style="padding: 28px 24px; color: #334155; font-size: 15px; line-height: 1.7;">
+      {{CONTENT}}
+    </div>
+    <div style="background-color: #f8fafc; padding: 18px 24px; text-align: center; border-top: 1px solid #e2e8f0; color: #64748b; font-size: 12px;">
+      <p style="margin: 0; font-weight: 600; color: #1e293b;">Office of Administration &middot; {{COLLEGE_NAME}}</p>
+      <p style="margin: 4px 0 0; font-size: 11px;">Official institutional circular delivered via campus network.</p>
+    </div>
+  </div>
+</div>`.trim();
+
   const handleCreateNew = () => {
     setEditingTemplate({
       id: `custom-tpl-${Date.now()}`,
-      name: "New Custom Email Template",
+      name: "New Custom HTML Template",
       category: "custom",
       badgeLabel: "OFFICIAL NOTICE",
       primaryColor: "#1e3a8a",
       accentColor: "#c5a46d",
-      description: "Custom email template style with responsive layout for phone and PC.",
+      description: "Direct custom HTML template with responsive layout for phone and PC.",
       sampleSubject: "Important Announcement: Event Schedule & Instructions",
       sampleBody:
-        "Please note the following important schedule details for the upcoming session...",
+        "Please note the following important schedule details for the upcoming academic session...",
+      htmlTemplate: getDefaultHtmlForStyle("#1e3a8a", "OFFICIAL NOTICE"),
       aiPromptInstructions:
-        "Render with clean card sections, prominent action buttons, and clear bullet points.",
+        "Render with clean card sections and clear bullet points without fabricating extra details.",
       isBuiltIn: false,
     });
+    setEditorTab("html"); // Open directly to HTML editor tab
     setIsEditing(true);
   };
 
   const handleEdit = (tpl: EmailTemplateItem) => {
-    setEditingTemplate({ ...tpl });
+    const fallbackHtml =
+      tpl.htmlTemplate ||
+      defaultBuiltInTemplates.find((d) => d.id === tpl.id)?.htmlTemplate ||
+      getDefaultHtmlForStyle(tpl.primaryColor, tpl.badgeLabel);
+
+    setEditingTemplate({ ...tpl, htmlTemplate: fallbackHtml });
     setIsEditing(true);
   };
 
@@ -80,6 +110,9 @@ export default function EmailTemplateManager({
       description: editingTemplate.description?.trim() || "",
       sampleSubject: editingTemplate.sampleSubject?.trim() || "Official Announcement",
       sampleBody: editingTemplate.sampleBody?.trim() || "",
+      htmlTemplate:
+        editingTemplate.htmlTemplate?.trim() ||
+        getDefaultHtmlForStyle(editingTemplate.primaryColor, editingTemplate.badgeLabel),
       aiPromptInstructions: editingTemplate.aiPromptInstructions?.trim() || "",
       isBuiltIn: editingTemplate.isBuiltIn ?? false,
     };
@@ -139,6 +172,15 @@ export default function EmailTemplateManager({
     });
   };
 
+  const insertPlaceholderTag = (tag: string) => {
+    if (!editingTemplate) return;
+    const current = editingTemplate.htmlTemplate || "";
+    setEditingTemplate({
+      ...editingTemplate,
+      htmlTemplate: current + tag,
+    });
+  };
+
   const quickColorPresets = [
     { label: "Navy & Gold", primary: "#1e3a8a", accent: "#c5a46d" },
     { label: "Crimson Alert", primary: "#b91c1c", accent: "#fee2e2" },
@@ -147,6 +189,23 @@ export default function EmailTemplateManager({
     { label: "Slate Minimal", primary: "#0f172a", accent: "#0284c7" },
     { label: "Teal Modern", primary: "#0d9488", accent: "#ccfbf1" },
   ];
+
+  // Prepare rendered preview HTML for the selected template
+  const activeTplForPreview = isEditing && editingTemplate ? (editingTemplate as EmailTemplateItem) : selectedTemplate;
+  const renderedHtml = activeTplForPreview
+    ? renderEmailTemplateHtml(
+        activeTplForPreview.htmlTemplate ||
+          defaultBuiltInTemplates.find((d) => d.id === activeTplForPreview.id)?.htmlTemplate ||
+          getDefaultHtmlForStyle(activeTplForPreview.primaryColor, activeTplForPreview.badgeLabel),
+        {
+          title: activeTplForPreview.sampleSubject || "Official Campus Notice & Schedule",
+          content: `<p>${(activeTplForPreview.sampleBody || "This is an official announcement from the administration. Regular class attendance is mandatory for all students.").replace(/\n\n/g, "</p><p>").replace(/\n/g, "<br/>")}</p>`,
+          badge: activeTplForPreview.badgeLabel || "OFFICIAL NOTICE",
+          collegeName,
+          logoUrl,
+        }
+      )
+    : "";
 
   return (
     <div className="space-y-6 max-w-6xl">
@@ -173,7 +232,7 @@ export default function EmailTemplateManager({
             </h2>
           </div>
           <p className="text-xs text-gray-500 mt-0.5">
-            Manage stunning, 100% phone & PC responsive email templates. The AI uses these styles to format raw text drafts.
+            Directly customize, edit, and save full HTML email templates. You can edit existing template HTML code or create new templates from scratch.
           </p>
         </div>
 
@@ -193,7 +252,7 @@ export default function EmailTemplateManager({
             className="rounded-xl bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 text-xs font-bold shadow-xs transition flex items-center gap-1.5 cursor-pointer"
           >
             <span>➕</span>
-            <span>Add New Template</span>
+            <span>Create Custom HTML Template</span>
           </button>
         </div>
       </div>
@@ -205,9 +264,37 @@ export default function EmailTemplateManager({
             <div className="flex items-center gap-2">
               <span className="text-lg">✏️</span>
               <h3 className="text-sm font-bold text-gray-900">
-                {editingTemplate.isBuiltIn ? "Customize Template Style" : "Create / Edit Template"}
+                {editingTemplate.isBuiltIn ? "Customize Template HTML & Style" : "Create / Edit HTML Template"}
               </h3>
             </div>
+
+            {/* Editor Mode Tabs */}
+            <div className="flex items-center bg-gray-100 p-0.5 rounded-lg border border-gray-200 text-xs">
+              <button
+                type="button"
+                onClick={() => setEditorTab("visual")}
+                className={`px-3 py-1 font-bold rounded-md transition ${
+                  editorTab === "visual"
+                    ? "bg-white text-blue-700 shadow-2xs"
+                    : "text-gray-600 hover:text-gray-900"
+                }`}
+              >
+                🎨 Visual / Colors
+              </button>
+              <button
+                type="button"
+                onClick={() => setEditorTab("html")}
+                className={`px-3 py-1 font-mono font-bold rounded-md transition flex items-center gap-1 ${
+                  editorTab === "html"
+                    ? "bg-blue-600 text-white shadow-2xs"
+                    : "text-gray-600 hover:text-gray-900"
+                }`}
+              >
+                <span>&lt;/&gt;</span>
+                <span>HTML Code Editor</span>
+              </button>
+            </div>
+
             <button
               type="button"
               onClick={() => {
@@ -220,153 +307,227 @@ export default function EmailTemplateManager({
             </button>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">
-                Template Name <span className="text-rose-500">*</span>
-              </label>
-              <input
-                type="text"
-                value={editingTemplate.name || ""}
-                onChange={(e) =>
-                  setEditingTemplate({ ...editingTemplate, name: e.target.value })
-                }
-                placeholder="e.g. 🏆 Annual Sports Day Notice"
-                className="w-full rounded-xl border border-gray-300 px-3 py-2 text-xs text-gray-900 font-semibold focus:border-blue-500 focus:outline-none"
-              />
-            </div>
+          {/* TAB 1: VISUAL SETTINGS */}
+          {editorTab === "visual" && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">
+                    Template Name <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={editingTemplate.name || ""}
+                    onChange={(e) =>
+                      setEditingTemplate({ ...editingTemplate, name: e.target.value })
+                    }
+                    placeholder="e.g. 🏆 Annual Sports Day Notice"
+                    className="w-full rounded-xl border border-gray-300 px-3 py-2 text-xs text-gray-900 font-semibold focus:border-blue-500 focus:outline-none"
+                  />
+                </div>
 
-            <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">
-                Badge Tag Text
-              </label>
-              <input
-                type="text"
-                value={editingTemplate.badgeLabel || ""}
-                onChange={(e) =>
-                  setEditingTemplate({ ...editingTemplate, badgeLabel: e.target.value })
-                }
-                placeholder="e.g. OFFICIAL NOTICE, SPORTS FEST 2026"
-                className="w-full rounded-xl border border-gray-300 px-3 py-2 text-xs font-mono text-gray-900 focus:border-blue-500 focus:outline-none"
-              />
-            </div>
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">
+                    Badge Tag Text
+                  </label>
+                  <input
+                    type="text"
+                    value={editingTemplate.badgeLabel || ""}
+                    onChange={(e) =>
+                      setEditingTemplate({ ...editingTemplate, badgeLabel: e.target.value })
+                    }
+                    placeholder="e.g. OFFICIAL NOTICE, SPORTS FEST 2026"
+                    className="w-full rounded-xl border border-gray-300 px-3 py-2 text-xs font-mono text-gray-900 focus:border-blue-500 focus:outline-none"
+                  />
+                </div>
 
-            <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">
-                Primary Brand Color (Banner & Buttons)
-              </label>
-              <div className="flex items-center gap-2">
-                <input
-                  type="color"
-                  value={editingTemplate.primaryColor || "#1e3a8a"}
-                  onChange={(e) =>
-                    setEditingTemplate({ ...editingTemplate, primaryColor: e.target.value })
-                  }
-                  className="h-9 w-12 rounded-lg border border-gray-300 p-0.5 cursor-pointer"
-                />
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">
+                    Primary Brand Color (Banner & Accents)
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="color"
+                      value={editingTemplate.primaryColor || "#1e3a8a"}
+                      onChange={(e) =>
+                        setEditingTemplate({ ...editingTemplate, primaryColor: e.target.value })
+                      }
+                      className="h-9 w-12 rounded-lg border border-gray-300 p-0.5 cursor-pointer"
+                    />
+                    <input
+                      type="text"
+                      value={editingTemplate.primaryColor || "#1e3a8a"}
+                      onChange={(e) =>
+                        setEditingTemplate({ ...editingTemplate, primaryColor: e.target.value })
+                      }
+                      className="flex-1 rounded-xl border border-gray-300 px-3 py-2 text-xs font-mono text-gray-900 focus:border-blue-500 focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-gray-700 mb-1">
+                    Accent / Border Highlight Color
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="color"
+                      value={editingTemplate.accentColor || "#c5a46d"}
+                      onChange={(e) =>
+                        setEditingTemplate({ ...editingTemplate, accentColor: e.target.value })
+                      }
+                      className="h-9 w-12 rounded-lg border border-gray-300 p-0.5 cursor-pointer"
+                    />
+                    <input
+                      type="text"
+                      value={editingTemplate.accentColor || "#c5a46d"}
+                      onChange={(e) =>
+                        setEditingTemplate({ ...editingTemplate, accentColor: e.target.value })
+                      }
+                      className="flex-1 rounded-xl border border-gray-300 px-3 py-2 text-xs font-mono text-gray-900 focus:border-blue-500 focus:outline-none"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Quick presets */}
+              <div>
+                <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-1.5">
+                  Quick Color Combinations:
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  {quickColorPresets.map((preset, i) => (
+                    <button
+                      key={i}
+                      type="button"
+                      onClick={() =>
+                        setEditingTemplate({
+                          ...editingTemplate,
+                          primaryColor: preset.primary,
+                          accentColor: preset.accent,
+                        })
+                      }
+                      className="flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-2.5 py-1 text-xs hover:border-blue-400 cursor-pointer shadow-2xs"
+                    >
+                      <span
+                        className="h-3 w-3 rounded-full border border-black/10"
+                        style={{ backgroundColor: preset.primary }}
+                      />
+                      <span
+                        className="h-3 w-3 rounded-full border border-black/10"
+                        style={{ backgroundColor: preset.accent }}
+                      />
+                      <span className="text-gray-700 font-medium">{preset.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">
+                  Description & Usage
+                </label>
                 <input
                   type="text"
-                  value={editingTemplate.primaryColor || "#1e3a8a"}
+                  value={editingTemplate.description || ""}
                   onChange={(e) =>
-                    setEditingTemplate({ ...editingTemplate, primaryColor: e.target.value })
+                    setEditingTemplate({ ...editingTemplate, description: e.target.value })
                   }
-                  className="flex-1 rounded-xl border border-gray-300 px-3 py-2 text-xs font-mono text-gray-900 focus:border-blue-500 focus:outline-none"
+                  placeholder="e.g. Formal gold and navy theme for term end examinations and holiday circulars."
+                  className="w-full rounded-xl border border-gray-300 px-3 py-2 text-xs text-gray-900 focus:border-blue-500 focus:outline-none"
                 />
               </div>
-            </div>
 
-            <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">
-                Accent / Border Highlight Color
-              </label>
-              <div className="flex items-center gap-2">
-                <input
-                  type="color"
-                  value={editingTemplate.accentColor || "#c5a46d"}
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">
+                  AI Generation Guidelines for this Style
+                </label>
+                <textarea
+                  rows={2}
+                  value={editingTemplate.aiPromptInstructions || ""}
                   onChange={(e) =>
-                    setEditingTemplate({ ...editingTemplate, accentColor: e.target.value })
-                  }
-                  className="h-9 w-12 rounded-lg border border-gray-300 p-0.5 cursor-pointer"
-                />
-                <input
-                  type="text"
-                  value={editingTemplate.accentColor || "#c5a46d"}
-                  onChange={(e) =>
-                    setEditingTemplate({ ...editingTemplate, accentColor: e.target.value })
-                  }
-                  className="flex-1 rounded-xl border border-gray-300 px-3 py-2 text-xs font-mono text-gray-900 focus:border-blue-500 focus:outline-none"
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* Quick presets */}
-          <div>
-            <label className="block text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-1.5">
-              Quick Color Combinations:
-            </label>
-            <div className="flex flex-wrap gap-2">
-              {quickColorPresets.map((preset, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  onClick={() =>
                     setEditingTemplate({
                       ...editingTemplate,
-                      primaryColor: preset.primary,
-                      accentColor: preset.accent,
+                      aiPromptInstructions: e.target.value,
                     })
                   }
-                  className="flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-2.5 py-1 text-xs hover:border-blue-400 cursor-pointer shadow-2xs"
-                >
-                  <span
-                    className="h-3 w-3 rounded-full border border-black/10"
-                    style={{ backgroundColor: preset.primary }}
-                  />
-                  <span
-                    className="h-3 w-3 rounded-full border border-black/10"
-                    style={{ backgroundColor: preset.accent }}
-                  />
-                  <span className="text-gray-700 font-medium">{preset.label}</span>
-                </button>
-              ))}
+                  placeholder="e.g. Render with prominent alert icons, emphasize strict deadlines, and avoid unnecessary filler."
+                  className="w-full rounded-xl border border-gray-300 p-3 text-xs text-gray-900 focus:border-blue-500 focus:outline-none leading-relaxed"
+                />
+              </div>
             </div>
-          </div>
+          )}
 
-          <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">
-              Description & Usage
-            </label>
-            <input
-              type="text"
-              value={editingTemplate.description || ""}
-              onChange={(e) =>
-                setEditingTemplate({ ...editingTemplate, description: e.target.value })
-              }
-              placeholder="e.g. Formal gold and navy theme for term end examinations and holiday circulars."
-              className="w-full rounded-xl border border-gray-300 px-3 py-2 text-xs text-gray-900 focus:border-blue-500 focus:outline-none"
-            />
-          </div>
+          {/* TAB 2: HTML TEMPLATE CODE EDITOR */}
+          {editorTab === "html" && (
+            <div className="space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 bg-gray-50 p-2.5 rounded-xl border border-gray-200">
+                <span className="text-xs font-bold text-gray-700">
+                  ⚡ Quick Placeholders (Click to insert at bottom):
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    { label: "{{TITLE}}", val: "{{TITLE}}" },
+                    { label: "{{CONTENT}}", val: "{{CONTENT}}" },
+                    { label: "{{BADGE}}", val: "{{BADGE}}" },
+                    { label: "{{COLLEGE_NAME}}", val: "{{COLLEGE_NAME}}" },
+                    { label: "{{DATE}}", val: "{{DATE}}" },
+                    {
+                      label: "+ Highlight Card",
+                      val: `\n<div style="background-color: #f8fafc; border-left: 4px solid #1e40af; border-radius: 6px; padding: 14px 18px; margin: 18px 0; font-size: 14px; color: #1e293b;">\n  <strong>📌 Important Note:</strong> Details here...\n</div>`,
+                    },
+                  ].map((btn, i) => (
+                    <button
+                      key={i}
+                      type="button"
+                      onClick={() => insertPlaceholderTag(btn.val)}
+                      className="px-2 py-0.5 rounded border border-gray-300 bg-white hover:bg-blue-50 text-[11px] font-mono font-bold text-gray-800 shadow-2xs"
+                    >
+                      {btn.label}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setEditingTemplate({
+                        ...editingTemplate,
+                        htmlTemplate: getDefaultHtmlForStyle(
+                          editingTemplate.primaryColor,
+                          editingTemplate.badgeLabel
+                        ),
+                      })
+                    }
+                    className="px-2 py-0.5 rounded border border-amber-300 bg-amber-50 hover:bg-amber-100 text-[11px] font-bold text-amber-800"
+                  >
+                    Reset to Standard HTML
+                  </button>
+                </div>
+              </div>
 
-          <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">
-              AI Generation Instructions for this Template
-            </label>
-            <textarea
-              rows={3}
-              value={editingTemplate.aiPromptInstructions || ""}
-              onChange={(e) =>
-                setEditingTemplate({
-                  ...editingTemplate,
-                  aiPromptInstructions: e.target.value,
-                })
-              }
-              placeholder="e.g. Render with prominent alert icons, emphasize strict deadlines in amber callout cards, and include a centered download button."
-              className="w-full rounded-xl border border-gray-300 p-3 text-xs text-gray-900 focus:border-blue-500 focus:outline-none leading-relaxed"
-            />
-          </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">
+                  Full Template HTML Source Code:
+                </label>
+                <textarea
+                  rows={14}
+                  value={editingTemplate.htmlTemplate || ""}
+                  onChange={(e) =>
+                    setEditingTemplate({
+                      ...editingTemplate,
+                      htmlTemplate: e.target.value,
+                    })
+                  }
+                  className="w-full p-4 font-mono text-xs text-green-400 bg-gray-950 rounded-xl border border-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500 leading-relaxed shadow-inner"
+                  placeholder="Paste or write your responsive HTML email template here..."
+                />
+                <p className="text-[11px] text-gray-500 mt-1">
+                  💡 Tips: Use <code className="bg-gray-100 px-1 py-0.5 rounded font-mono text-indigo-700">{"{{TITLE}}"}</code> for the headline and <code className="bg-gray-100 px-1 py-0.5 rounded font-mono text-indigo-700">{"{{CONTENT}}"}</code> where the email body paragraphs belong. All changes render live in the preview on the right!
+                </p>
+              </div>
+            </div>
+          )}
 
-          <div className="flex items-center justify-end gap-2 pt-2 border-t">
+          <div className="flex items-center justify-end gap-2 pt-3 border-t">
             <button
               type="button"
               onClick={() => {
@@ -381,9 +542,10 @@ export default function EmailTemplateManager({
               type="button"
               onClick={handleSave}
               disabled={isPending}
-              className="rounded-xl bg-blue-600 hover:bg-blue-700 text-white px-5 py-2 text-xs font-bold shadow-xs cursor-pointer"
+              className="rounded-xl bg-blue-600 hover:bg-blue-700 text-white px-5 py-2 text-xs font-bold shadow-xs cursor-pointer flex items-center gap-1.5"
             >
-              {isPending ? "Saving..." : "Save Template"}
+              <span>💾</span>
+              <span>{isPending ? "Saving..." : "Save Template"}</span>
             </button>
           </div>
         </div>
@@ -430,9 +592,13 @@ export default function EmailTemplateManager({
                       >
                         {tpl.badgeLabel}
                       </span>
-                      {tpl.isBuiltIn && (
+                      {tpl.isBuiltIn ? (
                         <span className="rounded-full bg-gray-100 text-gray-600 px-1.5 py-0.2 text-[8px] font-bold">
                           Built-in
+                        </span>
+                      ) : (
+                        <span className="rounded-full bg-emerald-100 text-emerald-800 px-1.5 py-0.2 text-[8px] font-bold">
+                          Custom HTML
                         </span>
                       )}
                     </div>
@@ -452,7 +618,7 @@ export default function EmailTemplateManager({
                         }}
                         className="rounded-lg bg-white border border-gray-200 hover:bg-gray-50 px-2 py-1 text-[11px] font-bold text-gray-700 shadow-2xs transition"
                       >
-                        ✏️ Edit
+                        ✏️ Edit HTML / Style
                       </button>
                       {!tpl.isBuiltIn && (
                         <button
@@ -475,9 +641,10 @@ export default function EmailTemplateManager({
                           e.stopPropagation();
                           onSelectTemplateForCompose(tpl);
                         }}
-                        className="rounded-lg bg-blue-600 hover:bg-blue-700 text-white px-2.5 py-1 text-[11px] font-bold shadow-2xs transition"
+                        className="rounded-lg bg-blue-600 hover:bg-blue-700 text-white px-2.5 py-1 text-[11px] font-bold shadow-2xs transition flex items-center gap-1"
                       >
-                        Use for Compose &rarr;
+                        <span>Use in Compose</span>
+                        <span>&rarr;</span>
                       </button>
                     )}
                   </div>
@@ -487,168 +654,93 @@ export default function EmailTemplateManager({
           </div>
         </div>
 
-        {/* Live Example Preview Column (Switchable Phone & PC) */}
+        {/* Live Example Preview Column (Switchable Phone & PC & Code/Render) */}
         <div className="lg:col-span-7 space-y-3">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="text-xs font-bold text-gray-700 uppercase tracking-wide">
-              Live Example Preview: {selectedTemplate?.name || "Select a style"}
+              Live Preview: {activeTplForPreview?.name || "Select a template"}
             </div>
 
-            {/* Device Toggle */}
-            <div className="flex items-center bg-gray-100 rounded-xl p-0.5 border border-gray-200 shadow-2xs">
-              <button
-                type="button"
-                onClick={() => setPreviewDevice("desktop")}
-                className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
-                  previewDevice === "desktop"
-                    ? "bg-white text-gray-900 shadow-xs"
-                    : "text-gray-500 hover:text-gray-700"
-                }`}
-              >
-                <span>💻</span>
-                <span>PC View</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setPreviewDevice("mobile")}
-                className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
-                  previewDevice === "mobile"
-                    ? "bg-white text-gray-900 shadow-xs"
-                    : "text-gray-500 hover:text-gray-700"
-                }`}
-              >
-                <span>📱</span>
-                <span>Phone View</span>
-              </button>
+            <div className="flex items-center gap-2">
+              {/* Code vs Render Toggle */}
+              <div className="flex items-center bg-gray-100 rounded-xl p-0.5 border border-gray-200 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setPreviewViewMode("render")}
+                  className={`px-2.5 py-1 rounded-lg font-bold transition ${
+                    previewViewMode === "render"
+                      ? "bg-white text-gray-900 shadow-xs"
+                      : "text-gray-500 hover:text-gray-700"
+                  }`}
+                >
+                  👁️ Preview
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPreviewViewMode("code")}
+                  className={`px-2.5 py-1 rounded-lg font-mono font-bold transition ${
+                    previewViewMode === "code"
+                      ? "bg-white text-gray-900 shadow-xs"
+                      : "text-gray-500 hover:text-gray-700"
+                  }`}
+                >
+                  &lt;/&gt; Code
+                </button>
+              </div>
+
+              {/* Device Toggle */}
+              <div className="flex items-center bg-gray-100 rounded-xl p-0.5 border border-gray-200 shadow-2xs">
+                <button
+                  type="button"
+                  onClick={() => setPreviewDevice("desktop")}
+                  className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
+                    previewDevice === "desktop"
+                      ? "bg-white text-gray-900 shadow-xs"
+                      : "text-gray-500 hover:text-gray-700"
+                  }`}
+                >
+                  <span>💻</span>
+                  <span>PC</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPreviewDevice("mobile")}
+                  className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
+                    previewDevice === "mobile"
+                      ? "bg-white text-gray-900 shadow-xs"
+                      : "text-gray-500 hover:text-gray-700"
+                  }`}
+                >
+                  <span>📱</span>
+                  <span>Phone</span>
+                </button>
+              </div>
             </div>
           </div>
 
-          {selectedTemplate ? (
+          {activeTplForPreview ? (
             <div
               className={`rounded-2xl border border-gray-300 bg-gray-100 p-4 transition-all mx-auto flex justify-center shadow-inner ${
                 previewDevice === "mobile" ? "max-w-[390px]" : "w-full"
               }`}
             >
-              {/* Responsive Mockup Container */}
-              <div
-                className={`w-full bg-white rounded-xl overflow-hidden shadow-md border border-gray-200 transition-all ${
-                  previewDevice === "mobile" ? "max-w-[360px]" : "max-w-[580px]"
-                }`}
-              >
-                {/* Header Banner */}
+              {previewViewMode === "code" ? (
+                <div className="w-full bg-gray-950 text-green-400 p-4 rounded-xl font-mono text-xs overflow-x-auto max-h-[500px]">
+                  <pre>{activeTplForPreview.htmlTemplate || getDefaultHtmlForStyle(activeTplForPreview.primaryColor, activeTplForPreview.badgeLabel)}</pre>
+                </div>
+              ) : (
+                /* Responsive Mockup Container */
                 <div
-                  style={{
-                    backgroundColor: selectedTemplate.primaryColor,
-                    padding: previewDevice === "mobile" ? "20px 16px" : "28px 24px",
-                  }}
-                  className="text-white text-center"
-                >
-                  {logoUrl && (
-                    <div className="flex justify-center mb-2">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={logoUrl}
-                        alt={collegeName}
-                        className="h-11 w-11 sm:h-12 sm:w-12 rounded-full object-cover border-2 border-white/80 shadow-md"
-                      />
-                    </div>
-                  )}
-                  <p
-                    style={{
-                      fontSize: previewDevice === "mobile" ? "11px" : "12px",
-                      letterSpacing: "0.08em",
-                    }}
-                    className="font-bold uppercase tracking-wider text-white/90"
-                  >
-                    {collegeName}
-                  </p>
-                  <span
-                    style={{
-                      backgroundColor: "rgba(255,255,255,0.2)",
-                      border: "1px solid rgba(255,255,255,0.35)",
-                    }}
-                    className="inline-block mt-2 px-3 py-0.5 rounded-full text-[10px] font-black uppercase tracking-widest text-white shadow-2xs"
-                  >
-                    {selectedTemplate.badgeLabel}
-                  </span>
-                </div>
-
-                {/* Body Content */}
-                <div
-                  style={{
-                    padding: previewDevice === "mobile" ? "18px 16px" : "26px 24px",
-                  }}
-                  className="space-y-3.5 bg-white"
-                >
-                  <h3
-                    style={{
-                      fontSize: previewDevice === "mobile" ? "17px" : "21px",
-                      lineHeight: "1.3",
-                    }}
-                    className="font-extrabold text-gray-900 tracking-tight"
-                  >
-                    {selectedTemplate.sampleSubject || "Official Campus Notice & Schedule"}
-                  </h3>
-
-                  <p className="text-xs text-gray-600 leading-relaxed">
-                    {selectedTemplate.sampleBody ||
-                      "This is an example of how your plain text draft is styled by AI. The typography is balanced for crisp reading on small smartphone screens and wide computer monitors."}
-                  </p>
-
-                  {/* Sample Highlight Card */}
-                  <div
-                    style={{
-                      backgroundColor: "#f8fafc",
-                      borderLeft: `4px solid ${selectedTemplate.primaryColor}`,
-                    }}
-                    className="rounded-lg p-3 space-y-1.5 text-xs text-gray-800 shadow-2xs"
-                  >
-                    <div className="font-bold text-[11px] uppercase tracking-wider text-gray-500">
-                      📌 Key Event Information:
-                    </div>
-                    <div className="flex items-center gap-2 text-xs">
-                      <span>📅</span>
-                      <span><strong>Date:</strong> Monday, Next Week</span>
-                    </div>
-                    <div className="flex items-center gap-2 text-xs">
-                      <span>⏰</span>
-                      <span><strong>Reporting Time:</strong> 9:00 AM Sharp</span>
-                    </div>
-                    <div className="flex items-center gap-2 text-xs">
-                      <span>📍</span>
-                      <span><strong>Location:</strong> College Central Auditorium</span>
-                    </div>
-                  </div>
-
-                  {/* Sample Call-to-Action Button */}
-                  <div className="pt-2 text-center">
-                    <a
-                      href="#"
-                      onClick={(e) => e.preventDefault()}
-                      style={{
-                        backgroundColor: selectedTemplate.primaryColor,
-                      }}
-                      className="inline-block rounded-xl px-6 py-2.5 text-xs font-bold text-white shadow-sm hover:opacity-95 transition"
-                    >
-                      View Full Details &rarr;
-                    </a>
-                  </div>
-                </div>
-
-                {/* Footer */}
-                <div className="bg-gray-50 border-t border-gray-200 px-4 py-3 text-center space-y-0.5">
-                  <p className="text-[10px] font-bold text-gray-600">
-                    Office of Communications & Administration
-                  </p>
-                  <p className="text-[9px] text-gray-400">
-                    {collegeName} • Automated Dispatch Notification
-                  </p>
-                </div>
-              </div>
+                  className={`w-full bg-white rounded-xl overflow-hidden shadow-md border border-gray-200 transition-all ${
+                    previewDevice === "mobile" ? "max-w-[360px]" : "max-w-[580px]"
+                  }`}
+                  dangerouslySetInnerHTML={{ __html: renderedHtml }}
+                />
+              )}
             </div>
           ) : (
-            <div className="rounded-2xl border border-gray-200 bg-white p-8 text-center text-xs text-gray-400">
-              Select a style or template from the left to preview.
+            <div className="p-8 text-center text-gray-400 border border-dashed rounded-xl bg-gray-50">
+              Select a template to view preview
             </div>
           )}
         </div>

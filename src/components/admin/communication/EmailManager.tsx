@@ -23,6 +23,7 @@ import {
   type EmailTemplateItem,
   defaultEmailAiConfig,
   defaultBuiltInTemplates,
+  renderEmailTemplateHtml,
 } from "@/features/communication/ai-types";
 
 interface Props {
@@ -81,6 +82,7 @@ export default function EmailManager({
   const [subjectText, setSubjectText] = useState("");
   const [currentHtml, setCurrentHtml] = useState("");
   const [preAiHtml, setPreAiHtml] = useState<string>("");
+  const [headerStyle, setHeaderStyle] = useState<string>("royal_navy");
 
   // Interactive student checklist state (collapsed by default at bottom)
   const [deselectedStudentIds, setDeselectedStudentIds] = useState<Set<string>>(new Set());
@@ -587,11 +589,84 @@ export default function EmailManager({
               />
             )}
 
+            {/* Top Bar Header Style & HTML Template Selector */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 bg-gray-50 rounded-xl border border-gray-200">
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">
+                  🏛️ Header Top Bar Style (for this email):
+                </label>
+                <select
+                  value={headerStyle}
+                  onChange={(e) => setHeaderStyle(e.target.value)}
+                  className="w-full rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-gray-800 focus:border-blue-500 focus:outline-none"
+                >
+                  <option value="royal_navy">🏛️ Royal Navy Blue Header (Default with Logo)</option>
+                  <option value="minimal_white">⚪ Clean Minimal White Header with Logo</option>
+                  <option value="urgent_crimson">🚨 Urgent Crimson Red Header with Logo</option>
+                  <option value="emerald_green">📜 Academic Emerald Green Header with Logo</option>
+                  <option value="none">🚫 No Header (Pure Custom HTML / Template Header)</option>
+                </select>
+                <input type="hidden" name="header_style" value={headerStyle} />
+                <p className="text-[10px] text-gray-500 mt-1">
+                  Controls the branded header banner at the top of the email.
+                </p>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1">
+                  📋 Load HTML Template into Editor:
+                </label>
+                <select
+                  onChange={(e) => {
+                    const tplId = e.target.value;
+                    if (!tplId) return;
+                    const found = templates.find((t) => t.id === tplId);
+                    if (found) {
+                      const rawTplHtml =
+                        found.htmlTemplate ||
+                        defaultBuiltInTemplates.find((d) => d.id === found.id)?.htmlTemplate ||
+                        "";
+                      const rendered = renderEmailTemplateHtml(rawTplHtml, {
+                        title: subjectText || found.sampleSubject || "Campus Announcement",
+                        content: `<p>${(found.sampleBody || "Write your message content here...").replace(/\n\n/g, "</p><p>").replace(/\n/g, "<br/>")}</p>`,
+                        badge: found.badgeLabel || "OFFICIAL NOTICE",
+                        collegeName,
+                        logoUrl,
+                      });
+                      setCurrentHtml(rendered);
+                      if (found.sampleSubject && !subjectText) {
+                        setSubjectText(found.sampleSubject);
+                      }
+                      // For pre-formatted template with built-in card styling, set headerStyle to none
+                      setHeaderStyle("none");
+                    }
+                    e.target.value = "";
+                  }}
+                  className="w-full rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-gray-800 focus:border-blue-500 focus:outline-none cursor-pointer"
+                >
+                  <option value="">-- Choose Template to Insert HTML --</option>
+                  {templates.map((tpl) => (
+                    <option key={tpl.id} value={tpl.id}>
+                      {tpl.name} ({tpl.isBuiltIn ? "Built-in" : "Custom"})
+                    </option>
+                  ))}
+                </select>
+                <p className="text-[10px] text-gray-500 mt-1">
+                  Loads responsive HTML into the editor below for instant customization.
+                </p>
+              </div>
+            </div>
+
             {/* Rich Editor */}
             <div>
-              <label className="block text-xs font-bold text-gray-800 mb-1">
-                Email Message Body
-              </label>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-xs font-bold text-gray-800">
+                  Email Message Body
+                </label>
+                <span className="text-[11px] text-gray-500">
+                  Tip: Toggle <strong>&lt;/&gt; HTML Code</strong> below to directly paste or edit raw HTML
+                </span>
+              </div>
               <RichEmailEditor
                 name="html_content"
                 initialContent={currentHtml}
@@ -696,6 +771,54 @@ export default function EmailManager({
                         {subjectText || "Your Subject Line"}
                       </h2>
                     </div>
+
+                    {/* Top Bar Banner Preview */}
+                    {headerStyle !== "none" && !currentHtml.includes("<!DOCTYPE") && (
+                      <div
+                        className={`text-center mb-4 rounded-xl p-4 text-white shadow-xs ${
+                          headerStyle === "minimal_white"
+                            ? "bg-white text-gray-900 border-2 border-gray-200"
+                            : headerStyle === "urgent_crimson"
+                            ? "bg-gradient-to-r from-red-800 to-red-700"
+                            : headerStyle === "emerald_green"
+                            ? "bg-gradient-to-r from-emerald-900 to-emerald-800"
+                            : "bg-gradient-to-r from-blue-900 to-blue-800"
+                        }`}
+                      >
+                        {logoUrl && (
+                          <div className="flex justify-center mb-1.5">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={logoUrl}
+                              alt={collegeName}
+                              className={`h-11 w-11 rounded-full object-cover border-2 shadow-sm ${
+                                headerStyle === "minimal_white"
+                                  ? "border-gray-300"
+                                  : "border-white/60"
+                              }`}
+                            />
+                          </div>
+                        )}
+                        <h3 className={`font-extrabold text-sm ${headerStyle === "minimal_white" ? "text-gray-900" : "text-white"}`}>
+                          {collegeName}
+                        </h3>
+                        <p className={`text-[10px] font-bold tracking-wider uppercase mt-0.5 ${
+                          headerStyle === "minimal_white"
+                            ? "text-gray-500"
+                            : headerStyle === "urgent_crimson"
+                            ? "text-red-200"
+                            : headerStyle === "emerald_green"
+                            ? "text-emerald-200"
+                            : "text-blue-200"
+                        }`}>
+                          {headerStyle === "urgent_crimson"
+                            ? "🚨 Urgent Administrative Circular"
+                            : headerStyle === "emerald_green"
+                            ? "📜 Academic Affairs Notice"
+                            : "Official Campus Communication"}
+                        </p>
+                      </div>
+                    )}
 
                     <div
                       className="email-editor-body text-sm text-gray-800 space-y-2 overflow-x-auto"
@@ -907,7 +1030,21 @@ export default function EmailManager({
           collegeName={collegeName}
           logoUrl={logoUrl}
           onSelectTemplateForCompose={(tpl) => {
-            if (tpl.sampleBody) {
+            const rawTemplateHtml =
+              tpl.htmlTemplate ||
+              defaultBuiltInTemplates.find((d) => d.id === tpl.id)?.htmlTemplate;
+
+            if (rawTemplateHtml) {
+              const rendered = renderEmailTemplateHtml(rawTemplateHtml, {
+                title: tpl.sampleSubject || subjectText || "Official Campus Notice",
+                content: `<p>${(tpl.sampleBody || "Write your message content here...").replace(/\n\n/g, "</p><p>").replace(/\n/g, "<br/>")}</p>`,
+                badge: tpl.badgeLabel || "OFFICIAL NOTICE",
+                collegeName,
+                logoUrl,
+              });
+              setCurrentHtml(rendered);
+              setHeaderStyle("none");
+            } else if (tpl.sampleBody) {
               const formatted = tpl.sampleBody
                 .split("\n\n")
                 .map((p) => `<p>${p.replace(/\n/g, "<br/>")}</p>`)

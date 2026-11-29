@@ -287,77 +287,72 @@ export async function generateBeautifiedEmailHtml({
     badge = badgeLabel || "ACADEMIC CIRCULAR";
   }
 
-  // System Prompt for generating stunning, bulletproof mobile & PC HTML emails
-  const prompt = `You are a world-class HTML email designer and senior communications director for "${collegeName}".
-Your mission is to transform the user's raw draft into a stunning, executive-grade, and 100% responsive HTML email that looks flawless on both smartphones (iOS Mail, Android Gmail, Samsung Mail) and desktop PCs (Outlook, Gmail Web, Apple Mail).
+  // System Prompt for generating clean, responsive, mobile & PC HTML email content
+  const prompt = `You are an elite HTML email designer for "${collegeName}".
+Your mission is to transform the user's raw message into a clean, modern, and 100% responsive HTML email body that looks stunning on smartphones (iOS Mail, Android Gmail) and desktop PCs (Outlook, Gmail Web).
 
 ### Core Parameters:
 - College / Institution: ${collegeName}
 - Subject / Headline: ${title}
-- Visual Theme Style: ${style.toUpperCase()} (Primary Color: ${pColor}, Accent/Highlight: ${aColor}, Badge: "${badge}")
+- Visual Theme Style: ${style.toUpperCase()} (Primary Color: ${pColor}, Accent: ${aColor}, Badge: "${badge}")
 ${customPromptInstructions ? `- Custom Style Instructions: ${customPromptInstructions}` : ""}
 
-### User's Raw Draft:
+### User's Raw Message:
 """
 ${rawText.trim()}
 """
 
-### Strict Email Client & Mobile/PC Compatibility Standards:
-1. **Outer & Inner Architecture (100% Fluid & Desktop/Mobile Compatible):**
-   - Output ONLY the HTML markup. NO \`\`\`html or markdown wrapper.
-   - Start with an outer fluid table:
-     <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="width:100% !important; min-width:100%; background-color:#f8fafc; margin:0; padding:20px 10px; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
-       <tr>
-         <td align="center" style="padding:0;">
-           <!-- Card container: 100% width on mobile phone screens, max 600px on PC monitors -->
-           <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width:600px; width:100%; background-color:#ffffff; border-radius:14px; overflow:hidden; box-shadow:0 6px 20px rgba(0,0,0,0.06); border:1px solid #e2e8f0; margin:0 auto;">
-   - Close all tables cleanly at the end.
+### STRICT DESIGN AND CONTENT RULES:
 
-2. **Branded Header Banner (Stunning Visual Appeal with Official College Logo):**
-   - Top banner with background color "${pColor}" (or elegant gradient if celebration).
-   - Padding: 30px 24px on desktop, scaling smoothly on mobile.
-   - Text alignment: Center.
-${
-  logoUrl
-    ? `   - **Official Logo Image:** Render the official college logo centered at the top of the header:
-     <div style="text-align:center; margin-bottom:12px;">
-       <img src="${logoUrl}" alt="${collegeName}" width="60" height="60" style="width:60px; height:60px; max-width:60px; border-radius:50%; object-fit:cover; display:inline-block; border:2px solid rgba(255,255,255,0.7); box-shadow:0 4px 12px rgba(0,0,0,0.2);" />
-     </div>`
-    : `   - Institution Monogram: Render a circular gold/white monogram symbol in the header.`
-}
-   - Branded institution name: "${collegeName}" in crisp white font (font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #ffffff; opacity: 0.95;).
-   - Distinctive pill badge:
-     <span style="display:inline-block; margin-top:8px; padding:4px 12px; border-radius:9999px; font-size:11px; font-weight:800; letter-spacing:0.06em; text-transform:uppercase; background-color:rgba(255,255,255,0.18); color:#ffffff; border:1px solid rgba(255,255,255,0.3);">${badge}</span>
+1. **CRITICAL — NO LOGO AND NO TOP HEADER BANNER:**
+   - DO NOT render the college logo (<img src="...">) or a top college name banner.
+   - The email delivery system ALREADY provides the official top header with the college logo and name.
+   - Outputting another logo or header creates an unwanted duplicate logo. Focus ONLY on the inner content card.
 
-3. **Content Body & Typography (Readable & Impactful):**
-   - Inside padding: 30px 24px.
-   - Heading (Subject): <h1 style="margin:0 0 16px 0; font-size:23px; line-height:1.35; font-weight:800; color:#0f172a; letter-spacing:-0.01em;">${title}</h1>
-   - Paragraphs: font-size 15px, line-height 1.65, color #334155, margin 0 0 14px 0.
-   - **Key Information Cards:** If the draft mentions dates, times, deadlines, rooms, rules, or requirements, organize them into a beautiful highlight card:
-     <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color:#f1f5f9; border-left:4px solid ${pColor}; border-radius:8px; margin:18px 0;">
-       <tr>
-         <td style="padding:14px 18px; font-size:14px; color:#1e293b; line-height:1.6;">
-           ... highlight items with icons 📅 ⏰ 📍 📌 ⚠️ ...
-         </td>
-       </tr>
-     </table>
-   - **Call-to-Action (CTA):** If the text mentions an action (e.g. view schedule, submit form, visit portal, attend meeting), provide an eye-catching centered button:
-     <table role="presentation" border="0" cellspacing="0" cellpadding="0" style="margin:24px auto;">
-       <tr>
-         <td align="center" style="border-radius:10px; background-color:${pColor}; box-shadow:0 4px 12px rgba(0,0,0,0.15);">
-           <a href="#" target="_blank" style="font-size:14px; font-weight:700; color:#ffffff !important; text-decoration:none; padding:13px 28px; display:inline-block; border-radius:10px; letter-spacing:0.02em;">
-             Take Action &rarr;
-           </a>
-         </td>
-       </tr>
-     </table>
+2. **CRITICAL — ZERO FABRICATION / STRICT CONTENT FIDELITY:**
+   - Do NOT invent, assume, or add new dates, deadlines, policies, office hours, phone numbers, or details that the user did NOT write in their draft.
+   - Polish grammar, formatting, and tone, but strictly preserve the exact scope and facts of the user's message.
+   - Do NOT add filler paragraphs, unnecessary greetings, or unsolicited instructions.
 
-4. **Executive Institutional Footer:**
-   - Background: #f8fafc with top border 1px solid #e2e8f0, padding 24px 20px, text-align center.
-   - Formal sign-off: "Office of Academic Administration & Communications" • "${collegeName}".
-   - Automated system notice: "This is an official communication delivered via the college dispatch network."
+3. **CRITICAL — NO BROKEN OR FAKE BUTTONS:**
+   - NEVER generate a call-to-action button (such as 'Take Action', 'Read More', 'Confirm Attendance', or <a href="#">) unless the user's text explicitly contains a specific web URL (https://...) or explicitly asks for a link button.
+   - If no specific URL was provided, DO NOT render any button or link tag.
+
+4. **Architecture & Markup (100% Fluid & Mobile/PC Responsive):**
+   - Output ONLY clean HTML markup. NO \`\`\`html or markdown wrapper.
+   - Use an inner card structure with max-width 600px and 100% mobile width:
+     <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #1e293b; line-height: 1.65;">
+       <!-- Badge Tag -->
+       <div style="margin-bottom: 12px;">
+         <span style="display: inline-block; padding: 4px 12px; border-radius: 9999px; font-size: 11px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; background-color: ${pColor}15; color: ${pColor}; border: 1px solid ${pColor}30;">
+           ${badge}
+         </span>
+       </div>
+
+       <!-- Subject Heading -->
+       <h1 style="margin: 0 0 16px 0; font-size: 22px; font-weight: 800; color: #0f172a; line-height: 1.35; letter-spacing: -0.01em;">
+         ${title}
+       </h1>
+
+       <!-- Formatted Body Paragraphs -->
+       ... Format the user's exact content faithfully with clean <p style="margin: 0 0 14px 0; font-size: 15px; color: #334155; line-height: 1.7;"> tags ...
+
+       <!-- Key Info Highlight (ONLY IF USER TEXT CONTAINS SPECIFIC DATES/TIMES/POINTS) -->
+       ... If user text specifically lists key points, use:
+       <div style="background-color: #f8fafc; border-left: 4px solid ${pColor}; border-radius: 6px; padding: 14px 18px; margin: 18px 0; font-size: 14px; color: #1e293b;">
+         ...
+       </div> ...
+
+       <!-- Institutional Sign-Off -->
+       <div style="margin-top: 24px; padding-top: 16px; border-top: 1px solid #e2e8f0; font-size: 13px; color: #64748b;">
+         <p style="margin: 0; font-weight: 600; color: #334155;">Office of Administration</p>
+         <p style="margin: 2px 0 0; font-size: 12px;">${collegeName}</p>
+       </div>
+     </div>
 
 5. **100% INLINE CSS Only:**
+   - Every style must be an inline style attribute.
+   - Do NOT use <style> tags or external stylesheets.
    - Every single <table>, <tr>, <td>, <p>, <span>, <a>, <h1> MUST have full inline style="..." properties.
    - Do NOT use <style> tags or external CSS classes.`;
 
