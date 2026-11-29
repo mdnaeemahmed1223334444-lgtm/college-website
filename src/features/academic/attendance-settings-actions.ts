@@ -1,6 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { privateAdmin } from "@/lib/supabase/private-server";
+import { mainAdmin } from "@/lib/supabase/main-server";
+import { requireRole } from "@/lib/auth/current-user";
 import type { AttendanceTimeSettings } from "./types";
 import { getAttendanceTimeSettings } from "./attendance-settings-queries";
 
@@ -10,7 +11,13 @@ export async function saveAttendanceTimeSettingsAction(
   _prev: { success?: boolean; error?: string } | null,
   formData: FormData
 ): Promise<{ success?: boolean; error?: string }> {
-  const supabase = privateAdmin();
+  try {
+    await requireRole(["admin"]);
+  } catch (authErr: any) {
+    return { error: authErr.message || "Unauthorized" };
+  }
+
+  const supabase = mainAdmin();
   if (!supabase) return { error: "Database connection failed" };
 
   const entry_time = (formData.get("entry_time") as string) || "09:00";
@@ -31,7 +38,11 @@ export async function saveAttendanceTimeSettingsAction(
 
   try {
     const { error } = await supabase.from("site_settings").upsert(
-      { key: "attendance_time_settings", value: JSON.stringify(settings) },
+      {
+        key: "attendance_time_settings",
+        value: settings,
+        updated_at: new Date().toISOString(),
+      },
       { onConflict: "key" }
     );
     if (error) return { error: error.message };

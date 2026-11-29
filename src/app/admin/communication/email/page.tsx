@@ -29,7 +29,7 @@ export default async function EmailCommunicationPage() {
         batches={batches}
         students={students}
         logs={logs}
-        collegeName={branding.collegeName || "Dhaka Model College"}
+        collegeName={branding.collegeName || "Hedayet Rashida Memorial Degree College"}
         logoUrl={branding.logoUrl || ""}
       />
     </div>

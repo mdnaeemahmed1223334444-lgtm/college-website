@@ -24,11 +24,11 @@ export default function PublicHeader({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [expandedMenu, setExpandedMenu] = useState<string | null>(null);
 
-  const collegeName = branding?.collegeName || "Dhaka Model College";
-  const shortName = branding?.shortName || "DMC";
+  const collegeName = branding?.collegeName || "Hedayet Rashida Memorial Degree College";
+  const shortName = branding?.shortName || "HRMDC";
   const logoUrl = branding?.logoUrl;
   const motto = branding?.motto || "Excellence in Education, Character, and Innovation";
-  const initialLetter = (shortName || collegeName || "D").charAt(0).toUpperCase();
+  const initialLetter = (shortName || collegeName || "H").charAt(0).toUpperCase();
 
   const nav = (publicNav as NavNode[]).filter((n) => !n.hidden);
 

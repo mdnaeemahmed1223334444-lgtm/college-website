@@ -21,7 +21,7 @@ export default async function StudentIdCardPage() {
   };
 
   return (
-    <div className="space-y-6 max-w-2xl mx-auto">
+    <div className="space-y-6 max-w-2xl mx-auto w-full">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
@@ -39,7 +39,7 @@ export default async function StudentIdCardPage() {
       </div>
 
       {/* ID Card Outer (Front) */}
-      <div className="relative overflow-hidden rounded-2xl border-2 border-blue-900 bg-gradient-to-b from-blue-900 via-indigo-900 to-slate-900 text-white shadow-2xl p-6 sm:p-8">
+      <div className="relative overflow-hidden rounded-2xl border-2 border-blue-900 bg-gradient-to-b from-blue-900 via-indigo-900 to-slate-900 text-white shadow-2xl p-4 sm:p-8">
         {/* Subtle Watermark Pattern */}
         <div className="absolute inset-0 opacity-5 pointer-events-none flex items-center justify-center">
           <span className="text-[120px] font-black uppercase">COLLEGE</span>

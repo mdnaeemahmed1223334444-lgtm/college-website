@@ -1,11 +1,12 @@
 import type { NavNode } from "@/types/navigation";
 
-// Menu + route tree for the admin area. Edit titles/order here; pages read from this file.
+// Menu + route tree for the admin area, organized strictly in 16 categories.
 export const adminNav: NavNode[] = [
   {
-    "title": "Dashboard & Analytics",
-    "href": "/admin",
-    "sections": [
+    title: "Dashboard",
+    href: "/admin",
+    icon: "dashboard",
+    sections: [
       "Total Students",
       "Total Teachers & Staff",
       "Attendance Statistics",
@@ -13,627 +14,610 @@ export const adminNav: NavNode[] = [
       "Admission Statistics",
       "Financial Overview",
       "Recent Activities",
-      "Pending Tasks"
-    ]
+      "Pending Tasks",
+    ],
   },
   {
-    "title": "Website Management",
-    "href": "/admin/website",
-    "children": [
+    title: "Website Management",
+    href: "/admin/website",
+    icon: "website",
+    children: [
       {
-        "title": "ScrollExpand Opening Hero",
-        "href": "/admin/website/scroll-expand-hero"
+        title: "Homepage & Banner Management",
+        href: "/admin/website/homepage",
       },
       {
-        "title": "Front Page Banner & Ticker",
-        "href": "/admin/website/homepage"
+        title: "ScrollExpand Opening Hero",
+        href: "/admin/website/scroll-expand-hero",
       },
       {
-        "title": "Menu Links",
-        "href": "/admin/website/navigation"
+        title: "Menu Links",
+        href: "/admin/website/navigation",
       },
       {
-        "title": "Website Pages",
-        "href": "/admin/website/pages"
+        title: "Website Pages & Sections",
+        href: "/admin/website/pages",
       },
       {
-        "title": "College Name & Logo",
-        "href": "/admin/website/branding"
+        title: "College Name & Logo",
+        href: "/admin/website/branding",
       },
       {
-        "title": "Front Page Sections",
-        "href": "/admin/website/homepage-sections"
+        title: "Colors & Appearance",
+        href: "/admin/website/appearance",
       },
       {
-        "title": "Colors & Appearance",
-        "href": "/admin/website/appearance"
+        title: "SEO Settings",
+        href: "/admin/website/seo",
       },
       {
-        "title": "Google & Search (SEO)",
-        "href": "/admin/website/seo"
+        title: "Footer, Address & Contact",
+        href: "/admin/website/footer",
       },
       {
-        "title": "Footer & Address",
-        "href": "/admin/website/footer"
+        title: "Social Media Links",
+        href: "/admin/website/social-links",
       },
       {
-        "title": "Social Media & Helpline",
-        "href": "/admin/website/social-links"
+        title: "Feature Switches",
+        href: "/admin/website/features",
       },
-      {
-        "title": "Feature Switches",
-        "href": "/admin/website/features"
-      }
-    ]
+    ],
   },
   {
-    "title": "Student Management",
-    "href": "/admin/students",
-    "children": [
+    title: "Student Management",
+    href: "/admin/students",
+    icon: "students",
+    children: [
       {
-        "title": "Batches",
-        "href": "/admin/students/batches",
-        "sections": [
-          "Create batch (e.g. HSC Batch 26)",
-          "Batch status: Running / Passed",
-          "Running batch year: 1st Year / 2nd Year (promote 1st to 2nd)",
-          "Students of each batch, split by Science / Business Studies / Humanities"
-        ]
-      },
-      {
-        "title": "Add Student",
-        "href": "/admin/students/add",
-        "sections": [
+        title: "Add Student",
+        href: "/admin/students/add",
+        sections: [
           "Select batch (running)",
           "Select group: Science / Business Studies / Humanities",
           "Personal, guardian & contact details",
           "Photo upload (R2, private)",
-          "Create login account (optional)"
-        ]
+          "Create login account (optional)",
+        ],
       },
       {
-        "title": "All Students (Edit / Delete)",
-        "href": "/admin/students/list",
-        "sections": [
+        title: "All Students (Edit / Delete)",
+        href: "/admin/students/list",
+        sections: [
           "Filter: Batch, Year, Group, Status",
-          "Open a student to edit EVERYTHING (incl. group)"
-        ]
+          "Open a student to edit EVERYTHING (incl. group)",
+        ],
       },
       {
-        "title": "Transfer & Group Change",
-        "href": "/admin/students/transfer",
-        "sections": [
+        title: "Batches & Sessions",
+        href: "/admin/students/batches",
+        sections: [
+          "Create batch (e.g. HSC Batch 26)",
+          "Batch status: Running / Passed",
+          "Running batch year: 1st Year / 2nd Year (promote 1st to 2nd)",
+          "Students of each batch, split by Science / Business Studies / Humanities",
+        ],
+      },
+      {
+        title: "Transfer & Group Change",
+        href: "/admin/students/transfer",
+        sections: [
           "Select student",
           "Move to another RUNNING batch (e.g. did not pass HSC)",
           "Change group (Science / Business Studies / Humanities)",
           "New roll (optional)",
           "Reason",
-          "Transfer history log"
-        ]
+          "Transfer history log",
+        ],
       },
       {
-        "title": "Admission Records",
-        "href": "/admin/students/admission-records"
+        title: "Admission Records",
+        href: "/admin/students/admission-records",
       },
       {
-        "title": "Student ID Generation",
-        "href": "/admin/students/id-generation"
+        title: "Student ID Generation",
+        href: "/admin/students/id-generation",
       },
       {
-        "title": "Student Status Management",
-        "href": "/admin/students/status"
+        title: "Student Status Management",
+        href: "/admin/students/status",
       },
       {
-        "title": "Bulk Import / Export",
-        "href": "/admin/students/import-export"
+        title: "Bulk Import / Export",
+        href: "/admin/students/import-export",
       },
       {
-        "title": "Student Documents",
-        "href": "/admin/students/documents"
+        title: "Student Documents",
+        href: "/admin/students/documents",
       },
       {
-        "title": "Student Account Management",
-        "href": "/admin/students/accounts"
-      }
-    ]
+        title: "Student Accounts",
+        href: "/admin/students/accounts",
+      },
+    ],
   },
   {
-    "title": "Teacher & Staff Management",
-    "href": "/admin/staff",
-    "children": [
+    title: "Teacher & Staff Management",
+    href: "/admin/staff",
+    icon: "staff",
+    children: [
       {
-        "title": "Add / Edit / Remove Staff",
-        "href": "/admin/staff/list"
+        title: "Add / Edit / Remove Staff",
+        href: "/admin/staff/list",
       },
       {
-        "title": "Teacher Profiles",
-        "href": "/admin/staff/profiles"
+        title: "Teacher Profiles",
+        href: "/admin/staff/profiles",
       },
       {
-        "title": "Department Assignment",
-        "href": "/admin/staff/departments"
+        title: "Department & Subject Assignment",
+        href: "/admin/staff/departments",
       },
       {
-        "title": "Subject Assignment",
-        "href": "/admin/staff/subjects"
+        title: "Class & Section Assignment",
+        href: "/admin/staff/class-section",
       },
       {
-        "title": "Class & Section Assignment",
-        "href": "/admin/staff/class-section"
+        title: "Teacher Workload",
+        href: "/admin/staff/workload",
       },
       {
-        "title": "Teacher Workload",
-        "href": "/admin/staff/workload"
+        title: "Staff Attendance",
+        href: "/admin/staff/attendance",
       },
       {
-        "title": "Staff Attendance",
-        "href": "/admin/staff/attendance"
+        title: "Employment Records",
+        href: "/admin/staff/employment",
       },
       {
-        "title": "Employment Records",
-        "href": "/admin/staff/employment"
+        title: "Teacher Accounts",
+        href: "/admin/staff/accounts",
       },
-      {
-        "title": "Teacher Account Management",
-        "href": "/admin/staff/accounts"
-      }
-    ]
+    ],
   },
   {
-    "title": "Academic Management",
-    "href": "/admin/academic",
-    "children": [
+    title: "Academic Management",
+    href: "/admin/academic",
+    icon: "academic",
+    children: [
       {
-        "title": "Manage Departments",
-        "href": "/admin/academic/departments"
+        title: "Departments",
+        href: "/admin/academic/departments",
       },
       {
-        "title": "Manage Classes",
-        "href": "/admin/academic/classes"
+        title: "Classes & Sections",
+        href: "/admin/academic/classes",
       },
       {
-        "title": "Manage Sections",
-        "href": "/admin/academic/sections"
+        title: "Subjects",
+        href: "/admin/academic/subjects",
       },
       {
-        "title": "Manage Subjects",
-        "href": "/admin/academic/subjects"
+        title: "Academic Sessions",
+        href: "/admin/academic/sessions",
       },
       {
-        "title": "Academic Sessions",
-        "href": "/admin/academic/sessions"
+        title: "Class Routines",
+        href: "/admin/academic/routines",
       },
       {
-        "title": "Class Routines",
-        "href": "/admin/academic/routines"
+        title: "Academic Calendar",
+        href: "/admin/academic/calendar",
       },
       {
-        "title": "Academic Calendar",
-        "href": "/admin/academic/calendar"
+        title: "Class Teacher Assignment",
+        href: "/admin/academic/class-teachers",
       },
       {
-        "title": "Class Teacher Assignment",
-        "href": "/admin/academic/class-teachers"
+        title: "Subject Teacher Assignment",
+        href: "/admin/academic/subject-teachers",
       },
       {
-        "title": "Subject Teacher Assignment",
-        "href": "/admin/academic/subject-teachers"
+        title: "Academic Rules & Regulations",
+        href: "/admin/academic/rules",
       },
-      {
-        "title": "Academic Rules & Regulations",
-        "href": "/admin/academic/rules"
-      }
-    ]
+    ],
   },
   {
-    "title": "Examination Management",
-    "href": "/admin/examinations",
-    "children": [
+    title: "Examination & Results",
+    href: "/admin/examinations",
+    icon: "examinations",
+    children: [
       {
-        "title": "Create Examinations",
-        "href": "/admin/examinations/create"
+        title: "Create Examinations",
+        href: "/admin/examinations/create",
       },
       {
-        "title": "Exam Schedule",
-        "href": "/admin/examinations/schedule"
+        title: "Exam Schedule",
+        href: "/admin/examinations/schedule",
       },
       {
-        "title": "Exam Hall Management",
-        "href": "/admin/examinations/halls"
+        title: "Exam Hall Management",
+        href: "/admin/examinations/halls",
       },
       {
-        "title": "Marks Management",
-        "href": "/admin/examinations/marks"
+        title: "Marks Management",
+        href: "/admin/examinations/marks",
       },
       {
-        "title": "Grading System",
-        "href": "/admin/examinations/grading"
+        title: "Grading System",
+        href: "/admin/examinations/grading",
       },
       {
-        "title": "Result Approval",
-        "href": "/admin/examinations/approval"
+        title: "Result Approval",
+        href: "/admin/examinations/approval",
       },
       {
-        "title": "Publish Results",
-        "href": "/admin/examinations/publish"
+        title: "Publish Results",
+        href: "/admin/examinations/publish",
       },
       {
-        "title": "Result Correction",
-        "href": "/admin/examinations/correction"
+        title: "Result Correction",
+        href: "/admin/examinations/correction",
       },
       {
-        "title": "Merit List & Ranking",
-        "href": "/admin/examinations/merit-list"
+        title: "Merit List & Ranking",
+        href: "/admin/examinations/merit-list",
       },
       {
-        "title": "Marksheet Generation",
-        "href": "/admin/examinations/marksheets"
+        title: "Marksheet Generation",
+        href: "/admin/examinations/marksheets",
       },
       {
-        "title": "Result History",
-        "href": "/admin/examinations/history"
-      }
-    ]
+        title: "Result History",
+        href: "/admin/examinations/history",
+      },
+    ],
   },
   {
-    "title": "Attendance Management",
-    "href": "/admin/attendance",
-    "children": [
+    title: "Attendance Management",
+    href: "/admin/attendance",
+    icon: "attendance",
+    children: [
       {
-        "title": "View All Attendance",
-        "href": "/admin/attendance/all"
+        title: "View All Attendance",
+        href: "/admin/attendance/all",
       },
       {
-        "title": "Student Attendance",
-        "href": "/admin/attendance/students"
+        title: "Student Attendance",
+        href: "/admin/attendance/students",
       },
       {
-        "title": "Staff Attendance",
-        "href": "/admin/attendance/staff"
+        title: "Staff Attendance",
+        href: "/admin/attendance/staff",
       },
       {
-        "title": "Attendance Correction",
-        "href": "/admin/attendance/correction"
+        title: "Attendance Correction",
+        href: "/admin/attendance/correction",
       },
       {
-        "title": "Attendance Reports",
-        "href": "/admin/attendance/reports"
+        title: "Attendance Reports",
+        href: "/admin/attendance/reports",
       },
       {
-        "title": "Attendance Rules",
-        "href": "/admin/attendance/rules"
+        title: "Attendance Rules & Deadlines",
+        href: "/admin/attendance/rules",
       },
       {
-        "title": "Attendance Deadlines",
-        "href": "/admin/attendance/deadlines"
+        title: "Attendance Locking",
+        href: "/admin/attendance/locking",
       },
-      {
-        "title": "Attendance Locking",
-        "href": "/admin/attendance/locking"
-      }
-    ]
+    ],
   },
   {
-    "title": "Admission Management",
-    "href": "/admin/admissions",
-    "children": [
+    title: "Admission Management",
+    href: "/admin/admissions",
+    icon: "admissions",
+    children: [
       {
-        "title": "Admission Applications",
-        "href": "/admin/admissions/applications"
+        title: "Admission Applications",
+        href: "/admin/admissions/applications",
       },
       {
-        "title": "Application Review",
-        "href": "/admin/admissions/review"
+        title: "Application Review & Verification",
+        href: "/admin/admissions/review",
       },
       {
-        "title": "Applicant Verification",
-        "href": "/admin/admissions/verification"
+        title: "Admission Selection",
+        href: "/admin/admissions/selection",
       },
       {
-        "title": "Admission Selection",
-        "href": "/admin/admissions/selection"
+        title: "Admission Results",
+        href: "/admin/admissions/results",
       },
       {
-        "title": "Admission Results",
-        "href": "/admin/admissions/results"
+        title: "Student Enrollment",
+        href: "/admin/admissions/enrollment",
       },
       {
-        "title": "Student Enrollment",
-        "href": "/admin/admissions/enrollment"
+        title: "Admission Settings",
+        href: "/admin/admissions/settings",
       },
-      {
-        "title": "Admission Settings",
-        "href": "/admin/admissions/settings"
-      }
-    ]
+    ],
   },
   {
-    "title": "Finance Management",
-    "href": "/admin/finance",
-    "children": [
+    title: "Finance Management",
+    href: "/admin/finance",
+    icon: "finance",
+    children: [
       {
-        "title": "Fee Structure",
-        "href": "/admin/finance/fee-structure"
+        title: "Fee Structure",
+        href: "/admin/finance/fee-structure",
       },
       {
-        "title": "Student Payments",
-        "href": "/admin/finance/payments"
+        title: "Student Payments",
+        href: "/admin/finance/payments",
       },
       {
-        "title": "Due Payments",
-        "href": "/admin/finance/dues"
+        title: "Due Payments",
+        href: "/admin/finance/dues",
       },
       {
-        "title": "Payment Verification",
-        "href": "/admin/finance/verification"
+        title: "Payment Verification",
+        href: "/admin/finance/verification",
       },
       {
-        "title": "Scholarships & Waivers",
-        "href": "/admin/finance/scholarships"
+        title: "Scholarships & Waivers",
+        href: "/admin/finance/scholarships",
       },
       {
-        "title": "Payment Receipts",
-        "href": "/admin/finance/receipts"
+        title: "Payment Receipts",
+        href: "/admin/finance/receipts",
       },
       {
-        "title": "Financial Reports",
-        "href": "/admin/finance/reports"
+        title: "Financial Reports",
+        href: "/admin/finance/reports",
       },
       {
-        "title": "Payment Settings",
-        "href": "/admin/finance/settings"
-      }
-    ]
+        title: "Payment Settings",
+        href: "/admin/finance/settings",
+      },
+    ],
   },
   {
-    "title": "Content Management",
-    "href": "/admin/content",
-    "children": [
+    title: "Content Management",
+    href: "/admin/content",
+    icon: "content",
+    children: [
       {
-        "title": "Notice Management",
-        "href": "/admin/content/notices"
+        title: "Notice Management",
+        href: "/admin/content/notices",
       },
       {
-        "title": "News & Events",
-        "href": "/admin/content/news-events"
+        title: "News & Events",
+        href: "/admin/content/news-events",
       },
       {
-        "title": "Gallery Management",
-        "href": "/admin/content/gallery"
+        title: "Gallery Management",
+        href: "/admin/content/gallery",
       },
       {
-        "title": "Photo & Video Uploads",
-        "href": "/admin/content/uploads"
+        title: "Photo & Video Uploads",
+        href: "/admin/content/uploads",
       },
       {
-        "title": "Page Content Editor",
-        "href": "/admin/content/page-editor"
+        title: "Document Management",
+        href: "/admin/content/documents",
       },
       {
-        "title": "Document Management",
-        "href": "/admin/content/documents"
+        title: "Career Circulars",
+        href: "/admin/content/career-circulars",
       },
       {
-        "title": "Career Circulars",
-        "href": "/admin/content/career-circulars"
+        title: "Holiday Management",
+        href: "/admin/content/holidays",
       },
       {
-        "title": "Email Broadcast & Sender",
-        "href": "/admin/content/email"
+        title: "Draft & Publish",
+        href: "/admin/content/drafts",
       },
       {
-        "title": "Holiday Management",
-        "href": "/admin/content/holidays"
+        title: "Scheduled Publishing",
+        href: "/admin/content/scheduled",
       },
-      {
-        "title": "Draft & Publish",
-        "href": "/admin/content/drafts"
-      },
-      {
-        "title": "Scheduled Publishing",
-        "href": "/admin/content/scheduled"
-      }
-    ]
+    ],
   },
   {
-    "title": "Library Management",
-    "href": "/admin/library",
-    "children": [
+    title: "Communication Center",
+    href: "/admin/communication",
+    icon: "communication",
+    children: [
       {
-        "title": "Book Management",
-        "href": "/admin/library/books"
+        title: "Email Broadcast & Sender",
+        href: "/admin/communication/email",
       },
       {
-        "title": "Book Categories",
-        "href": "/admin/library/categories"
+        title: "SMS Broadcast",
+        href: "/admin/communication/sms",
       },
       {
-        "title": "Book Issue & Return",
-        "href": "/admin/library/issue-return"
+        title: "Message Templates",
+        href: "/admin/communication/templates",
       },
       {
-        "title": "Library Members",
-        "href": "/admin/library/members"
+        title: "Communication History",
+        href: "/admin/communication/history",
       },
       {
-        "title": "Library Reports",
-        "href": "/admin/library/reports"
-      }
-    ]
+        title: "Delivery Reports",
+        href: "/admin/communication/delivery-reports",
+      },
+    ],
   },
   {
-    "title": "Reports & Analytics",
-    "href": "/admin/reports",
-    "children": [
+    title: "Library Management",
+    href: "/admin/library",
+    icon: "library",
+    children: [
       {
-        "title": "Student Reports",
-        "href": "/admin/reports/students"
+        title: "Book Management",
+        href: "/admin/library/books",
       },
       {
-        "title": "Academic Reports",
-        "href": "/admin/reports/academic"
+        title: "Book Categories",
+        href: "/admin/library/categories",
       },
       {
-        "title": "Examination Reports",
-        "href": "/admin/reports/examination"
+        title: "Book Issue & Return",
+        href: "/admin/library/issue-return",
       },
       {
-        "title": "Attendance Reports",
-        "href": "/admin/reports/attendance"
+        title: "Library Members",
+        href: "/admin/library/members",
       },
       {
-        "title": "Financial Reports",
-        "href": "/admin/reports/financial"
+        title: "Library Reports",
+        href: "/admin/library/reports",
       },
-      {
-        "title": "Admission Reports",
-        "href": "/admin/reports/admission"
-      },
-      {
-        "title": "Teacher Performance Reports",
-        "href": "/admin/reports/teacher-performance"
-      },
-      {
-        "title": "Export PDF / Excel / CSV",
-        "href": "/admin/reports/export"
-      }
-    ]
+    ],
   },
   {
-    "title": "User & Permission Management",
-    "href": "/admin/users",
-    "children": [
-      {
-        "title": "Create User Accounts",
-        "href": "/admin/users/accounts"
-      },
-      {
-        "title": "Manage Roles",
-        "href": "/admin/users/roles"
-      },
-      {
-        "title": "Assign Permissions",
-        "href": "/admin/users/permissions"
-      },
-      {
-        "title": "Reset Passwords",
-        "href": "/admin/users/reset-passwords"
-      },
-      {
-        "title": "Activate / Suspend Accounts",
-        "href": "/admin/users/status"
-      },
-      {
-        "title": "Login History",
-        "href": "/admin/users/login-history"
-      },
-      {
-        "title": "Custom Roles",
-        "href": "/admin/users/custom-roles"
-      }
-    ]
-  },
-  {
-    "title": "System Settings",
-    "href": "/admin/settings",
-    "children": [
-      {
-        "title": "College Information",
-        "href": "/admin/settings/college-info"
-      },
-      {
-        "title": "Academic Settings",
-        "href": "/admin/settings/academic"
-      },
-      {
-        "title": "Grading Configuration",
-        "href": "/admin/settings/grading"
-      },
-      {
-        "title": "Fee Configuration",
-        "href": "/admin/settings/fees"
-      },
-      {
-        "title": "Portal Settings",
-        "href": "/admin/settings/portal"
-      },
-      {
-        "title": "Language & Timezone",
-        "href": "/admin/settings/language-timezone"
-      },
-      {
-        "title": "Integrations & API",
-        "href": "/admin/settings/integrations"
-      },
-      {
-        "title": "Website Configuration",
-        "href": "/admin/settings/website"
-      },
-      {
-        "title": "Feature Configuration",
-        "href": "/admin/settings/features"
-      }
-    ]
-  },
-  {
-    "title": "Security & Backup",
-    "href": "/admin/security",
-    "children": [
-      {
-        "title": "Activity Logs",
-        "href": "/admin/security/activity-logs"
-      },
-      {
-        "title": "Admin Action History",
-        "href": "/admin/security/admin-history"
-      },
-      {
-        "title": "Database Backup",
-        "href": "/admin/security/backup"
-      },
-      {
-        "title": "Database Restore",
-        "href": "/admin/security/restore"
-      },
-      {
-        "title": "Security Settings",
-        "href": "/admin/security/security-settings"
-      },
-      {
-        "title": "Session Management",
-        "href": "/admin/security/sessions"
-      },
-      {
-        "title": "Login Security",
-        "href": "/admin/security/login-security"
-      }
-    ]
-  },
-  {
-    "title": "Submission Approval Center",
-    "href": "/admin/approvals",
-    "sections": [
+    title: "Submission Approval Center",
+    href: "/admin/approvals",
+    icon: "approvals",
+    sections: [
       "Review submission",
       "Approved? Yes -> Confirm & Publish",
-      "Approved? No -> Return to teacher for correction"
+      "Approved? No -> Return to teacher for correction",
     ],
-    "children": [
+    children: [
       {
-        "title": "Pending Attendance Submissions",
-        "href": "/admin/approvals/pending-attendance"
+        title: "Pending Attendance Submissions",
+        href: "/admin/approvals/pending-attendance",
       },
       {
-        "title": "Pending Marks Submissions",
-        "href": "/admin/approvals/pending-marks"
+        title: "Pending Marks Submissions",
+        href: "/admin/approvals/pending-marks",
       },
       {
-        "title": "Attendance Correction Requests",
-        "href": "/admin/approvals/attendance-corrections"
+        title: "Attendance Correction Requests",
+        href: "/admin/approvals/attendance-corrections",
       },
       {
-        "title": "Marks Correction Requests",
-        "href": "/admin/approvals/marks-corrections"
-      }
-    ]
-  }
+        title: "Marks Correction Requests",
+        href: "/admin/approvals/marks-corrections",
+      },
+    ],
+  },
+  {
+    title: "Reports & Analytics",
+    href: "/admin/reports",
+    icon: "reports",
+    children: [
+      {
+        title: "Student Reports",
+        href: "/admin/reports/students",
+      },
+      {
+        title: "Academic Reports",
+        href: "/admin/reports/academic",
+      },
+      {
+        title: "Examination Reports",
+        href: "/admin/reports/examination",
+      },
+      {
+        title: "Attendance Reports",
+        href: "/admin/reports/attendance",
+      },
+      {
+        title: "Financial Reports",
+        href: "/admin/reports/financial",
+      },
+      {
+        title: "Admission Reports",
+        href: "/admin/reports/admission",
+      },
+      {
+        title: "Teacher Performance Reports",
+        href: "/admin/reports/teacher-performance",
+      },
+      {
+        title: "Export PDF / Excel / CSV",
+        href: "/admin/reports/export",
+      },
+    ],
+  },
+  {
+    title: "Users & Permissions",
+    href: "/admin/users",
+    icon: "users",
+    children: [
+      {
+        title: "Create User Accounts",
+        href: "/admin/users/accounts",
+      },
+      {
+        title: "Manage Roles & Permissions",
+        href: "/admin/users/roles",
+      },
+      {
+        title: "Custom Roles",
+        href: "/admin/users/custom-roles",
+      },
+      {
+        title: "Reset Passwords",
+        href: "/admin/users/reset-passwords",
+      },
+      {
+        title: "Activate / Suspend Accounts",
+        href: "/admin/users/status",
+      },
+      {
+        title: "Login History",
+        href: "/admin/users/login-history",
+      },
+    ],
+  },
+  {
+    title: "System Settings & Security",
+    href: "/admin/settings",
+    icon: "settings",
+    children: [
+      {
+        title: "College Information",
+        href: "/admin/settings/college-info",
+      },
+      {
+        title: "Academic Settings",
+        href: "/admin/settings/academic",
+      },
+      {
+        title: "Grading Configuration",
+        href: "/admin/settings/grading",
+      },
+      {
+        title: "Fee Configuration",
+        href: "/admin/settings/fees",
+      },
+      {
+        title: "Portal Settings",
+        href: "/admin/settings/portal",
+      },
+      {
+        title: "Language & Timezone",
+        href: "/admin/settings/language-timezone",
+      },
+      {
+        title: "Integrations & API",
+        href: "/admin/settings/integrations",
+      },
+      {
+        title: "Database Backup & Restore",
+        href: "/admin/security/backup",
+      },
+      {
+        title: "Security Settings",
+        href: "/admin/security/security-settings",
+      },
+      {
+        title: "Session & Login Security",
+        href: "/admin/security/sessions",
+      },
+      {
+        title: "Activity Logs & Admin History",
+        href: "/admin/security/activity-logs",
+      },
+    ],
+  },
 ];

@@ -19,7 +19,7 @@ export default async function ScrollExpandHero() {
     return <HeroSection />;
   }
 
-  const collegeName = branding.collegeName || "Dhaka Model College";
+  const collegeName = branding.collegeName || "Hedayet Rashida Memorial Degree College";
   const heroImage =
     expandSettings.heroImage ||
     homepage.bannerImageUrl ||

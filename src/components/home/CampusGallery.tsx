@@ -9,7 +9,7 @@ export default async function CampusGallery() {
     getBrandingSettings(),
   ]);
 
-  const collegeName = branding.collegeName || "Dhaka Model College";
+  const collegeName = branding.collegeName || "Hedayet Rashida Memorial Degree College";
 
   const fallbackPhotos = [
     {

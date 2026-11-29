@@ -22,8 +22,8 @@ const LOGS_KEY = "email_broadcast_logs";
 
 const defaultSettings: EmailBroadcastSettings = {
   enabled: true,
-  sender_name: "Dhaka Model College",
-  sender_email: "mrgaming111223@gmail.com",
+  sender_name: "HRMDC",
+  sender_email: "hrmemorialcollege@gmail.com",
   auto_send_on_notice: true,
   auto_send_on_news: true,
   global_blocked_emails: [],
@@ -219,7 +219,7 @@ export async function wrapWithCollegeBranding(
   options?: { title?: string; preheader?: string }
 ): Promise<string> {
   const branding = await getBrandingSettings();
-  const title = options?.title || branding.collegeName || "Dhaka Model College";
+  const title = options?.title || branding.collegeName || "Hedayet Rashida Memorial Degree College (HRMDC)";
   const preheader = options?.preheader || "";
 
   return `

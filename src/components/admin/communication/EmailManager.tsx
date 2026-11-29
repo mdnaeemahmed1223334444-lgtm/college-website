@@ -76,7 +76,6 @@ export default function EmailManager({
   // Compose form state
   const [target, setTarget] = useState<BroadcastTarget>("all");
   const [selectedBatchId, setSelectedBatchId] = useState<string>("all_running");
-  const [selectedMajor, setSelectedMajor] = useState<"all" | "science" | "business_studies" | "humanities">("all");
   const [includeAlumni, setIncludeAlumni] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
   const [subjectText, setSubjectText] = useState("");
@@ -110,11 +109,9 @@ export default function EmailManager({
       if (s.batch_id !== selectedBatchId) return false;
     }
 
-    // Major filter
+    // Major filter (resolved directly from Recipient Group)
     const effectiveMajor =
-      selectedMajor !== "all"
-        ? selectedMajor
-        : target === "science"
+      target === "science"
         ? "science"
         : target === "business_studies"
         ? "business_studies"
@@ -374,7 +371,7 @@ export default function EmailManager({
               </p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {/* Target Dropdown */}
               <div>
                 <label className="block text-xs font-bold text-gray-800 mb-1">
@@ -394,24 +391,6 @@ export default function EmailManager({
                   <option value="teachers">👨‍🏫 Teachers & Staff Only</option>
                   <option value="batch">👥 Specific Batch</option>
                   <option value="individual">👤 Single Individual Recipient</option>
-                </select>
-              </div>
-
-              {/* Major Filter */}
-              <div>
-                <label className="block text-xs font-bold text-gray-800 mb-1">
-                  Major / Study Group
-                </label>
-                <select
-                  name="study_group"
-                  value={selectedMajor}
-                  onChange={(e) => setSelectedMajor(e.target.value as any)}
-                  className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:outline-none"
-                >
-                  <option value="all">All Majors (Science, Business, Humanities)</option>
-                  <option value="science">🔬 Science</option>
-                  <option value="business_studies">💼 Business Studies (Commerce)</option>
-                  <option value="humanities">🎨 Humanities (Arts)</option>
                 </select>
               </div>
 

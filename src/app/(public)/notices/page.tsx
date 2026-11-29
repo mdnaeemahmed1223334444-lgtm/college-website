@@ -115,14 +115,21 @@ export default async function PublicNoticesPage({
                   )}
 
                   {notice.attachment_url && (
-                    <div className="mt-4 pt-3 border-t border-[#e9e5dc]">
+                    <div className="mt-4 pt-3 border-t border-[#e9e5dc] flex items-center gap-3">
+                      <a
+                        href={`${notice.attachment_url}${notice.attachment_url.includes("?") ? "&" : "?"}download=1`}
+                        download
+                        className="inline-flex items-center gap-1.5 text-xs font-bold text-[#c5a46d] hover:text-[#101f32] transition"
+                      >
+                        {isPdf ? "📄 Download Official PDF" : "📥 Download File"}
+                      </a>
                       <a
                         href={notice.attachment_url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 text-xs font-bold text-[#c5a46d] hover:text-[#101f32] transition"
+                        className="text-[11px] text-gray-400 hover:text-gray-600 underline"
                       >
-                        {isPdf ? "📄 Download Official PDF ↗" : "📥 View Attachment ↗"}
+                        View in browser ↗
                       </a>
                     </div>
                   )}

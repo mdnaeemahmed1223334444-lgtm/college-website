@@ -7,7 +7,7 @@ export default async function HeroSection() {
     getBrandingSettings(),
   ]);
 
-  const collegeName = branding.collegeName || "Dhaka Model College";
+  const collegeName = branding.collegeName || "Hedayet Rashida Memorial Degree College";
 
   const backgroundUrl =
     homepage.bannerImageUrl ||

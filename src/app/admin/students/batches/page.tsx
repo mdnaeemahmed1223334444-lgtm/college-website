@@ -12,7 +12,7 @@ export default async function BatchesPage() {
           Student Management
         </Link>
         <span>&rsaquo;</span>
-        <span className="font-medium text-gray-900">Batches</span>
+        <span className="font-medium text-gray-900">Batches &amp; Sessions</span>
       </div>
 
       <BatchManager initialBatches={batches} />

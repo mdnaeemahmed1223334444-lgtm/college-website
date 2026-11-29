@@ -14,19 +14,24 @@ export default async function PublicFooter({
   ]);
 
   const branding = propBranding || fetchedBranding;
-  const collegeName = branding.collegeName || "Dhaka Model College";
-  const shortName = branding.shortName || "DMC";
+  const collegeName = branding.collegeName || "Hedayet Rashida Memorial Degree College";
+  const shortName = branding.shortName || "HRMDC";
   const logoUrl = branding.logoUrl;
   const motto = branding.motto || "Excellence in Education, Character, and Innovation";
-  const initialLetter = (shortName || collegeName || "D").charAt(0).toUpperCase();
+  const initialLetter = (shortName || collegeName || "H").charAt(0).toUpperCase();
 
-  // If the stored footer text still mentions the default placeholder name, replace it seamlessly
+  // If the stored footer text still mentions old placeholder names, replace them seamlessly
+  const sanitize = (text: string) =>
+    text
+      .replace(/Dhaka Model College/g, collegeName)
+      .replace(/Haji Rahmatullah Model Degree College/g, collegeName);
+
   const aboutText = footer.aboutText
-    ? footer.aboutText.replace(/Dhaka Model College/g, collegeName)
+    ? sanitize(footer.aboutText)
     : `Dedicated to academic excellence, moral integrity, and technological competence for higher secondary education at ${collegeName}.`;
 
   const copyrightText = footer.copyrightText
-    ? footer.copyrightText.replace(/Dhaka Model College/g, collegeName)
+    ? sanitize(footer.copyrightText)
     : `© ${new Date().getFullYear()} ${collegeName}. All rights reserved.`;
 
   return (

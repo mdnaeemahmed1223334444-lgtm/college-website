@@ -36,7 +36,7 @@ export default function SeoForm({ initialData }: { initialData: SeoSettings }) {
             name="metaTitle"
             defaultValue={initialData.metaTitle}
             required
-            placeholder="e.g. Dhaka Model College — Leading HSC College in Dhaka"
+            placeholder="e.g. Hedayet Rashida Memorial Degree College (HRMDC) — Leading Degree College"
             className="w-full rounded border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-blue-500 focus:outline-none"
           />
         </div>
@@ -50,7 +50,7 @@ export default function SeoForm({ initialData }: { initialData: SeoSettings }) {
             name="metaDescription"
             rows={3}
             defaultValue={initialData.metaDescription}
-            placeholder="e.g. Established in 1985, Dhaka Model College offers HSC programs in Science, Commerce, and Humanities with a 98% pass rate."
+            placeholder="e.g. Established in 1996, Hedayet Rashida Memorial Degree College (HRMDC) offers programs in Science, Business Studies, and Humanities."
             className="w-full rounded border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-blue-500 focus:outline-none"
           />
         </div>
@@ -63,7 +63,7 @@ export default function SeoForm({ initialData }: { initialData: SeoSettings }) {
           <input
             name="keywords"
             defaultValue={initialData.keywords}
-            placeholder="e.g. HSC college Dhaka, higher secondary admission, Dhaka Model College, science college"
+            placeholder="e.g. HRMDC, Hedayet Rashida Memorial Degree College, HSC college Dhaka, degree college"
             className="w-full rounded border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-blue-500 focus:outline-none"
           />
         </div>

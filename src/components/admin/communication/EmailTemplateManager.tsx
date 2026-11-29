@@ -18,7 +18,7 @@ interface Props {
 export default function EmailTemplateManager({
   initialTemplates,
   onSelectTemplateForCompose,
-  collegeName = "Haji Rahmatullah Model Degree College",
+  collegeName = "Hedayet Rashida Memorial Degree College (HRMDC)",
   logoUrl,
 }: Props) {
   const [templates, setTemplates] = useState<EmailTemplateItem[]>(initialTemplates);

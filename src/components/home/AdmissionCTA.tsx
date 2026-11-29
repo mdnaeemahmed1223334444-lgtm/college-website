@@ -7,7 +7,7 @@ export default async function AdmissionCTA() {
     getHomepageSettings(),
   ]);
 
-  const collegeName = branding.collegeName || "Dhaka Model College";
+  const collegeName = branding.collegeName || "Hedayet Rashida Memorial Degree College";
   const ctaBg =
     homepage.admissionCtaImageUrl ||
     "https://images.unsplash.com/photo-1523050854058-8df90110c9f1?auto=format&fit=crop&w=1600&q=80";

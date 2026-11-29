@@ -3,7 +3,7 @@ import { getDhakaDate, formatDhakaDayOfWeek } from "@/lib/utils/datetime";
 import TeacherRoutineViewer from "@/components/teacher/TeacherRoutineViewer";
 
 export const metadata = {
-  title: "Class Routine | Haji Rahmatullah Model Degree College",
+  title: "Class Routine | Hedayet Rashida Memorial Degree College (HRMDC)",
   description: "Official 7-period academic class routine for Science, Business Studies, and Humanities groups.",
 };
 

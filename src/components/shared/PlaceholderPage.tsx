@@ -21,9 +21,9 @@ export default function PlaceholderPage({ href, title, sections, backHref, backL
   const shownSections = sections ?? node?.sections;
 
   return (
-    <div className="max-w-7xl mx-auto px-4 py-10 space-y-6">
+    <div className="w-full max-w-7xl mx-auto py-2 sm:py-6 space-y-5">
       {back && (
-        <Link href={back.href} className="text-sm text-blue-700 hover:underline">
+        <Link href={back.href} className="text-sm text-blue-700 hover:underline inline-flex items-center gap-1">
           &larr; {back.title}
         </Link>
       )}

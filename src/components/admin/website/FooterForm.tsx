@@ -31,7 +31,7 @@ export default function FooterForm({ initialData }: { initialData: FooterSetting
           name="aboutText"
           rows={3}
           defaultValue={initialData.aboutText}
-          placeholder="e.g. Dhaka Model College, established in 1985, is a leading higher secondary institution committed to academic excellence and character development."
+          placeholder="e.g. Hedayet Rashida Memorial Degree College (HRMDC), established in 1996, is a leading institution committed to academic excellence and character development."
           className="w-full rounded border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-blue-500 focus:outline-none"
         />
       </div>
@@ -99,7 +99,7 @@ export default function FooterForm({ initialData }: { initialData: FooterSetting
         <input
           name="copyrightText"
           defaultValue={initialData.copyrightText}
-          placeholder="© 2026 Dhaka Model College. All rights reserved."
+          placeholder="© 2026 Hedayet Rashida Memorial Degree College (HRMDC). All rights reserved."
           className="w-full rounded border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-blue-500 focus:outline-none"
         />
       </div>

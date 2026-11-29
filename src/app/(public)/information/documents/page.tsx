@@ -91,12 +91,11 @@ export default async function PublicDocumentsPage({
                   </td>
                   <td className="px-5 py-4 text-right">
                     <a
-                      href={doc.file_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                      href={`${doc.file_url}${doc.file_url.includes("?") ? "&" : "?"}download=1`}
+                      download
                       className="inline-flex items-center gap-1.5 rounded-md bg-blue-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-blue-700 transition"
                     >
-                      <span>📥</span> Download
+                      <span>📥</span> Direct Download
                     </a>
                   </td>
                 </tr>

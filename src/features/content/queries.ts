@@ -73,10 +73,10 @@ export const defaultNotices: NoticeRecord[] = [
 export const defaultNewsEvents: NewsEventRecord[] = [
   {
     id: "news-1",
-    title: "National Science Olympiad: DMC Students Win 3 First Prizes",
+    title: "National Science Olympiad: HRMDC Students Win 3 First Prizes",
     slug: "national-science-olympiad-winners-2026",
     summary:
-      "Dhaka Model College students showcased exceptional brilliance in the National Science Olympiad finals.",
+      "Hedayet Rashida Memorial Degree College (HRMDC) students showcased exceptional brilliance in the National Science Olympiad finals.",
     content:
       "<p>In a momentous achievement, three students from our Science department secured the top positions in Physics and Chemistry at the 14th National Science Olympiad. The Governing Body and Principal congratulate our brilliant winners.</p>",
     type: "news",
@@ -112,7 +112,7 @@ export const defaultNewsEvents: NewsEventRecord[] = [
     summary:
       "State-of-the-art computer and robotics lab equipped with 60 high-performance workstations inaugurated.",
     content:
-      "<p>To prepare students for fourth industrial revolution skills, Dhaka Model College has inaugurated a dedicated STEM & AI laboratory with robotics kits, 3D printers, and high-speed fiber connectivity.</p>",
+      "<p>To prepare students for fourth industrial revolution skills, Hedayet Rashida Memorial Degree College (HRMDC) has inaugurated a dedicated STEM & AI laboratory with robotics kits, 3D printers, and high-speed fiber connectivity.</p>",
     type: "news",
     category: "Academic",
     event_date: "2026-11-02T11:00:00Z",
@@ -204,7 +204,7 @@ export const defaultCareers: CareerCircularRecord[] = [
     requirements:
       "Minimum Master's degree in English with at least two 1st class/division (or CGPA 3.0+). Prior teaching experience at HSC level preferred.",
     application_instructions:
-      "Send CV, attested copies of certificates, and 2 passport photos to hr@dhakamodelcollege.edu.bd or submit at principal's office.",
+      "Send CV, attested copies of certificates, and 2 passport photos to hrmemorialcollege@gmail.com or submit at principal's office.",
     status: "published",
   },
   {

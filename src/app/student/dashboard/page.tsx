@@ -157,27 +157,27 @@ export default async function StudentDashboardPage() {
   };
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6 sm:space-y-8 w-full max-w-full">
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-black tracking-tight text-gray-900">
+          <h1 className="text-xl sm:text-2xl font-black tracking-tight text-gray-900">
             Welcome back, {student.full_name.split(" ")[0]}! 👋
           </h1>
-          <p className="text-sm text-gray-500 mt-1">
+          <p className="text-xs sm:text-sm text-gray-500 mt-1">
             {today} — Your academic overview for today
           </p>
         </div>
         <Link
           href="/student/profile"
-          className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-xs font-bold text-gray-700 hover:bg-gray-50 shadow-sm transition"
+          className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 sm:px-4 py-1.5 sm:py-2 text-xs font-bold text-gray-700 hover:bg-gray-50 shadow-sm transition self-start"
         >
           👤 My Profile
         </Link>
       </div>
 
       {/* Student Identity Card */}
-      <div className="rounded-2xl border border-blue-100 bg-gradient-to-br from-blue-700 via-blue-800 to-indigo-800 p-6 text-white shadow-xl">
+      <div className="rounded-2xl border border-blue-100 bg-gradient-to-br from-blue-700 via-blue-800 to-indigo-800 p-4 sm:p-6 text-white shadow-xl">
         <div className="flex flex-col sm:flex-row sm:items-center gap-5">
           {/* Photo */}
           <div className="flex-shrink-0">

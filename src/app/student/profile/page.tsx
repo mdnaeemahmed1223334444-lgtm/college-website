@@ -66,7 +66,7 @@ export default async function StudentProfilePage() {
   }
 
   return (
-    <div className="space-y-6 max-w-3xl">
+    <div className="space-y-6 max-w-3xl w-full">
       {/* Page Header */}
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-gray-900">My Profile</h1>
@@ -76,7 +76,7 @@ export default async function StudentProfilePage() {
       </div>
 
       {/* Identity Card */}
-      <div className="rounded-2xl border border-blue-100 bg-gradient-to-br from-blue-700 to-indigo-800 p-6 text-white">
+      <div className="rounded-2xl border border-blue-100 bg-gradient-to-br from-blue-700 to-indigo-800 p-4 sm:p-6 text-white shadow-md">
         <div className="flex flex-col sm:flex-row gap-5 items-start">
           {student.photo_url ? (
             <img

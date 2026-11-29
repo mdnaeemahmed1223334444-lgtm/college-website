@@ -25,7 +25,7 @@ export default function AiEmailGenerator({
   onOpenSettings,
   onOpenTemplatesManager,
   templates = defaultBuiltInTemplates,
-  collegeName = "Haji Rahmatullah Model Degree College",
+  collegeName = "Hedayet Rashida Memorial Degree College (HRMDC)",
   logoUrl,
 }: Props) {
   const [isOpen, setIsOpen] = useState(false);

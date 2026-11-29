@@ -118,7 +118,7 @@ export default function HomepageForm({
             name="heroTitle"
             defaultValue={initialData.heroTitle}
             required
-            placeholder="e.g. Welcome to Dhaka Model College"
+            placeholder="e.g. Welcome to Hedayet Rashida Memorial Degree College (HRMDC)"
             className="w-full rounded border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-blue-500 focus:outline-none"
           />
         </div>

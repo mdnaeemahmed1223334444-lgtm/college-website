@@ -86,7 +86,7 @@ export async function generateAiEmailHtmlAction({
   try {
     await requireRole(["admin"]);
     const branding = await getBrandingSettings();
-    const collegeName = branding?.collegeName || "Haji Rahmatullah Model Degree College";
+    const collegeName = branding?.collegeName || "Hedayet Rashida Memorial Degree College (HRMDC)";
 
     return await generateBeautifiedEmailHtml({
       rawText,

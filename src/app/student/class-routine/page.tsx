@@ -120,14 +120,14 @@ export default async function ClassRoutinePage() {
   };
 
   return (
-    <div className="space-y-5 max-w-6xl">
+    <div className="space-y-4 sm:space-y-5 max-w-6xl w-full">
       {/* Back button and title */}
-      <div className="flex items-center justify-between no-print">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 no-print">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-gray-900">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-gray-900">
             My Academic Class Routine
           </h1>
-          <p className="text-sm text-gray-500 mt-0.5">
+          <p className="text-xs sm:text-sm text-gray-500 mt-0.5">
             Class timetable for <strong>{student.batch_name}</strong> •{" "}
             <span className="font-bold text-blue-700">
               {studyGroupLabel[studyGroup] || studyGroup}
@@ -136,7 +136,7 @@ export default async function ClassRoutinePage() {
         </div>
         <Link
           href="/student/dashboard"
-          className="rounded-lg border border-gray-300 bg-white px-3.5 py-1.5 text-xs font-bold text-gray-700 hover:bg-gray-50 shadow-xs"
+          className="rounded-lg border border-gray-300 bg-white px-3.5 py-1.5 text-xs font-bold text-gray-700 hover:bg-gray-50 shadow-xs self-start"
         >
           ← Dashboard
         </Link>

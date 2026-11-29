@@ -22,18 +22,18 @@ export default async function StudentAttendancePage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 sm:space-y-6 w-full max-w-full">
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-gray-900">My Attendance Records</h1>
-          <p className="text-sm text-gray-500 mt-1">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-gray-900">My Attendance Records</h1>
+          <p className="text-xs sm:text-sm text-gray-500 mt-1">
             Complete campus gate check-in & departure history — Bangladesh Standard Time (Asia/Dhaka)
           </p>
         </div>
         <Link
           href="/student/dashboard"
-          className="rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-xs font-bold text-gray-700 hover:bg-gray-50 shadow-xs"
+          className="rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-xs font-bold text-gray-700 hover:bg-gray-50 shadow-xs self-start"
         >
           ← Back to Dashboard
         </Link>
@@ -101,18 +101,52 @@ export default async function StudentAttendancePage() {
             </div>
           </div>
 
-          {/* Attendance Table */}
+          {/* Attendance Table & Mobile View */}
           <div className="rounded-xl border border-gray-200 bg-white shadow-xs overflow-hidden">
-            <div className="p-4 border-b border-gray-200 bg-gray-50 flex items-center justify-between">
+            <div className="p-3.5 sm:p-4 border-b border-gray-200 bg-gray-50 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
               <h3 className="font-bold text-sm text-gray-900">
-                Complete Attendance History ({attendance.records.length} records)
+                Attendance History ({attendance.records.length} records)
               </h3>
               <span className="text-xs font-semibold text-gray-500">
                 Total College Days: {attendance.total_class_days}
               </span>
             </div>
 
-            <div className="overflow-x-auto">
+            {/* Mobile Cards List (< sm) */}
+            <div className="block sm:hidden divide-y divide-gray-100">
+              {attendance.records.length === 0 ? (
+                <div className="px-4 py-8 text-center text-xs text-gray-500">
+                  No attendance records found. Tap your ID card at the gate to start recording.
+                </div>
+              ) : (
+                attendance.records.map((r) => (
+                  <div key={r.id} className="p-3.5 space-y-1.5 hover:bg-gray-50/50">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono font-bold text-xs text-gray-900">
+                          {r.formatted_date || r.date}
+                        </span>
+                        <span className="text-[11px] text-gray-500 font-medium">({r.day_of_week})</span>
+                      </div>
+                      <span
+                        className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                          statusColor[r.status] || "bg-gray-100 text-gray-700"
+                        }`}
+                      >
+                        {r.status}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between text-xs text-gray-600 font-mono">
+                      <span>🟢 In: <strong className="text-gray-900">{r.formatted_time || r.in_time || "—"}</strong></span>
+                      <span>🔴 Out: <strong className="text-gray-900">{r.formatted_out_time || r.out_time || "—"}</strong></span>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {/* Desktop Table (>= sm) */}
+            <div className="hidden sm:block overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="bg-gray-50 text-gray-500 font-bold uppercase tracking-wider border-b border-gray-200">
                   <tr>

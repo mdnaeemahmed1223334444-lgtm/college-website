@@ -15,7 +15,7 @@ const MIME_MAP: Record<string, string> = {
 };
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ path: string[] }> }
 ) {
   try {
@@ -32,13 +32,25 @@ export async function GET(
     const data = await fs.readFile(filePath);
     const ext = path.extname(filePath).toLowerCase();
     const contentType = MIME_MAP[ext] || "application/octet-stream";
+    const filename = path.basename(filePath);
+
+    const url = new URL(request.url);
+    const forceDownload =
+      url.searchParams.get("download") === "1" ||
+      url.searchParams.get("download") === "true";
+
+    const headers: Record<string, string> = {
+      "Content-Type": contentType,
+      "Cache-Control": "public, max-age=31536000, immutable",
+    };
+
+    if (forceDownload) {
+      headers["Content-Disposition"] = `attachment; filename="${encodeURIComponent(filename)}"`;
+    }
 
     return new NextResponse(data, {
       status: 200,
-      headers: {
-        "Content-Type": contentType,
-        "Cache-Control": "public, max-age=31536000, immutable",
-      },
+      headers,
     });
   } catch {
     return new NextResponse("File Not Found", { status: 404 });

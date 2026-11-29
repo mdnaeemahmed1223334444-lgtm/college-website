@@ -68,7 +68,7 @@ export default function BrandingForm({ initialData }: { initialData: BrandingSet
               value={name}
               onChange={(e) => setName(e.target.value)}
               required
-              placeholder="e.g. Dhaka Model College"
+              placeholder="e.g. Hedayet Rashida Memorial Degree College"
               className="w-full rounded-md border border-gray-300 bg-white px-3.5 py-2 text-sm text-gray-900 shadow-xs focus:border-blue-500 focus:bg-white focus:outline-none"
             />
           </div>

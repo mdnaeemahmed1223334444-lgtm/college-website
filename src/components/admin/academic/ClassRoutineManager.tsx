@@ -12,6 +12,7 @@ import {
   DEFAULT_ROUTINES_BY_GROUP,
   GROUP_SUBJECT_SUGGESTIONS,
 } from "@/features/academic/routine-defaults";
+import { downloadRoutineAsPdf } from "@/lib/pdf/routine-pdf";
 
 interface GridCell {
   day: string;
@@ -272,6 +273,39 @@ export default function ClassRoutineManager({ initialRecords, batches, teachers 
     window.print();
   };
 
+  const handleDownloadPdf = () => {
+    const currentBatchName = batches.find((b) => b.id === selectedBatch)?.name || "Batch";
+    const groupName = selectedGroup === "all" ? "All Groups" : selectedGroup.toUpperCase();
+
+    // Transform cellMap into gridByDay format for routine-pdf
+    const gridByDay: Record<string, any[]> = {};
+    for (const day of COLLEGE_DAYS) {
+      gridByDay[day] = periodTimings.map((p) => {
+        const cell = cellMap[`${day}-${p.number}`];
+        return {
+          periodNumber: p.number,
+          startTime: p.defaultStart,
+          endTime: p.defaultEnd,
+          subject: cell?.subject || "—",
+          teacherName: cell?.teacherName || "",
+          isPT: Boolean(cell?.isPhysicalTraining),
+          isPractical: Boolean(cell?.isPractical),
+        };
+      });
+    }
+
+    downloadRoutineAsPdf({
+      institutionName: "Hedayet Rashida Memorial Degree College (HRMDC)",
+      title: `7-Period Class Routine — ${currentBatchName} (${groupName})`,
+      subtitle: "Official Published Class Timetable & Gate Attendance Schedule",
+      periods: periodTimings,
+      tiffinBreak: TIFFIN_BREAK,
+      collegeDays: COLLEGE_DAYS,
+      gridByDay,
+      showTeacherName: true,
+    });
+  };
+
   // Group periods into before tiffin (1..3) and after tiffin (4..7)
   const periodsBeforeTiffin = periodTimings.filter((p) => p.number <= 3);
   const periodsAfterTiffin = periodTimings.filter((p) => p.number > 3);
@@ -309,10 +343,18 @@ export default function ClassRoutineManager({ initialRecords, batches, teachers 
         </div>
         <div className="flex items-center gap-2 shrink-0">
           <button
-            onClick={handlePrint}
-            className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-bold text-gray-700 hover:bg-gray-50 shadow-xs transition"
+            onClick={handleDownloadPdf}
+            className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-blue-700 shadow-xs transition active:scale-95 cursor-pointer"
+            title="Download vector PDF directly to your device"
           >
-            🖨️ Download PDF / Print
+            📥 Download PDF
+          </button>
+          <button
+            onClick={handlePrint}
+            className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-bold text-gray-700 hover:bg-gray-50 shadow-xs transition active:scale-95 cursor-pointer"
+            title="Open browser print dialog"
+          >
+            🖨️ Print
           </button>
           <button
             onClick={() => setShowTimingsModal(true)}

@@ -7,7 +7,7 @@ export default async function AboutSection() {
     getHomepageSettings(),
   ]);
 
-  const collegeName = branding.collegeName || "Dhaka Model College";
+  const collegeName = branding.collegeName || "Hedayet Rashida Memorial Degree College";
   const estYear = parseInt(branding.establishedYear, 10);
   const currentYear = new Date().getFullYear();
   const legacyYears =

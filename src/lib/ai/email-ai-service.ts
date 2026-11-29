@@ -243,7 +243,7 @@ export async function generateBeautifiedEmailHtml({
   primaryColor,
   accentColor,
   badgeLabel,
-  collegeName = "Haji Rahmatullah Model Degree College",
+  collegeName = "Hedayet Rashida Memorial Degree College (HRMDC)",
   logoUrl,
 }: {
   rawText: string;

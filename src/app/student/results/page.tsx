@@ -61,19 +61,19 @@ export default async function StudentResultsPage() {
   };
 
   return (
-    <div className="space-y-6 max-w-4xl">
+    <div className="space-y-5 sm:space-y-6 max-w-4xl w-full">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-gray-900">Examination Results</h1>
-          <p className="text-sm text-gray-500 mt-1">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-gray-900">Examination Results</h1>
+          <p className="text-xs sm:text-sm text-gray-500 mt-1">
             Official academic performance and published marks for <strong>{student.full_name}</strong> (ID:{" "}
             <span className="font-mono text-blue-700">{student.student_code}</span>)
           </p>
         </div>
         <Link
           href="/student/dashboard"
-          className="rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-xs font-bold text-gray-700 hover:bg-gray-50 shadow-xs"
+          className="rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-xs font-bold text-gray-700 hover:bg-gray-50 shadow-xs self-start"
         >
           ← Dashboard
         </Link>
@@ -133,8 +133,38 @@ export default async function StudentResultsPage() {
                   </div>
                 </div>
 
-                {/* Subject Table */}
-                <div className="overflow-x-auto">
+                {/* Mobile Results Cards (< sm) */}
+                <div className="block sm:hidden divide-y divide-gray-100">
+                  {items.map((row) => (
+                    <div key={row.id} className="p-3.5 space-y-2 hover:bg-gray-50/50">
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="font-bold text-xs text-gray-900 leading-tight">
+                          {row.subject}
+                        </span>
+                        {row.grade && (
+                          <span
+                            className={`shrink-0 inline-flex items-center rounded-md border px-2 py-0.5 font-black text-xs ${gradeColor(
+                              row.grade
+                            )}`}
+                          >
+                            {row.grade}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center justify-between text-xs text-gray-600 font-mono">
+                        <span>
+                          Marks: <strong className="text-blue-700">{row.obtained_marks ?? "—"}</strong> / {row.total_marks ?? 100}
+                        </span>
+                        <span>
+                          GPA: <strong className="text-gray-900">{row.gpa ?? "—"}</strong>
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Desktop Subject Table (>= sm) */}
+                <div className="hidden sm:block overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead className="bg-gray-50 border-b border-gray-200 text-gray-500 uppercase tracking-wider font-bold">
                       <tr>

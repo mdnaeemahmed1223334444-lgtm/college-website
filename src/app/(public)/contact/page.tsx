@@ -12,7 +12,7 @@ export default async function ContactPage() {
     getBrandingSettings(),
   ]);
 
-  const collegeName = branding.collegeName || "Dhaka Model College";
+  const collegeName = branding.collegeName || "Hedayet Rashida Memorial Degree College";
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-10 space-y-10">
@@ -62,7 +62,7 @@ export default async function ContactPage() {
                 <strong className="block text-[#101f32] text-xs uppercase tracking-wider text-[#c5a46d]">
                   Email Inquiries
                 </strong>
-                <p className="mt-1 text-[#7b8490]">{footer.email || "info@dhakamodelcollege.edu.bd"}</p>
+                <p className="mt-1 text-[#7b8490]">{footer.email || "hrmemorialcollege@gmail.com"}</p>
               </div>
 
               {footer.emergencyHelpline && (

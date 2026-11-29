@@ -49,8 +49,8 @@ export default async function ContentManagementOverviewPage() {
     },
     {
       title: "Email Broadcast & Sender",
-      href: "/admin/content/email",
-      desc: "Send custom broadcast emails, filter by study group or batch, manage blocked recipients, and view Brevo delivery logs.",
+      href: "/admin/communication/email",
+      desc: "Send custom broadcast emails, filter by study group or batch, manage templates, and view delivery reports (Communication Center).",
       icon: "📧",
     },
     {

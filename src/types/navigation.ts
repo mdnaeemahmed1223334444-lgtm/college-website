@@ -6,4 +6,5 @@ export type NavNode = {
   children?: NavNode[];
   sections?: string[];
   hidden?: boolean;
+  icon?: string;
 };

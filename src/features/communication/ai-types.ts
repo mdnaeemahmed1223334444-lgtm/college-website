@@ -80,7 +80,7 @@ export const defaultBuiltInTemplates: EmailTemplateItem[] = [
     accentColor: "#a855f7", // Purple
     description: "Vibrant indigo-to-purple gradient header, festive cards, RSVP action button. Best for annual day, sports, cultural fests, and achievements.",
     sampleSubject: "Invitation: Annual Cultural Fest & Prize Giving Ceremony 2026",
-    sampleBody: "We warmly invite you to celebrate the Annual Cultural Day of Haji Rahmatullah Model Degree College! Join us for student performances, honorary awards, and guest speaker sessions starting at 10:00 AM.",
+    sampleBody: "We warmly invite you to celebrate the Annual Cultural Day of Hedayet Rashida Memorial Degree College (HRMDC)! Join us for student performances, honorary awards, and guest speaker sessions starting at 10:00 AM.",
     aiPromptInstructions: "Render with a festive modern gradient banner (Indigo #4f46e5 to Purple #7c3aed), celebratory icons (✨, 🏆, 🎭), stylized schedule timeline cards, and a prominent RSVP/Explore button.",
   },
   {

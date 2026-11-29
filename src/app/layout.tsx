@@ -1,6 +1,13 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { getBrandingSettings, getSeoSettings } from "@/features/website/queries";
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 5,
+  themeColor: "#101f32",
+};
 
 export async function generateMetadata(): Promise<Metadata> {
   const [branding, seo] = await Promise.all([
@@ -8,12 +15,14 @@ export async function generateMetadata(): Promise<Metadata> {
     getSeoSettings(),
   ]);
 
-  const collegeName = branding.collegeName || "Dhaka Model College";
-  const title = seo.metaTitle || `${collegeName} — Excellence in Education`;
+  const collegeName = branding.collegeName || "Hedayet Rashida Memorial Degree College";
+  const shortName = branding.shortName || "HRMDC";
+  const title =
+    seo.metaTitle || `${collegeName} (${shortName}) — Excellence in Education`;
   const description =
     seo.metaDescription ||
     branding.motto ||
-    "A distinguished higher secondary college committed to academic brilliance, moral virtues, and modern learning.";
+    "Hedayet Rashida Memorial Degree College (HRMDC) is a distinguished higher secondary and degree college committed to academic brilliance, moral virtues, and modern learning.";
 
   const icons: Metadata["icons"] = {};
   if (branding.faviconUrl) {
@@ -25,7 +34,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: {
       default: title,
-      template: `%s | ${branding.shortName || collegeName}`,
+      template: `%s | ${shortName ? `${collegeName} (${shortName})` : collegeName}`,
     },
     description,
     keywords: seo.keywords || undefined,

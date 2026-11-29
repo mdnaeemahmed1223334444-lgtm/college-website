@@ -1,4 +1,4 @@
-import { privateAdmin } from "@/lib/supabase/private-server";
+import { mainAdmin } from "@/lib/supabase/main-server";
 import type { AttendanceTimeSettings } from "./types";
 
 export const DEFAULT_ATTENDANCE_TIME_SETTINGS: AttendanceTimeSettings = {
@@ -10,7 +10,7 @@ export const DEFAULT_ATTENDANCE_TIME_SETTINGS: AttendanceTimeSettings = {
 };
 
 export async function getAttendanceTimeSettings(): Promise<AttendanceTimeSettings> {
-  const supabase = privateAdmin();
+  const supabase = mainAdmin();
   if (!supabase) return DEFAULT_ATTENDANCE_TIME_SETTINGS;
   try {
     const { data } = await supabase
@@ -19,7 +19,8 @@ export async function getAttendanceTimeSettings(): Promise<AttendanceTimeSetting
       .eq("key", "attendance_time_settings")
       .maybeSingle();
     if (data?.value) {
-      return { ...DEFAULT_ATTENDANCE_TIME_SETTINGS, ...JSON.parse(data.value) };
+      const parsed = typeof data.value === "string" ? JSON.parse(data.value) : data.value;
+      return { ...DEFAULT_ATTENDANCE_TIME_SETTINGS, ...parsed };
     }
     return DEFAULT_ATTENDANCE_TIME_SETTINGS;
   } catch {
