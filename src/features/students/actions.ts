@@ -80,6 +80,8 @@ export async function saveStudentAction(
       photo_url: opt("photo_url"),
       rfid_card_id: opt("rfid_card_id"),
       rfid_card_data: opt("rfid_card_data"),
+      notification_whatsapp: opt("notification_whatsapp"),
+      notification_email: opt("notification_email"),
       academic_session: opt("academic_session") || "2025-2026",
       admission_date: normalizeOptionalDate(opt("admission_date")),
       registration_number: opt("registration_number"),
@@ -103,6 +105,8 @@ export async function saveStudentAction(
       previous_institution: parsed.data.previous_institution,
       document_url: parsed.data.document_url,
       document_name: parsed.data.document_name,
+      notification_whatsapp: parsed.data.notification_whatsapp || "",
+      notification_email: parsed.data.notification_email || "",
       admin_notes: parsed.data.notes || "",
     };
 

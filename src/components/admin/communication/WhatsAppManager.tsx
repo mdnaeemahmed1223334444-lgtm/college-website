@@ -1,0 +1,913 @@
+"use client";
+
+import { useState, useTransition, useMemo } from "react";
+import type {
+  WhatsAppSettings,
+  WhatsAppTarget,
+  WhatsAppTemplateItem,
+  WhatsAppBroadcastLog,
+} from "@/features/communication/whatsapp-types";
+import { defaultWhatsAppTemplates } from "@/features/communication/whatsapp-types";
+import type { BatchRecord, StudentRecord } from "@/features/students/types";
+import {
+  saveWhatsAppSettingsAction,
+  sendWhatsAppBroadcastAction,
+  checkWhatsAppConnectionStatusAction,
+  saveWhatsAppTemplateAction,
+} from "@/features/communication/whatsapp-service";
+
+interface Props {
+  initialSettings: WhatsAppSettings;
+  templates: WhatsAppTemplateItem[];
+  batches: BatchRecord[];
+  students: StudentRecord[];
+  logs: WhatsAppBroadcastLog[];
+  collegeName: string;
+}
+
+export default function WhatsAppManager({
+  initialSettings,
+  templates,
+  batches,
+  students,
+  logs,
+  collegeName,
+}: Props) {
+  const [settings, setSettings] = useState<WhatsAppSettings>(initialSettings);
+  const [allTemplates, setAllTemplates] = useState<WhatsAppTemplateItem[]>(
+    templates.length > 0 ? templates : defaultWhatsAppTemplates
+  );
+  const [activeTab, setActiveTab] = useState<"compose" | "templates" | "history">("compose");
+  const [showSettingsModal, setShowSettingsModal] = useState(false);
+
+  // Connection status state
+  const [statusInfo, setStatusInfo] = useState<{
+    connected: boolean;
+    status: string;
+    phone?: string | null;
+  }>({
+    connected: false,
+    status: "UNKNOWN",
+  });
+  const [isCheckingStatus, setIsCheckingStatus] = useState(false);
+
+  // Form State
+  const [target, setTarget] = useState<WhatsAppTarget>("guardians");
+  const [batchId, setBatchId] = useState<string>("all");
+  const [studyGroup, setStudyGroup] = useState<string>("all");
+  const [customNumbers, setCustomNumbers] = useState("");
+  const [messageText, setMessageText] = useState("");
+  const [toast, setToast] = useState<{ type: "success" | "error"; text: string } | null>(null);
+
+  // Interactive Checklist: Deselected Student IDs
+  const [deselectedIds, setDeselectedIds] = useState<Set<string>>(new Set());
+  const [checklistSearch, setChecklistSearch] = useState("");
+  const [isChecklistOpen, setIsChecklistOpen] = useState(false);
+
+  // Transitions
+  const [isPending, startTransition] = useTransition();
+
+  const showToast = (type: "success" | "error", text: string) => {
+    setToast({ type, text });
+    setTimeout(() => setToast(null), 4000);
+  };
+
+  // Run connection status check on click
+  const handleCheckStatus = async () => {
+    setIsCheckingStatus(true);
+    try {
+      const res = await checkWhatsAppConnectionStatusAction();
+      setStatusInfo(res);
+      if (res.connected) {
+        showToast("success", `WhatsApp is connected (+${res.phone || ""})!`);
+      } else {
+        showToast("error", res.error || "WhatsApp is not connected. Please scan the QR code.");
+      }
+    } catch {
+      showToast("error", "Failed to check WhatsApp status.");
+    } finally {
+      setIsCheckingStatus(false);
+    }
+  };
+
+  // Filter students based on chosen target & batch & study group
+  const eligibleStudents = useMemo(() => {
+    if (target === "teachers" || target === "custom") return [];
+
+    return students.filter((s) => {
+      if (s.status !== "active") return false;
+      if (batchId !== "all" && s.batch_id !== batchId) return false;
+      if (studyGroup !== "all" && s.study_group !== studyGroup) return false;
+      if (target === "science" && s.study_group !== "science") return false;
+      if (target === "business_studies" && s.study_group !== "business_studies") return false;
+      if (target === "humanities" && s.study_group !== "humanities") return false;
+      return true;
+    });
+  }, [students, target, batchId, studyGroup]);
+
+  // Filtered list for the search box inside the checklist
+  const searchFilteredStudents = useMemo(() => {
+    if (!checklistSearch.trim()) return eligibleStudents;
+    const q = checklistSearch.toLowerCase().trim();
+    return eligibleStudents.filter(
+      (s) =>
+        s.full_name.toLowerCase().includes(q) ||
+        s.student_code.toLowerCase().includes(q) ||
+        String(s.roll).includes(q) ||
+        (s.phone && s.phone.includes(q)) ||
+        (s.guardian_phone && s.guardian_phone.includes(q))
+    );
+  }, [eligibleStudents, checklistSearch]);
+
+  const activeRecipientsCount = useMemo(() => {
+    if (target === "custom") {
+      return customNumbers
+        .split(/[,\n;]+/)
+        .map((s) => s.trim())
+        .filter((s) => s.length >= 10).length;
+    }
+    if (target === "teachers") {
+      return 15; // default faculty estimate
+    }
+    return Math.max(0, eligibleStudents.length - deselectedIds.size);
+  }, [target, customNumbers, eligibleStudents, deselectedIds]);
+
+  const handleToggleStudent = (id: string) => {
+    setDeselectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  };
+
+  const handleSelectAll = () => {
+    setDeselectedIds(new Set());
+  };
+
+  const handleDeselectAll = () => {
+    const all = new Set(eligibleStudents.map((s) => s.id));
+    setDeselectedIds(all);
+  };
+
+  const handleInsertVariable = (varName: string) => {
+    setMessageText((prev) => `${prev} ${varName} `);
+  };
+
+  const handleLoadTemplate = (tpl: WhatsAppTemplateItem) => {
+    setMessageText(tpl.templateText);
+    showToast("success", `Loaded template: ${tpl.name}`);
+  };
+
+  // Preview message text with sample data replaced
+  const previewText = useMemo(() => {
+    if (!messageText) {
+      return "Type your WhatsApp broadcast message or select a pre-made template from the left...";
+    }
+    const sample = eligibleStudents[0] || {
+      full_name: "Tanvir Ahmed",
+      student_code: "STU-2026-1001",
+      roll: 101,
+    };
+    let t = messageText;
+    t = t.replace(/\{student_name\}/g, sample.full_name);
+    t = t.replace(/\{roll\}/g, String(sample.roll));
+    t = t.replace(/\{student_code\}/g, sample.student_code);
+    t = t.replace(/\{time\}/g, "08:45 AM");
+    t = t.replace(/\{date\}/g, new Date().toLocaleDateString("en-GB"));
+    t = t.replace(/\{college_name\}/g, collegeName);
+    t = t.replace(/\{title\}/g, "Important College Notice");
+    t = t.replace(/\{details\}/g, "All regular classes will resume as per scheduled timetable.");
+    return t;
+  }, [messageText, eligibleStudents, collegeName]);
+
+  const handleSendBroadcast = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!messageText.trim()) {
+      showToast("error", "Message cannot be empty.");
+      return;
+    }
+    if (activeRecipientsCount === 0) {
+      showToast("error", "No recipients selected.");
+      return;
+    }
+
+    startTransition(async () => {
+      const formData = new FormData();
+      formData.append("target", target);
+      formData.append("batch_id", batchId);
+      formData.append("study_group", studyGroup);
+      formData.append("custom_numbers", customNumbers);
+      formData.append("message", messageText);
+      formData.append(
+        "deselected_student_ids",
+        JSON.stringify(Array.from(deselectedIds))
+      );
+
+      const res = await sendWhatsAppBroadcastAction(null, formData);
+      if (res.success) {
+        showToast("success", res.message || "WhatsApp broadcast sent successfully!");
+        setMessageText("");
+      } else {
+        showToast("error", res.error || "Failed to send WhatsApp broadcast.");
+      }
+    });
+  };
+
+  const qrUrl = settings.service_url
+    ? `${settings.service_url}/qr?key=${encodeURIComponent(settings.api_key)}`
+    : "";
+
+  return (
+    <div className="space-y-6">
+      {/* Toast Notification */}
+      {toast && (
+        <div
+          className={`fixed bottom-6 right-6 z-50 rounded-xl px-5 py-3 shadow-2xl text-sm font-semibold transition-all duration-300 ${
+            toast.type === "success"
+              ? "bg-emerald-600 text-white"
+              : "bg-red-600 text-white"
+          }`}
+        >
+          {toast.type === "success" ? "✅ " : "❌ "}
+          {toast.text}
+        </div>
+      )}
+
+      {/* Header Bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-gray-200 shadow-xs">
+        <div>
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-600 text-white text-xl shadow-sm">
+              💬
+            </span>
+            <div>
+              <h1 className="text-xl font-extrabold text-gray-900 tracking-tight">
+                WhatsApp Broadcast & Notification Center
+              </h1>
+              <p className="text-xs text-gray-500">
+                Official Baileys WhatsApp microservice on Render • RFID Attendance Alerts & Custom Announcements
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Live Status Pill & Actions */}
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleCheckStatus}
+            disabled={isCheckingStatus}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border transition ${
+              statusInfo.connected
+                ? "bg-emerald-50 text-emerald-700 border-emerald-300"
+                : "bg-gray-50 text-gray-700 border-gray-300 hover:bg-gray-100"
+            }`}
+          >
+            <span
+              className={`h-2 w-2 rounded-full ${
+                statusInfo.connected ? "bg-emerald-500 animate-pulse" : "bg-gray-400"
+              }`}
+            />
+            {isCheckingStatus
+              ? "Checking..."
+              : statusInfo.connected
+              ? `Connected (+${statusInfo.phone || "Active"})`
+              : "Check Connection"}
+          </button>
+
+          {qrUrl && (
+            <a
+              href={qrUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition"
+            >
+              <span>📱</span> Link Device (Scan QR)
+            </a>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setShowSettingsModal(true)}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold transition"
+          >
+            <span>⚙️</span> Settings
+          </button>
+        </div>
+      </div>
+
+      {/* Tabs */}
+      <div className="flex border-b border-gray-200 gap-6 text-sm font-bold">
+        <button
+          onClick={() => setActiveTab("compose")}
+          className={`pb-3 border-b-2 transition ${
+            activeTab === "compose"
+              ? "border-emerald-600 text-emerald-700"
+              : "border-transparent text-gray-500 hover:text-gray-800"
+          }`}
+        >
+          ✉️ Compose & Send Broadcast
+        </button>
+        <button
+          onClick={() => setActiveTab("templates")}
+          className={`pb-3 border-b-2 transition ${
+            activeTab === "templates"
+              ? "border-emerald-600 text-emerald-700"
+              : "border-transparent text-gray-500 hover:text-gray-800"
+          }`}
+        >
+          📋 Message Templates ({allTemplates.length})
+        </button>
+        <button
+          onClick={() => setActiveTab("history")}
+          className={`pb-3 border-b-2 transition ${
+            activeTab === "history"
+              ? "border-emerald-600 text-emerald-700"
+              : "border-transparent text-gray-500 hover:text-gray-800"
+          }`}
+        >
+          📜 Dispatch History ({logs.length})
+        </button>
+      </div>
+
+      {/* TAB 1: COMPOSE & BROADCAST */}
+      {activeTab === "compose" && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          {/* Left Column: Form & Controls (7 Cols) */}
+          <div className="lg:col-span-7 space-y-5">
+            <form onSubmit={handleSendBroadcast} className="bg-white p-5 rounded-2xl border border-gray-200 space-y-5 shadow-xs">
+              {/* Section 1: Target Audience */}
+              <div>
+                <label className="block text-xs font-bold text-gray-800 uppercase tracking-wider mb-2">
+                  1. Target Audience
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <select
+                      value={target}
+                      onChange={(e) => {
+                        setTarget(e.target.value as WhatsAppTarget);
+                        setDeselectedIds(new Set());
+                      }}
+                      className="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-xs font-semibold text-gray-800 focus:border-emerald-500 focus:outline-none"
+                    >
+                      <option value="guardians">👨‍👩‍👧 Parents & Guardians (Attendance alerts)</option>
+                      <option value="students">🎓 Students (Direct Student WhatsApp)</option>
+                      <option value="all">🌐 All Students & Guardians</option>
+                      <option value="teachers">👨‍🏫 Teachers & Staff</option>
+                      <option value="batch">🎯 Specific Batch</option>
+                      <option value="science">🔬 Science Group Students</option>
+                      <option value="business_studies">📊 Business Studies Group</option>
+                      <option value="humanities">📚 Humanities Group</option>
+                      <option value="custom">📞 Custom Phone Numbers</option>
+                    </select>
+                  </div>
+
+                  {target === "batch" && (
+                    <div>
+                      <select
+                        value={batchId}
+                        onChange={(e) => {
+                          setBatchId(e.target.value);
+                          setDeselectedIds(new Set());
+                        }}
+                        className="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-xs font-semibold text-gray-800 focus:border-emerald-500 focus:outline-none"
+                      >
+                        <option value="all">All Batches</option>
+                        {batches.map((b) => (
+                          <option key={b.id} value={b.id}>
+                            {b.name} (Exam {b.exam_year})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+
+                  {target !== "custom" && target !== "teachers" && (
+                    <div>
+                      <select
+                        value={studyGroup}
+                        onChange={(e) => {
+                          setStudyGroup(e.target.value);
+                          setDeselectedIds(new Set());
+                        }}
+                        className="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-xs font-semibold text-gray-800 focus:border-emerald-500 focus:outline-none"
+                      >
+                        <option value="all">All Study Groups</option>
+                        <option value="science">Science</option>
+                        <option value="business_studies">Business Studies</option>
+                        <option value="humanities">Humanities</option>
+                      </select>
+                    </div>
+                  )}
+                </div>
+
+                {target === "custom" && (
+                  <div className="mt-3">
+                    <label className="block text-xs font-bold text-gray-700 mb-1">
+                      Enter Phone Numbers (comma or newline separated):
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={customNumbers}
+                      onChange={(e) => setCustomNumbers(e.target.value)}
+                      placeholder="01712345678, 01812345678, 8801912345678..."
+                      className="w-full rounded-xl border border-gray-300 p-2.5 text-xs font-mono focus:border-emerald-500 focus:outline-none"
+                    />
+                  </div>
+                )}
+
+                {/* Recipient summary bar */}
+                <div className="mt-3 flex items-center justify-between p-2.5 bg-emerald-50/70 border border-emerald-200 rounded-xl text-xs">
+                  <span className="font-bold text-emerald-900">
+                    👥 Recipients: <span className="text-emerald-700">{activeRecipientsCount} active</span>
+                    {deselectedIds.size > 0 && (
+                      <span className="text-red-600 font-normal ml-1">
+                        ({deselectedIds.size} deselected)
+                      </span>
+                    )}
+                  </span>
+
+                  {eligibleStudents.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setIsChecklistOpen(!isChecklistOpen)}
+                      className="text-emerald-700 font-bold hover:underline text-[11px]"
+                    >
+                      {isChecklistOpen ? "Hide Checklist ▲" : "Review & Deselect ▼"}
+                    </button>
+                  )}
+                </div>
+
+                {/* Interactive Collapsible Checklist */}
+                {isChecklistOpen && eligibleStudents.length > 0 && (
+                  <div className="mt-3 border border-gray-200 rounded-xl p-3 bg-gray-50/70 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <input
+                        type="text"
+                        placeholder="Search student by name, roll, code, phone..."
+                        value={checklistSearch}
+                        onChange={(e) => setChecklistSearch(e.target.value)}
+                        className="w-full text-xs rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 focus:outline-none focus:border-emerald-500"
+                      />
+                      <div className="flex gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={handleSelectAll}
+                          className="px-2 py-1 text-[10px] font-bold bg-white border border-gray-300 rounded hover:bg-gray-100"
+                        >
+                          All
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleDeselectAll}
+                          className="px-2 py-1 text-[10px] font-bold bg-white border border-gray-300 rounded hover:bg-gray-100"
+                        >
+                          None
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="max-h-56 overflow-y-auto space-y-1 pr-1">
+                      {searchFilteredStudents.map((s) => {
+                        const isDeselected = deselectedIds.has(s.id);
+                        const phone = s.notification_whatsapp || s.guardian_phone || s.phone || "No Phone";
+                        return (
+                          <label
+                            key={s.id}
+                            className={`flex items-center justify-between p-2 rounded-lg text-xs cursor-pointer border transition ${
+                              isDeselected
+                                ? "bg-gray-100 text-gray-400 border-gray-200 opacity-60"
+                                : "bg-white text-gray-800 border-gray-200 hover:border-emerald-300"
+                            }`}
+                          >
+                            <div className="flex items-center gap-2">
+                              <input
+                                type="checkbox"
+                                checked={!isDeselected}
+                                onChange={() => handleToggleStudent(s.id)}
+                                className="rounded text-emerald-600 focus:ring-emerald-500 h-3.5 w-3.5"
+                              />
+                              <div>
+                                <span className="font-bold">{s.full_name}</span>
+                                <span className="text-[10px] text-gray-500 ml-1.5">
+                                  Roll {s.roll} • {s.student_code}
+                                </span>
+                              </div>
+                            </div>
+                            <span className="font-mono text-[11px] text-emerald-700 font-medium">
+                              {phone}
+                            </span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Section 2: Template Picker & Placeholders */}
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <label className="block text-xs font-bold text-gray-800 uppercase tracking-wider">
+                    2. Choose Pre-Made Template:
+                  </label>
+                  <span className="text-[11px] text-gray-500">Click to insert</span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {allTemplates.slice(0, 8).map((tpl) => (
+                    <button
+                      key={tpl.id}
+                      type="button"
+                      onClick={() => handleLoadTemplate(tpl)}
+                      className="p-2 rounded-xl border border-gray-200 bg-gray-50 hover:bg-emerald-50 hover:border-emerald-300 text-left transition group"
+                    >
+                      <div className="text-[11px] font-bold text-gray-800 group-hover:text-emerald-800 truncate">
+                        {tpl.name}
+                      </div>
+                      <div className="text-[9px] text-gray-500 truncate">{tpl.description}</div>
+                    </button>
+                  ))}
+                </div>
+
+                {/* Variable helper buttons */}
+                <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                  <span className="text-[10px] font-bold text-gray-500">Insert tag:</span>
+                  {[
+                    "{student_name}",
+                    "{roll}",
+                    "{student_code}",
+                    "{date}",
+                    "{time}",
+                    "{title}",
+                    "{details}",
+                    "{college_name}",
+                  ].map((v) => (
+                    <button
+                      key={v}
+                      type="button"
+                      onClick={() => handleInsertVariable(v)}
+                      className="px-2 py-0.5 rounded bg-gray-100 hover:bg-emerald-100 text-gray-700 hover:text-emerald-800 font-mono text-[10px] border border-gray-300 transition"
+                    >
+                      {v}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Section 3: Message Textarea */}
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-xs font-bold text-gray-800 uppercase tracking-wider">
+                    3. WhatsApp Message Content:
+                  </label>
+                  <span className="text-[10px] text-gray-500 font-mono">
+                    {messageText.length} characters
+                  </span>
+                </div>
+                <textarea
+                  rows={9}
+                  value={messageText}
+                  onChange={(e) => setMessageText(e.target.value)}
+                  placeholder="Type your WhatsApp message here. Use *bold*, _italic_, or variables like {student_name}..."
+                  className="w-full rounded-xl border border-gray-300 p-3.5 text-xs text-gray-900 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 focus:outline-none font-sans leading-relaxed"
+                />
+                <p className="mt-1 text-[10px] text-gray-500">
+                  Formatting tips: <code className="bg-gray-100 px-1 rounded">*bold*</code>, <code className="bg-gray-100 px-1 rounded">_italic_</code>, <code className="bg-gray-100 px-1 rounded">~strikethrough~</code>
+                </p>
+              </div>
+
+              {/* Submit Button */}
+              <div className="pt-2">
+                <button
+                  type="submit"
+                  disabled={isPending || !messageText.trim() || activeRecipientsCount === 0}
+                  className="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-gray-300 text-white font-extrabold text-sm shadow-md transition flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  {isPending ? (
+                    <>
+                      <span className="animate-spin text-lg">⏳</span> Dispatching WhatsApp Broadcast...
+                    </>
+                  ) : (
+                    <>
+                      <span>💬</span> Send WhatsApp Broadcast ({activeRecipientsCount} Recipients)
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+
+          {/* Right Column: Live WhatsApp Smartphone Preview (5 Cols) */}
+          <div className="lg:col-span-5 space-y-4">
+            <div className="sticky top-6">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-xs font-extrabold uppercase tracking-wider text-gray-600">
+                  📱 Live WhatsApp Chat Preview
+                </span>
+                <span className="text-[10px] text-gray-400">Mobile Mockup</span>
+              </div>
+
+              {/* Smartphone Frame */}
+              <div className="w-full max-w-[360px] mx-auto rounded-[32px] border-[6px] border-gray-800 bg-[#efeae2] overflow-hidden shadow-2xl">
+                {/* WhatsApp Chat Top Header */}
+                <div className="bg-[#075e54] text-white p-3 flex items-center gap-2.5">
+                  <div className="h-8 w-8 rounded-full bg-emerald-800 flex items-center justify-center font-bold text-xs border border-white/40">
+                    🏛️
+                  </div>
+                  <div className="flex-1 truncate">
+                    <div className="font-bold text-xs truncate leading-tight">
+                      {collegeName}
+                    </div>
+                    <div className="text-[9px] text-emerald-200">Official Campus Bot • online</div>
+                  </div>
+                  <span className="text-xs text-white/70">⋮</span>
+                </div>
+
+                {/* Chat Body */}
+                <div className="p-3.5 space-y-3 min-h-[360px] max-h-[460px] overflow-y-auto">
+                  {/* System Date Pill */}
+                  <div className="flex justify-center">
+                    <span className="rounded-md bg-white/80 shadow-2xs px-2 py-0.5 text-[9px] font-bold text-gray-600 uppercase">
+                      Today
+                    </span>
+                  </div>
+
+                  {/* Outgoing WhatsApp Message Bubble */}
+                  <div className="flex justify-end">
+                    <div className="max-w-[88%] rounded-2xl rounded-tr-xs bg-[#d9fdd3] text-gray-900 p-3 shadow-xs text-xs whitespace-pre-wrap leading-relaxed relative">
+                      {previewText}
+
+                      {/* Message Timestamp & Blue Ticks */}
+                      <div className="mt-1 flex items-center justify-end gap-1 text-[9px] text-gray-500">
+                        <span>10:45 AM</span>
+                        <span className="text-blue-500 font-bold">✓✓</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* WhatsApp Bottom Input Bar Mockup */}
+                <div className="bg-[#f0f2f5] p-2 flex items-center gap-2 border-t border-gray-200">
+                  <div className="flex-1 bg-white rounded-full px-3 py-1.5 text-[10px] text-gray-400">
+                    Message
+                  </div>
+                  <div className="h-7 w-7 rounded-full bg-[#00a884] flex items-center justify-center text-white text-xs">
+                    🎤
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 2: TEMPLATES MANAGEMENT */}
+      {activeTab === "templates" && (
+        <div className="bg-white p-6 rounded-2xl border border-gray-200 shadow-xs space-y-6">
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="font-extrabold text-base text-gray-900">
+                Customizable WhatsApp Templates
+              </h3>
+              <p className="text-xs text-gray-500">
+                Used for automated RFID attendance scans, notices, and payment reminders.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {allTemplates.map((tpl) => (
+              <div
+                key={tpl.id}
+                className="p-4 rounded-xl border border-gray-200 bg-gray-50/70 space-y-2.5"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-xs text-gray-900">{tpl.name}</span>
+                  <span className="rounded-full bg-emerald-100 text-emerald-800 text-[9px] font-bold px-2 py-0.5">
+                    {tpl.category}
+                  </span>
+                </div>
+                <p className="text-[11px] text-gray-600">{tpl.description}</p>
+                <div className="bg-white p-3 rounded-lg border border-gray-200 font-mono text-xs whitespace-pre-wrap text-gray-800 max-h-40 overflow-y-auto">
+                  {tpl.templateText}
+                </div>
+                <div className="flex justify-between items-center pt-1">
+                  <span className="text-[10px] text-gray-400">
+                    Tags: {tpl.variables.join(", ")}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleLoadTemplate(tpl);
+                      setActiveTab("compose");
+                    }}
+                    className="text-xs font-bold text-emerald-700 hover:text-emerald-900"
+                  >
+                    Use in Broadcast &rarr;
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: BROADCAST HISTORY */}
+      {activeTab === "history" && (
+        <div className="bg-white p-6 rounded-2xl border border-gray-200 shadow-xs space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="font-extrabold text-base text-gray-900">
+                WhatsApp Dispatch Logs
+              </h3>
+              <p className="text-xs text-gray-500">
+                Log of broadcasts delivered via the Baileys Render microservice.
+              </p>
+            </div>
+          </div>
+
+          {logs.length === 0 ? (
+            <div className="p-8 text-center text-gray-400 border border-dashed rounded-xl bg-gray-50 text-xs">
+              No WhatsApp broadcasts dispatched yet.
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-gray-200 text-gray-500 font-bold">
+                    <th className="pb-2">Date / Time</th>
+                    <th className="pb-2">Target</th>
+                    <th className="pb-2">Recipients</th>
+                    <th className="pb-2">Message Preview</th>
+                    <th className="pb-2">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {logs.map((log) => (
+                    <tr key={log.id} className="hover:bg-gray-50">
+                      <td className="py-2.5 font-mono text-[11px]">
+                        {new Date(log.timestamp).toLocaleString("en-GB")}
+                      </td>
+                      <td className="py-2.5 font-bold uppercase text-gray-700">
+                        {log.target}
+                      </td>
+                      <td className="py-2.5 font-semibold text-emerald-700">
+                        {log.recipient_count} numbers
+                      </td>
+                      <td className="py-2.5 text-gray-600 max-w-xs truncate">
+                        {log.message_preview}
+                      </td>
+                      <td className="py-2.5">
+                        <span className="rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2 py-0.5">
+                          ✓ Sent
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* SETTINGS MODAL */}
+      {showSettingsModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-lg bg-white rounded-2xl p-6 shadow-2xl border border-gray-200 space-y-4">
+            <div className="flex items-center justify-between border-b pb-3">
+              <h3 className="font-extrabold text-base text-gray-900">
+                ⚙️ WhatsApp & Render Microservice Settings
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowSettingsModal(false)}
+                className="text-gray-400 hover:text-gray-600 text-lg font-bold"
+              >
+                ✕
+              </button>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                startTransition(async () => {
+                  const fd = new FormData(e.currentTarget);
+                  const res = await saveWhatsAppSettingsAction(fd);
+                  if (res.success) {
+                    showToast("success", "Settings saved successfully.");
+                    setShowSettingsModal(false);
+                  } else {
+                    showToast("error", res.error || "Failed to save settings.");
+                  }
+                });
+              }}
+              className="space-y-4 text-xs"
+            >
+              <div>
+                <label className="block font-bold text-gray-800 mb-1">
+                  Render Web Service URL:
+                </label>
+                <input
+                  type="url"
+                  name="service_url"
+                  defaultValue={settings.service_url}
+                  placeholder="https://your-app.onrender.com"
+                  className="w-full rounded-xl border border-gray-300 px-3 py-2 text-xs focus:border-emerald-500 focus:outline-none"
+                  required
+                />
+                <p className="text-[10px] text-gray-500 mt-1">
+                  The URL of your deployed Baileys service from the <code>wp test</code> folder.
+                </p>
+              </div>
+
+              <div>
+                <label className="block font-bold text-gray-800 mb-1">
+                  API Key (Secret Token):
+                </label>
+                <input
+                  type="password"
+                  name="api_key"
+                  defaultValue={settings.api_key}
+                  placeholder="Enter secret API key"
+                  className="w-full rounded-xl border border-gray-300 px-3 py-2 text-xs focus:border-emerald-500 focus:outline-none font-mono"
+                  required
+                />
+              </div>
+
+              {/* Automated Attendance Notification Toggles */}
+              <div className="border-t pt-3 space-y-2">
+                <span className="font-bold text-gray-900 block">
+                  Automated RFID Attendance Alerts:
+                </span>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    name="enabled"
+                    defaultChecked={settings.enabled}
+                    className="rounded text-emerald-600 focus:ring-emerald-500 h-4 w-4"
+                  />
+                  <span className="font-semibold text-gray-800">
+                    Enable WhatsApp notifications globally
+                  </span>
+                </label>
+
+                <div className="pl-6 space-y-1.5 text-gray-600">
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      name="notify_checkin"
+                      defaultChecked={settings.notify_checkin}
+                      className="rounded text-emerald-600 h-3.5 w-3.5"
+                    />
+                    <span>Alert on Check-in / Gate Entry (Present)</span>
+                  </label>
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      name="notify_late"
+                      defaultChecked={settings.notify_late}
+                      className="rounded text-emerald-600 h-3.5 w-3.5"
+                    />
+                    <span>Alert on Late Arrival</span>
+                  </label>
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      name="notify_checkout"
+                      defaultChecked={settings.notify_checkout}
+                      className="rounded text-emerald-600 h-3.5 w-3.5"
+                    />
+                    <span>Alert on Campus Departure / Check-out</span>
+                  </label>
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-3 border-t">
+                <button
+                  type="button"
+                  onClick={() => setShowSettingsModal(false)}
+                  className="px-4 py-2 rounded-xl border border-gray-300 text-gray-700 font-bold hover:bg-gray-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isPending}
+                  className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-xs cursor-pointer"
+                >
+                  {isPending ? "Saving..." : "Save Settings"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

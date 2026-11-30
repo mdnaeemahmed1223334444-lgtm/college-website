@@ -44,6 +44,9 @@ export interface StudentRecord {
   photo_key?: string | null;
   rfid_card_id?: string | null;
   rfid_card_data?: string | null;
+  // Notification Contacts (for automated WhatsApp & Email circulars/attendance)
+  notification_whatsapp?: string | null;
+  notification_email?: string | null;
   // Extended Academic & Document fields
   academic_session?: string | null;
   admission_date?: string | null;

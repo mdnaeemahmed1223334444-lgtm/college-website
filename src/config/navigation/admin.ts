@@ -427,6 +427,10 @@ export const adminNav: NavNode[] = [
         href: "/admin/communication/email",
       },
       {
+        title: "WhatsApp Broadcast & Sender",
+        href: "/admin/communication/whatsapp",
+      },
+      {
         title: "SMS Broadcast",
         href: "/admin/communication/sms",
       },

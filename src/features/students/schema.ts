@@ -53,6 +53,9 @@ export const studentSchema = z.object({
   photo_url: optionalString,
   rfid_card_id: optionalString,
   rfid_card_data: optionalString,
+  // Notification contacts
+  notification_whatsapp: optionalString,
+  notification_email: optionalString,
   // Extended fields
   academic_session: optionalString,
   admission_date: optionalString,

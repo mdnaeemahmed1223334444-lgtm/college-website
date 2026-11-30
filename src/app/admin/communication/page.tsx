@@ -20,6 +20,15 @@ export default async function CommunicationOverviewPage() {
       featured: true,
     },
     {
+      title: "WhatsApp Broadcast & Sender",
+      href: "/admin/communication/whatsapp",
+      desc: "Send instant WhatsApp broadcasts and configure automated RFID attendance alerts (Entry, Late, Departure) via Render Baileys microservice.",
+      icon: "💬",
+      badge: "WhatsApp",
+      badgeColor: "bg-emerald-100 text-emerald-800",
+      featured: true,
+    },
+    {
       title: "Message Templates",
       href: "/admin/communication/templates",
       desc: "Pre-designed circular, exam, emergency, and fee reminder templates with responsive mobile rendering.",

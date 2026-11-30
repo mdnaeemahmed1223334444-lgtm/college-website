@@ -58,6 +58,8 @@ export default function StudentForm({
     blood_group: initialData?.blood_group || "A+",
     phone: initialData?.phone || "",
     email: initialData?.email || "",
+    notification_whatsapp: initialData?.notification_whatsapp || "",
+    notification_email: initialData?.notification_email || "",
     address: initialData?.address || "",
     permanent_address: initialData?.permanent_address || "",
     father_name: initialData?.father_name || "",
@@ -421,6 +423,98 @@ export default function StudentForm({
               placeholder="e.g. student@college.edu"
               className="mt-1 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:outline-none"
             />
+          </div>
+
+          {/* Dedicated Notification Contacts (for automated WhatsApp & Email notifications) */}
+          <div className="sm:col-span-2 rounded-xl border-2 border-emerald-300 bg-gradient-to-r from-emerald-50/80 via-teal-50/50 to-blue-50/50 p-4 space-y-3">
+            <div className="flex items-center gap-2">
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-emerald-600 text-white text-sm shadow-xs">💬</span>
+              <div>
+                <h4 className="text-xs font-extrabold uppercase tracking-wider text-emerald-950 flex items-center gap-1.5">
+                  Notification Contacts (হোয়াটসঅ্যাপ ও ইমেইল নোটিফিকেশন)
+                  <span className="rounded-full bg-emerald-200/80 px-2 py-0.5 text-[9px] font-bold text-emerald-800">For Alerts</span>
+                </h4>
+                <p className="text-[11px] text-emerald-800">
+                  Separately designated WhatsApp & Email for automated RFID attendance scans, results, and emergency circulars.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 pt-1">
+              {/* Notification WhatsApp */}
+              <div>
+                <label className="text-xs font-bold text-gray-800 flex items-center justify-between mb-1">
+                  <span>📱 Notification WhatsApp Number</span>
+                  <span className="text-[10px] text-emerald-700 font-semibold">Attendance alerts</span>
+                </label>
+                <input
+                  type="tel"
+                  name="notification_whatsapp"
+                  value={formValues.notification_whatsapp}
+                  onChange={handleChange}
+                  placeholder="e.g. 01712345678 or 8801712345678"
+                  className="w-full rounded-md border border-emerald-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 focus:outline-none font-mono"
+                />
+                <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                  <span className="text-[10px] text-gray-500">Quick copy:</span>
+                  {formValues.phone && (
+                    <button
+                      type="button"
+                      onClick={() => setFormValues((p) => ({ ...p, notification_whatsapp: p.phone }))}
+                      className="rounded bg-white hover:bg-emerald-100 text-[10px] font-semibold text-gray-700 px-1.5 py-0.5 border border-gray-300 transition"
+                    >
+                      Student Phone
+                    </button>
+                  )}
+                  {formValues.guardian_phone && (
+                    <button
+                      type="button"
+                      onClick={() => setFormValues((p) => ({ ...p, notification_whatsapp: p.guardian_phone }))}
+                      className="rounded bg-white hover:bg-emerald-100 text-[10px] font-semibold text-gray-700 px-1.5 py-0.5 border border-gray-300 transition"
+                    >
+                      Guardian Phone
+                    </button>
+                  )}
+                  {formValues.father_phone && (
+                    <button
+                      type="button"
+                      onClick={() => setFormValues((p) => ({ ...p, notification_whatsapp: p.father_phone }))}
+                      className="rounded bg-white hover:bg-emerald-100 text-[10px] font-semibold text-gray-700 px-1.5 py-0.5 border border-gray-300 transition"
+                    >
+                      Father Phone
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Notification Email */}
+              <div>
+                <label className="text-xs font-bold text-gray-800 flex items-center justify-between mb-1">
+                  <span>✉️ Notification Email Address</span>
+                  <span className="text-[10px] text-blue-700 font-semibold">Official circulars</span>
+                </label>
+                <input
+                  type="email"
+                  name="notification_email"
+                  value={formValues.notification_email}
+                  onChange={handleChange}
+                  placeholder="e.g. guardian@gmail.com or student@college.edu"
+                  className="w-full rounded-md border border-blue-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 focus:outline-none"
+                />
+                <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                  <span className="text-[10px] text-gray-500">Quick copy:</span>
+                  {formValues.email && (
+                    <button
+                      type="button"
+                      onClick={() => setFormValues((p) => ({ ...p, notification_email: p.email }))}
+                      className="rounded bg-white hover:bg-blue-100 text-[10px] font-semibold text-gray-700 px-1.5 py-0.5 border border-gray-300 transition"
+                    >
+                      Student Email
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
           </div>
 
           <div className="sm:col-span-2">

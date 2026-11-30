@@ -8,6 +8,7 @@ import {
   DHAKA_TIMEZONE,
 } from "@/lib/utils/datetime";
 import { getAttendanceTimeSettings } from "@/features/academic/attendance-settings-queries";
+import { sendAttendanceScanNotification } from "@/features/communication/whatsapp-service";
 
 function getDhakaTimeParts() {
   const now = new Date();
@@ -126,7 +127,7 @@ export async function POST(req: NextRequest) {
       if (normalizedData) {
         const { data: matchByData } = await privClient
           .from("students")
-          .select("id, student_code, full_name, status, rfid_card_id, rfid_card_data, batch_id, study_group")
+          .select("id, student_code, full_name, roll, status, rfid_card_id, rfid_card_data, batch_id, study_group, phone, guardian_phone, father_phone, mother_phone, notes")
           .or(
             `student_code.ilike.${normalizedData},rfid_card_data.ilike.${normalizedData},rfid_card_id.ilike.${normalizedData}`
           )
@@ -139,7 +140,7 @@ export async function POST(req: NextRequest) {
       if (!student && normalizedUid) {
         const { data: matchByUid } = await privClient
           .from("students")
-          .select("id, student_code, full_name, status, rfid_card_id, rfid_card_data, batch_id, study_group")
+          .select("id, student_code, full_name, roll, status, rfid_card_id, rfid_card_data, batch_id, study_group, phone, guardian_phone, father_phone, mother_phone, notes")
           .ilike("rfid_card_id", normalizedUid)
           .maybeSingle();
 
@@ -309,6 +310,14 @@ export async function POST(req: NextRequest) {
           .update({ last_seen_at: new Date().toISOString() })
           .eq("device_id", deviceId);
 
+        // Send automated WhatsApp departure alert in background (non-blocking)
+        sendAttendanceScanNotification(
+          student,
+          "checkout",
+          formattedTime12,
+          formatDhakaDate(dateStr)
+        ).catch((err) => console.error("WhatsApp departure notification failed:", err));
+
         const displayStatus = isLeftEarly ? "LEFT_EARLY" : "DEPARTED";
 
         return NextResponse.json({
@@ -358,6 +367,15 @@ export async function POST(req: NextRequest) {
         .from("attendance_devices")
         .update({ last_seen_at: new Date().toISOString() })
         .eq("device_id", deviceId);
+
+      // Send automated WhatsApp entry check-in / late arrival alert in background (non-blocking)
+      sendAttendanceScanNotification(
+        student,
+        "checkin",
+        formattedTime12,
+        formatDhakaDate(dateStr),
+        isLate
+      ).catch((err) => console.error("WhatsApp entry notification failed:", err));
 
       return NextResponse.json({
         success: true,
