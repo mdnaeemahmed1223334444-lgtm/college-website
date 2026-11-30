@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { mainAdmin } from "@/lib/supabase/main-server";
 import { privateAdmin } from "@/lib/supabase/private-server";
 import { requireRole } from "@/lib/auth/current-user";
 import { getStudents } from "@/features/students/queries";
@@ -21,10 +22,20 @@ const SETTINGS_KEY = "whatsapp_settings";
 const TEMPLATES_KEY = "whatsapp_templates";
 const LOGS_KEY = "whatsapp_broadcast_logs";
 
+/**
+ * Returns the client for site_settings.
+ * site_settings lives on the MAIN database (mainAdmin).
+ */
+function getSettingsClient() {
+  const main = mainAdmin();
+  if (main) return main;
+  return privateAdmin();
+}
+
 // ── SETTINGS ──
 
 export async function getWhatsAppSettings(): Promise<WhatsAppSettings> {
-  const supabase = privateAdmin();
+  const supabase = getSettingsClient();
   if (supabase) {
     try {
       const { data } = await supabase
@@ -46,7 +57,7 @@ export async function getWhatsAppSettings(): Promise<WhatsAppSettings> {
 export async function saveWhatsAppSettingsAction(formData: FormData) {
   try {
     await requireRole(["admin"]);
-    const supabase = privateAdmin();
+    const supabase = getSettingsClient();
     if (!supabase) return { success: false, error: "Database unavailable" };
 
     const service_url = ((formData.get("service_url") as string) || "").trim().replace(/\/+$/, "");
@@ -130,7 +141,7 @@ export async function checkWhatsAppConnectionStatusAction(): Promise<{
 // ── TEMPLATES ──
 
 export async function getWhatsAppTemplates(): Promise<WhatsAppTemplateItem[]> {
-  const supabase = privateAdmin();
+  const supabase = getSettingsClient();
   if (supabase) {
     try {
       const { data } = await supabase
@@ -152,7 +163,7 @@ export async function getWhatsAppTemplates(): Promise<WhatsAppTemplateItem[]> {
 export async function saveWhatsAppTemplateAction(template: WhatsAppTemplateItem) {
   try {
     await requireRole(["admin"]);
-    const supabase = privateAdmin();
+    const supabase = getSettingsClient();
     if (!supabase) return { success: false, error: "Database unavailable" };
 
     const current = await getWhatsAppTemplates();
@@ -182,7 +193,7 @@ export async function saveWhatsAppTemplateAction(template: WhatsAppTemplateItem)
 // ── BROADCAST LOGS ──
 
 export async function getWhatsAppBroadcastLogs(): Promise<WhatsAppBroadcastLog[]> {
-  const supabase = privateAdmin();
+  const supabase = getSettingsClient();
   if (supabase) {
     try {
       const { data } = await supabase
@@ -202,7 +213,7 @@ export async function getWhatsAppBroadcastLogs(): Promise<WhatsAppBroadcastLog[]
 }
 
 async function appendWhatsAppBroadcastLog(log: WhatsAppBroadcastLog) {
-  const supabase = privateAdmin();
+  const supabase = getSettingsClient();
   if (supabase) {
     try {
       const current = await getWhatsAppBroadcastLogs();
