@@ -116,6 +116,27 @@ app.get('/', (_, res) => {
 
 app.get('/ping', (_, res) => res.send('ok'));
 
+// Keep-Alive & Cron Job endpoint for console.cron-job.org or UptimeRobot
+// Keeps Render Free tier active 24/7 by preventing the 15-minute inactivity spin-down
+app.get('/cron', (_, res) => {
+  if (!connected && info.includes('closed')) {
+    console.log('Cron ping detected disconnected socket, triggering reconnect...');
+    connect();
+  }
+  res.json({
+    status: 'alive',
+    service: 'college-whatsapp-api',
+    render_keepalive: true,
+    connected,
+    whatsapp_status: info,
+    phone: sock?.user?.id ? `+${sock.user.id.split(':')[0]}` : null,
+    uptime_seconds: Math.floor(process.uptime()),
+    timestamp: new Date().toISOString(),
+  });
+});
+
+app.get('/keep-alive', (_, res) => res.redirect('/cron'));
+
 // API Key authentication middleware for protected endpoints
 app.use((req, res, next) => {
   const providedKey = req.get('x-api-key') || req.query.key || req.headers['authorization']?.replace('Bearer ', '');
