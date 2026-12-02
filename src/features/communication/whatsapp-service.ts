@@ -99,6 +99,7 @@ export async function saveWhatsAppSettingsAction(formData: FormData) {
 export async function checkWhatsAppConnectionStatusAction(): Promise<{
   connected: boolean;
   status: string;
+  auth_storage?: string | null;
   phone?: string | null;
   name?: string | null;
   error?: string;
@@ -130,6 +131,7 @@ export async function checkWhatsAppConnectionStatusAction(): Promise<{
     return {
       connected: Boolean(data.connected),
       status: data.status || (data.connected ? "connected" : "disconnected"),
+      auth_storage: data.auth_storage || null,
       phone: data.phone || null,
       name: data.name || null,
     };

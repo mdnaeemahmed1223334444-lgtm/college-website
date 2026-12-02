@@ -44,6 +44,7 @@ export default function WhatsAppManager({
   const [statusInfo, setStatusInfo] = useState<{
     connected: boolean;
     status: string;
+    auth_storage?: string | null;
     phone?: string | null;
   }>({
     connected: false,
@@ -278,6 +279,23 @@ export default function WhatsAppManager({
               ? `Connected (+${statusInfo.phone || "Active"})`
               : "Check Connection"}
           </button>
+
+          {statusInfo.auth_storage && (
+            <span
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold border ${
+                statusInfo.auth_storage === "supabase"
+                  ? "bg-indigo-50 text-indigo-700 border-indigo-200"
+                  : "bg-amber-50 text-amber-700 border-amber-200"
+              }`}
+              title={
+                statusInfo.auth_storage === "supabase"
+                  ? "Session is safely persisted in Supabase private storage"
+                  : "Session is stored on local disk (resets on Render Free restarts)"
+              }
+            >
+              {statusInfo.auth_storage === "supabase" ? "☁️ Supabase Session" : "⚠️ Local Disk"}
+            </span>
+          )}
 
           {qrUrl && (
             <a

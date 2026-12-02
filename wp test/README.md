@@ -4,74 +4,53 @@ This microservice runs a WhatsApp Web socket client using **@whiskeysockets/bail
 
 ---
 
-## 🆓 Complete Render FREE Tier Setup (Step-by-Step)
+## 🆓 Complete Render FREE Tier Setup with Supabase Session Persistence
 
-If you are using Render for **FREE**:
+Render Free instances do not have persistent disks, so local `./auth` files are wiped whenever Render restarts or sleeps.  
+To stay **logged in permanently on Render Free**, this service automatically saves your WhatsApp session inside a **private Supabase Storage bucket (`whatsapp-auth`)**—no manual SQL needed!
 
 ### 1. Create Web Service on Render
 1. Go to [https://dashboard.render.com](https://dashboard.render.com) and click **New +** → **Web Service**.
 2. Connect your GitHub repository (`college-website`).
 3. Fill in the fields:
    - **Name:** `college-whatsapp-api`
-   - **Region:** `Singapore` (or nearest to Bangladesh)
+   - **Region:** `Singapore` (closest to Bangladesh)
    - **Branch:** `main`
-   - **Root Directory:** `wp test`  
-     *(⚠️ Do NOT set this to `/data`! Root Directory means the folder inside your GitHub repository where `package.json` is located. Set it to `wp test`)*
+   - **Root Directory:** `wp test`
    - **Runtime:** `Node`
    - **Build Command:** `npm install`
    - **Start Command:** `npm start`
    - **Instance Type:** `Free` ($0/month)
-4. **Environment Variables:**
-   - Click **Add Environment Variable**:
-     - `API_KEY` = `college_whatsapp_secret_key_2026` *(or any strong secret key you prefer)*
-     - `AUTH_DIR` = `./auth`
-5. **Disks:**
-   - Leave empty! *(Persistent disks are not available on the free tier; the service saves session in `./auth` automatically)*.
+4. **Environment Variables (CRITICAL for Persistent Login):**
+   Click **Add Environment Variable** and add these 3 variables:
+   - `API_KEY` = `college_whatsapp_secret_key_2026` *(or your own secret key)*
+   - `SUPABASE_URL` = *(copy `PRIVATE_SUPABASE_URL` or `MAIN_SUPABASE_URL` from your website's `.env`)*
+   - `SUPABASE_SERVICE_ROLE_KEY` = *(copy the matching `*_SUPABASE_SERVICE_ROLE_KEY` from your website's `.env`)*
+5. **Disks:** Leave empty! *(Session is stored safely in Supabase Storage instead of local disk)*.
 6. Click **Deploy Web Service**.
+
+> 🔒 **Security Note:** The service automatically creates a **private** bucket (`whatsapp-auth`, `public: false`) in your Supabase project, so only your Render service using the `service_role` key can read or write your WhatsApp credentials.
 
 ---
 
-## ⏰ How to Keep It Running 24/7 for Free (using cron-job.org)
+## ⏰ Keep It Running 24/7 for Free (using cron-job.org)
 
-Render Free instances automatically spin down (go to sleep) after 15 minutes of inactivity. To prevent this and keep WhatsApp running **24 hours a day, 7 days a week**:
-
-1. Go to [https://console.cron-job.org/](https://console.cron-job.org/) (Create a free account or log in).
-2. Click **Create Cronjob**.
-3. Configure the job:
+1. Go to [https://console.cron-job.org/](https://console.cron-job.org/) and log in.
+2. Click **Create Cronjob**:
    - **Title:** `College WhatsApp Keepalive`
-   - **URL:** `https://YOUR-APP.onrender.com/cron`  
-     *(Replace `YOUR-APP.onrender.com` with your actual Render service URL)*
+   - **URL:** `https://YOUR-APP.onrender.com/cron`
    - **Schedule:** **Every 5 minutes** (or Every 10 minutes)
    - **Request Method:** `GET`
-4. Click **Create**.
-
-> 💡 **Why this works:**  
-> Render detects incoming HTTP traffic to `/cron` every 5-10 minutes, so it **never enters sleep mode**, keeping your WhatsApp socket active 24/7 without paying anything! Render gives 750 free instance hours per month, which covers a full 31-day month for 1 web service completely free.
+3. Click **Create**.
 
 ---
 
 ## 📱 Linking Your WhatsApp Device
 
-1. Once your Render service is live, open:
-   `https://YOUR-APP.onrender.com/qr?key=YOUR_API_KEY`
-2. On your phone:
-   - Open **WhatsApp**
-   - Tap **Settings / Three Dots ⋮** → **Linked Devices**
-   - Tap **Link a Device** and scan the QR code on your screen.
-3. Once linked, the page will say **"WhatsApp Connected! ✅"**.
-
----
-
-## 🔗 Connecting to College Website Admin Panel
-
-1. Go to your College Admin Panel: **Communication Center → WhatsApp Broadcast & Sender** (`/admin/communication/whatsapp`).
-2. Click **⚙️ Settings** at the top right.
-3. Enter:
-   - **Render Service URL:** `https://YOUR-APP.onrender.com`
-   - **API Key:** `college_whatsapp_secret_key_2026`
-   - Toggle **RFID Attendance WhatsApp Alerts: Enabled**
-4. Click **Save Settings**.
-5. The live badge will switch to **🟢 Connected (+88017...)**!
+1. Once deployed, verify that `https://YOUR-APP.onrender.com/` shows `"auth_storage": "supabase"`.
+2. Open: `https://YOUR-APP.onrender.com/qr?key=YOUR_API_KEY`
+3. Scan the QR code in **WhatsApp → Settings (⋮) → Linked Devices → Link a Device**.
+4. Once scanned, the session immediately uploads to Supabase Storage and persists across Render restarts!
 
 ---
 
@@ -79,9 +58,11 @@ Render Free instances automatically spin down (go to sleep) after 15 minutes of 
 
 | Endpoint | Access | Purpose |
 | :--- | :--- | :--- |
+| `GET /` | **Public** | Health + confirms `auth_storage: "supabase"`. |
 | `GET /cron` | **Public** | **Use in cron-job.org** to keep Render awake 24/7. |
-| `GET /ping` | **Public** | Basic uptime check (returns `ok`). |
-| `GET /status` | **API Key** | Returns JSON status `{ connected, phone, status }`. |
+| `GET /ping` | **Public** | Basic uptime check (`ok`). |
+| `GET /status` | **API Key** | JSON status `{ connected, auth_storage, phone }`. |
 | `GET /qr` | **API Key** | Web page with QR code for device linking. |
+| `POST /logout` | **API Key** | Unlink device and clear Supabase session. |
 | `POST /send-instant` | **API Key** | Immediate delivery for RFID attendance alerts. |
 | `POST /send` | **API Key** | Bulk dispatch for broadcasts to multiple numbers. |

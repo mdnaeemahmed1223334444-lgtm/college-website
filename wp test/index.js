@@ -3,6 +3,7 @@ import QRCode from 'qrcode';
 import pino from 'pino';
 import fs from 'fs';
 import * as baileys from '@whiskeysockets/baileys';
+import { isSupabaseAuthEnabled, useSupabaseAuthState } from './supabase-auth.js';
 
 const { useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion } = baileys;
 const makeWASocket =
@@ -14,20 +15,28 @@ const makeWASocket =
 
 const API_KEY = process.env.API_KEY || 'college_whatsapp_secret_key_2026';
 
-// Use AUTH_DIR if it's writable (e.g. Render persistent disk /data/auth), otherwise fall back to ./auth
+// Fallback local directory if Supabase env vars are not provided
 let AUTH_DIR = process.env.AUTH_DIR || './auth';
-try {
-  fs.mkdirSync(AUTH_DIR, { recursive: true });
-} catch {
-  console.log(`Cannot write to ${AUTH_DIR}, using ./auth instead`);
-  AUTH_DIR = './auth';
-  fs.mkdirSync(AUTH_DIR, { recursive: true });
+if (!isSupabaseAuthEnabled()) {
+  try {
+    fs.mkdirSync(AUTH_DIR, { recursive: true });
+  } catch {
+    console.log(`Cannot write to ${AUTH_DIR}, using ./auth instead`);
+    AUTH_DIR = './auth';
+    fs.mkdirSync(AUTH_DIR, { recursive: true });
+  }
 }
 
-let sock,
-  qr,
+let sock = null,
+  qr = null,
   connected = false,
-  info = 'starting';
+  info = 'starting',
+  isConnecting = false,
+  reconnectTimer = null,
+  flushSessionFn = async () => {},
+  clearSessionFn = async () => {};
+
+const usingSupabase = isSupabaseAuthEnabled();
 
 /**
  * Normalizes phone numbers for WhatsApp.
@@ -40,63 +49,117 @@ function normalizeToWhatsAppJid(raw) {
   let digits = String(raw).replace(/\D/g, '');
   if (!digits) return null;
 
-  // Bangladesh 11-digit local format: 01xxxxxxxxx -> 8801xxxxxxxxx
   if (digits.startsWith('0') && digits.length === 11) {
     digits = '88' + digits;
   } else if (digits.length === 10 && digits.startsWith('1')) {
-    // 10 digits without leading 0: 17xxxxxxxx -> 88017xxxxxxxx
     digits = '880' + digits;
   }
 
   return `${digits}@s.whatsapp.net`;
 }
 
+function scheduleReconnect(delayMs = 3000) {
+  if (reconnectTimer) return;
+  reconnectTimer = setTimeout(() => {
+    reconnectTimer = null;
+    connect();
+  }, delayMs);
+}
+
 async function connect() {
+  if (isConnecting) return;
+  isConnecting = true;
+
+  if (reconnectTimer) {
+    clearTimeout(reconnectTimer);
+    reconnectTimer = null;
+  }
+
   try {
-    const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
+    let state, saveCreds;
+
+    if (usingSupabase) {
+      const supaAuth = await useSupabaseAuthState();
+      state = supaAuth.state;
+      saveCreds = supaAuth.saveCreds;
+      flushSessionFn = supaAuth.flushAuthState;
+      clearSessionFn = supaAuth.clearAuthState;
+    } else {
+      const localAuth = await useMultiFileAuthState(AUTH_DIR);
+      state = localAuth.state;
+      saveCreds = localAuth.saveCreds;
+      flushSessionFn = async () => {};
+      clearSessionFn = async () => {
+        fs.rmSync(AUTH_DIR, { recursive: true, force: true });
+        fs.mkdirSync(AUTH_DIR, { recursive: true });
+      };
+    }
+
     let version;
     try {
       ({ version } = await fetchLatestBaileysVersion());
     } catch {}
+
+    // Close previous socket cleanly if any
+    if (sock) {
+      try {
+        sock.ev.removeAllListeners();
+        sock.end(undefined);
+      } catch {}
+    }
 
     sock = makeWASocket({
       auth: state,
       version,
       logger: pino({ level: 'silent' }),
       browser: ['College Attendance & Notification System', 'Chrome', '1.0.0'],
+      syncFullHistory: false,
     });
 
     sock.ev.on('creds.update', saveCreds);
-    sock.ev.on('connection.update', ({ connection, lastDisconnect, qr: newQr }) => {
+
+    sock.ev.on('connection.update', async ({ connection, lastDisconnect, qr: newQr }) => {
       if (newQr) {
         qr = newQr;
         info = 'qr ready';
         console.log('WhatsApp QR Code ready for scanning');
       }
+
       if (connection === 'open') {
         connected = true;
         qr = null;
         info = 'connected';
+        isConnecting = false;
         const userPhone = sock?.user?.id?.split(':')[0] || 'Unknown';
         console.log(`WhatsApp Connected Successfully! Account Phone: +${userPhone}`);
+        // Persist newly linked session immediately to Supabase
+        await flushSessionFn().catch(() => {});
       }
+
       if (connection === 'close') {
         connected = false;
+        isConnecting = false;
         const code = lastDisconnect?.error?.output?.statusCode;
         info = `closed (code ${code}), retrying...`;
-        console.log(info, lastDisconnect?.error?.message);
+        console.log(info, lastDisconnect?.error?.message || '');
+
         if (code === DisconnectReason.loggedOut) {
-          console.log('Session logged out, clearing auth credentials directory...');
-          fs.rmSync(AUTH_DIR, { recursive: true, force: true });
-          fs.mkdirSync(AUTH_DIR, { recursive: true });
+          console.log('Session logged out from phone, clearing stored credentials...');
+          qr = null;
+          await clearSessionFn().catch(() => {});
+        } else {
+          // Ensure any updated keys/creds before disconnect are flushed before reconnecting
+          await flushSessionFn().catch(() => {});
         }
-        setTimeout(connect, 3000);
+
+        scheduleReconnect(code === DisconnectReason.restartRequired ? 1000 : 3000);
       }
     });
   } catch (e) {
+    isConnecting = false;
     info = 'error: ' + e.message;
     console.error('Connection error:', e);
-    setTimeout(connect, 5000);
+    scheduleReconnect(5000);
   }
 }
 
@@ -109,6 +172,7 @@ app.get('/', (_, res) => {
     app: 'College WhatsApp Notification Microservice',
     connected,
     status: info,
+    auth_storage: usingSupabase ? 'supabase' : 'local_disk',
     phone: sock?.user?.id ? `+${sock.user.id.split(':')[0]}` : null,
     uptime_seconds: Math.floor(process.uptime()),
   });
@@ -117,9 +181,8 @@ app.get('/', (_, res) => {
 app.get('/ping', (_, res) => res.send('ok'));
 
 // Keep-Alive & Cron Job endpoint for console.cron-job.org or UptimeRobot
-// Keeps Render Free tier active 24/7 by preventing the 15-minute inactivity spin-down
 app.get('/cron', (_, res) => {
-  if (!connected && info.includes('closed')) {
+  if (!connected && !isConnecting && !reconnectTimer && info.includes('closed')) {
     console.log('Cron ping detected disconnected socket, triggering reconnect...');
     connect();
   }
@@ -127,6 +190,7 @@ app.get('/cron', (_, res) => {
     status: 'alive',
     service: 'college-whatsapp-api',
     render_keepalive: true,
+    auth_storage: usingSupabase ? 'supabase' : 'local_disk',
     connected,
     whatsapp_status: info,
     phone: sock?.user?.id ? `+${sock.user.id.split(':')[0]}` : null,
@@ -139,7 +203,10 @@ app.get('/keep-alive', (_, res) => res.redirect('/cron'));
 
 // API Key authentication middleware for protected endpoints
 app.use((req, res, next) => {
-  const providedKey = req.get('x-api-key') || req.query.key || req.headers['authorization']?.replace('Bearer ', '');
+  const providedKey =
+    req.get('x-api-key') ||
+    req.query.key ||
+    req.headers['authorization']?.replace('Bearer ', '');
   if (providedKey !== API_KEY) {
     return res.status(401).json({ error: 'Unauthorized: Invalid or missing API key' });
   }
@@ -151,6 +218,7 @@ app.get('/status', (_, res) => {
   res.json({
     connected,
     status: info,
+    auth_storage: usingSupabase ? 'supabase' : 'local_disk',
     phone: sock?.user?.id?.split(':')[0] || null,
     name: sock?.user?.name || null,
     has_qr: Boolean(qr),
@@ -158,8 +226,7 @@ app.get('/status', (_, res) => {
 });
 
 // Interactive QR Code linking web page
-app.get('/qr', async (req, res) => {
-  const currentKey = req.get('x-api-key') || req.query.key || API_KEY;
+app.get('/qr', async (_, res) => {
   if (connected) {
     const userPhone = sock?.user?.id?.split(':')[0] || '';
     return res.send(`
@@ -175,6 +242,7 @@ app.get('/qr', async (req, res) => {
           h2 { color: #15803d; margin-top: 0; }
           p { color: #4b5563; line-height: 1.5; font-size: 14px; }
           .badge { display: inline-block; background: #dcfce7; color: #166534; padding: 6px 16px; border-radius: 9999px; font-weight: bold; font-size: 13px; margin: 12px 0; }
+          .sub { font-size: 11px; color: #6b7280; margin-top: 12px; }
         </style>
       </head>
       <body>
@@ -183,6 +251,7 @@ app.get('/qr', async (req, res) => {
           <h2>WhatsApp Connected!</h2>
           <div class="badge">Device Phone: +${userPhone}</div>
           <p>The college notification microservice is active and ready to deliver RFID attendance alerts and circulars.</p>
+          <p class="sub">Session storage: <strong>${usingSupabase ? 'Supabase Cloud (Persistent)' : 'Local Disk'}</strong></p>
         </div>
       </body>
       </html>
@@ -201,6 +270,7 @@ app.get('/qr', async (req, res) => {
       <body>
         <h3>Initializing WhatsApp Baileys Engine...</h3>
         <p>Current Status: <strong>${info}</strong></p>
+        <p>Session Storage: <strong>${usingSupabase ? 'Supabase Cloud' : 'Local Disk'}</strong></p>
         <p style="color:#6b7280;font-size:12px;">This page will automatically refresh once the QR code is generated.</p>
       </body>
       </html>
@@ -234,17 +304,32 @@ app.get('/qr', async (req, res) => {
           <li>Tap <strong>Link a Device</strong> and point your camera at this QR code:</li>
         </ol>
         <img src="${qrDataUrl}" alt="WhatsApp QR Code">
-        <p class="note">QR refreshes automatically every 20 seconds. Keep this tab open while linking.</p>
+        <p class="note">QR refreshes automatically every 20 seconds. Session storage: ${usingSupabase ? 'Supabase Cloud' : 'Local Disk'}</p>
       </div>
     </body>
     </html>
   `);
 });
 
+// Reset / unlink current WhatsApp session if needed
+app.post('/logout', async (_, res) => {
+  try {
+    if (sock && connected) {
+      await sock.logout().catch(() => {});
+    }
+    connected = false;
+    qr = null;
+    await clearSessionFn();
+    scheduleReconnect(1500);
+    return res.json({ success: true, message: 'WhatsApp session cleared. Open /qr to scan a new device.' });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 /**
  * POST /send-instant
  * Instant direct delivery for single events (e.g. RFID Attendance check-in/departure alerts).
- * Delivers immediately without the bulk queue delay.
  */
 app.post('/send-instant', async (req, res) => {
   const { number, phone, message } = req.body;
@@ -275,7 +360,6 @@ app.post('/send-instant', async (req, res) => {
 /**
  * POST /send
  * Batch / broadcast delivery for multiple numbers (or single).
- * Sends with a polite delay between contacts to avoid spam filters.
  */
 app.post('/send', (req, res) => {
   let { numbers, number, message } = req.body;
@@ -283,7 +367,6 @@ app.post('/send', (req, res) => {
     return res.status(503).json({ success: false, error: 'WhatsApp not connected. Please scan QR code first.' });
   }
 
-  // Allow passing either single number or numbers array
   if (!numbers && number) {
     numbers = [number];
   }
@@ -292,7 +375,6 @@ app.post('/send', (req, res) => {
     return res.status(400).json({ success: false, error: 'Provide numbers (array) and message text.' });
   }
 
-  // Filter and normalize
   const validJids = numbers.map(normalizeToWhatsAppJid).filter(Boolean);
   if (validJids.length === 0) {
     return res.status(400).json({ success: false, error: 'No valid phone numbers found.' });
@@ -304,7 +386,6 @@ app.post('/send', (req, res) => {
     count: validJids.length,
   });
 
-  // Asynchronous queue loop
   (async () => {
     let successCount = 0;
     for (const jid of validJids) {
@@ -314,18 +395,32 @@ app.post('/send', (req, res) => {
       } catch (e) {
         console.error('Failed delivery to:', jid, e.message);
       }
-      // 3.5s delay between messages to respect WhatsApp rate limits
       await new Promise((r) => setTimeout(r, 3500));
     }
     console.log(`Broadcast completed: ${successCount}/${validJids.length} messages delivered successfully.`);
   })();
 });
 
+// Flush pending auth writes cleanly before Render terminates the container
+async function handleShutdown(signal) {
+  console.log(`Received ${signal}, flushing WhatsApp session to storage...`);
+  try {
+    await flushSessionFn();
+  } catch {}
+  process.exit(0);
+}
+
+process.on('SIGTERM', () => handleShutdown('SIGTERM'));
+process.on('SIGINT', () => handleShutdown('SIGINT'));
 process.on('unhandledRejection', (e) => console.log('Unhandled Rejection:', e));
 
 const port = process.env.PORT || 3000;
 app.listen(port, () => {
-  console.log(`College WhatsApp API Microservice running on port ${port}`);
+  console.log(
+    `College WhatsApp API Microservice running on port ${port} (Auth Storage: ${
+      usingSupabase ? 'Supabase Private Bucket' : `Local Disk ${AUTH_DIR}`
+    })`
+  );
 });
 
 connect();
