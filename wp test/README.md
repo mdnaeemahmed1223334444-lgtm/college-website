@@ -59,10 +59,13 @@ To stay **logged in permanently on Render Free**, this service automatically sav
 | Endpoint | Access | Purpose |
 | :--- | :--- | :--- |
 | `GET /` | **Public** | Health + confirms `auth_storage: "supabase"`. |
+| `GET /login` | **Public** | **Morning auto-login cron endpoint** (`/warmup`): restores Supabase session & waits until WhatsApp connects. |
+| `GET /check-attendance` | **API Key** | **Daily attendance cron endpoint** (`?key=...`): checks today's attendance (skipping weekly off-days & holidays) and dispatches Late & Absent WhatsApp alerts. |
 | `GET /cron` | **Public** | **Use in cron-job.org** to keep Render awake 24/7. |
 | `GET /ping` | **Public** | Basic uptime check (`ok`). |
 | `GET /status` | **API Key** | JSON status `{ connected, auth_storage, phone }`. |
 | `GET /qr` | **API Key** | Web page with QR code for device linking. |
 | `POST /logout` | **API Key** | Unlink device and clear Supabase session. |
 | `POST /send-instant` | **API Key** | Immediate delivery for RFID attendance alerts. |
+| `POST /send-personalized` | **API Key** | Queued delivery for personalized attendance messages. |
 | `POST /send` | **API Key** | Bulk dispatch for broadcasts to multiple numbers. |

@@ -14,6 +14,9 @@ const makeWASocket =
     : baileys.makeWASocket;
 
 const API_KEY = process.env.API_KEY || 'college_whatsapp_secret_key_2026';
+const DEFAULT_COLLEGE_SITE_URL = (
+  process.env.COLLEGE_SITE_URL || 'https://hrmdc.vercel.app'
+).replace(/\/+$/, '');
 
 // Fallback local directory if Supabase env vars are not provided
 let AUTH_DIR = process.env.AUTH_DIR || './auth';
@@ -163,6 +166,73 @@ async function connect() {
   }
 }
 
+/**
+ * Ensures WhatsApp socket is logged in (restoring from Supabase if needed)
+ * and waits up to `maxWaitMs` for the connection handshake to finish.
+ */
+async function ensureLoggedIn(maxWaitMs = 25000) {
+  if (connected) {
+    return { connected: true, already_connected: true, waited_ms: 0 };
+  }
+
+  const start = Date.now();
+  if (!isConnecting) {
+    if (reconnectTimer) {
+      clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+    }
+    connect();
+  }
+
+  while (!connected && Date.now() - start < maxWaitMs) {
+    // If QR is generated, no saved session exists to auto-login with
+    if (qr) {
+      break;
+    }
+    await new Promise((r) => setTimeout(r, 400));
+  }
+
+  return {
+    connected,
+    already_connected: false,
+    waited_ms: Date.now() - start,
+  };
+}
+
+/**
+ * Shared background delivery helper for personalized messages.
+ */
+function dispatchPersonalizedQueue(items) {
+  const validItems = (items || [])
+    .map((item) => ({
+      jid: normalizeToWhatsAppJid(item.number || item.phone),
+      message: item.message,
+      label: item.student_name || item.number || 'recipient',
+    }))
+    .filter((i) => i.jid && i.message);
+
+  if (validItems.length === 0) return 0;
+
+  (async () => {
+    let successCount = 0;
+    for (const item of validItems) {
+      try {
+        await sock.sendMessage(item.jid, { text: item.message });
+        successCount++;
+      } catch (e) {
+        console.error('Failed personalized delivery to:', item.label, item.jid, e.message);
+      }
+      // 3-second polite delay to prevent WhatsApp spam bans
+      await new Promise((r) => setTimeout(r, 3000));
+    }
+    console.log(
+      `Personalized attendance/alert dispatch finished: ${successCount}/${validItems.length} delivered.`
+    );
+  })();
+
+  return validItems.length;
+}
+
 const app = express();
 app.use(express.json());
 
@@ -200,6 +270,34 @@ app.get('/cron', (_, res) => {
 });
 
 app.get('/keep-alive', (_, res) => res.redirect('/cron'));
+
+/**
+ * GET /login  (aliases: /auto-login, /warmup)
+ * Morning / Cron endpoint: wakes up Render, downloads the session from Supabase,
+ * and awaits until WhatsApp finishes logging in so later requests deliver instantly.
+ */
+async function handleWarmupLogin(req, res) {
+  const waitParam = parseInt(String(req.query.wait || '25'), 10);
+  const waitMs = Math.min(Math.max(isNaN(waitParam) ? 25 : waitParam, 0), 45) * 1000;
+
+  const loginState = await ensureLoggedIn(waitMs);
+
+  res.status(200).json({
+    success: loginState.connected,
+    connected: loginState.connected,
+    already_connected: loginState.already_connected,
+    status: info,
+    has_qr: Boolean(qr),
+    auth_storage: usingSupabase ? 'supabase' : 'local_disk',
+    phone: sock?.user?.id ? `+${sock.user.id.split(':')[0]}` : null,
+    waited_ms: loginState.waited_ms,
+    timestamp: new Date().toISOString(),
+  });
+}
+
+app.get('/login', handleWarmupLogin);
+app.get('/auto-login', handleWarmupLogin);
+app.get('/warmup', handleWarmupLogin);
 
 // API Key authentication middleware for protected endpoints
 app.use((req, res, next) => {
@@ -334,6 +432,9 @@ app.post('/logout', async (_, res) => {
 app.post('/send-instant', async (req, res) => {
   const { number, phone, message } = req.body;
   if (!connected) {
+    await ensureLoggedIn(15000);
+  }
+  if (!connected) {
     return res.status(503).json({ success: false, error: 'WhatsApp not connected. Please scan QR code first.' });
   }
 
@@ -358,11 +459,148 @@ app.post('/send-instant', async (req, res) => {
 });
 
 /**
+ * POST /send-personalized
+ * Queues a list of personalized messages [{ number, message, student_name, type }]
+ */
+app.post('/send-personalized', async (req, res) => {
+  const { messages } = req.body || {};
+  if (!connected) {
+    await ensureLoggedIn(18000);
+  }
+  if (!connected) {
+    return res.status(503).json({ success: false, error: 'WhatsApp not connected. Please scan QR code first.' });
+  }
+  if (!Array.isArray(messages) || messages.length === 0) {
+    return res.status(400).json({ success: false, error: 'Provide messages array.' });
+  }
+
+  const queued = dispatchPersonalizedQueue(messages);
+  return res.json({
+    success: true,
+    queued,
+    message: `Queued ${queued} personalized WhatsApp messages for background delivery.`,
+  });
+});
+
+/**
+ * GET / POST /check-attendance
+ * Cron endpoint: logs into WhatsApp from Supabase, checks today's attendance on the
+ * college website (skipping weekly off-days & holidays), and automatically sends
+ * personalized WhatsApp alerts for Late and Absent students.
+ */
+async function handleCheckAttendance(req, res) {
+  try {
+    const siteUrl = String(req.query.site_url || req.body?.site_url || DEFAULT_COLLEGE_SITE_URL).replace(/\/+$/, '');
+    const dryRun = req.query.dry_run === 'true' || req.body?.dry_run === true;
+    const force = req.query.force === 'true' || req.body?.force === true;
+    const ignoreHoliday = req.query.ignore_holiday === 'true' || req.body?.ignore_holiday === true;
+    const dateParam = req.query.date || req.body?.date || '';
+
+    // 1. Ensure WhatsApp session is logged in from Supabase before checking/sending
+    if (!dryRun) {
+      const loginState = await ensureLoggedIn(25000);
+      if (!loginState.connected) {
+        return res.status(503).json({
+          success: false,
+          connected: false,
+          status: info,
+          has_qr: Boolean(qr),
+          error: 'WhatsApp is not connected yet. Open /qr to scan QR or wait for session sync.',
+        });
+      }
+    }
+
+    // 2. Ask the college website to evaluate holidays, weekly off-days, and late/absent students
+    const params = new URLSearchParams({ mode: 'prepare' });
+    if (dryRun) params.set('dry_run', 'true');
+    if (force) params.set('force', 'true');
+    if (ignoreHoliday) params.set('ignore_holiday', 'true');
+    if (dateParam) params.set('date', String(dateParam));
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15000);
+    const backendRes = await fetch(`${siteUrl}/api/attendance/daily-notify?${params.toString()}`, {
+      method: 'GET',
+      headers: {
+        'x-api-key': API_KEY,
+      },
+      signal: controller.signal,
+    });
+    clearTimeout(timeout);
+
+    const payload = await backendRes.json().catch(() => null);
+    if (!backendRes.ok || !payload) {
+      return res.status(backendRes.status || 500).json({
+        success: false,
+        error: payload?.error || `College website returned HTTP ${backendRes.status}`,
+      });
+    }
+
+    if (payload.skipped) {
+      return res.status(200).json({
+        success: true,
+        skipped: true,
+        is_holiday: payload.is_holiday,
+        reason: payload.reason,
+        date: payload.date,
+        formatted_date: payload.formatted_date,
+        sent_count: 0,
+      });
+    }
+
+    const messages = Array.isArray(payload.messages) ? payload.messages : [];
+    if (dryRun) {
+      return res.status(200).json({
+        success: true,
+        dry_run: true,
+        date: payload.date,
+        formatted_date: payload.formatted_date,
+        stats: payload.stats,
+        preview_count: messages.length,
+        preview: messages.map((m) => ({
+          student_name: m.student_name,
+          student_code: m.student_code,
+          type: m.type,
+          number: m.number,
+        })),
+      });
+    }
+
+    const queuedCount = dispatchPersonalizedQueue(messages);
+
+    return res.status(200).json({
+      success: true,
+      skipped: false,
+      date: payload.date,
+      formatted_date: payload.formatted_date,
+      queued_count: queuedCount,
+      stats: payload.stats,
+      message:
+        queuedCount > 0
+          ? `Dispatching ${queuedCount} attendance alerts (${payload.stats?.late_alerts_queued || 0} late, ${payload.stats?.absent_alerts_queued || 0} absent) in background.`
+          : 'Attendance checked: no new late or absent alerts to send right now.',
+    });
+  } catch (err) {
+    console.error('/check-attendance error:', err);
+    return res.status(500).json({
+      success: false,
+      error: err.message || 'Attendance check failed.',
+    });
+  }
+}
+
+app.get('/check-attendance', handleCheckAttendance);
+app.post('/check-attendance', handleCheckAttendance);
+
+/**
  * POST /send
  * Batch / broadcast delivery for multiple numbers (or single).
  */
-app.post('/send', (req, res) => {
+app.post('/send', async (req, res) => {
   let { numbers, number, message } = req.body;
+  if (!connected) {
+    await ensureLoggedIn(15000);
+  }
   if (!connected) {
     return res.status(503).json({ success: false, error: 'WhatsApp not connected. Please scan QR code first.' });
   }

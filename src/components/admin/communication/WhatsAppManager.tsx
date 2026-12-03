@@ -14,6 +14,8 @@ import {
   sendWhatsAppBroadcastAction,
   checkWhatsAppConnectionStatusAction,
   saveWhatsAppTemplateAction,
+  triggerDailyAttendanceAlertsAction,
+  type DailyAttendanceNotifyResult,
 } from "@/features/communication/whatsapp-service";
 
 interface Props {
@@ -37,8 +39,12 @@ export default function WhatsAppManager({
   const [allTemplates, setAllTemplates] = useState<WhatsAppTemplateItem[]>(
     templates.length > 0 ? templates : defaultWhatsAppTemplates
   );
-  const [activeTab, setActiveTab] = useState<"compose" | "templates" | "history">("compose");
+  const [activeTab, setActiveTab] = useState<"compose" | "automation" | "templates" | "history">("compose");
   const [showSettingsModal, setShowSettingsModal] = useState(false);
+
+  // Daily Attendance Cron / Manual Trigger Preview State
+  const [attendanceCheckResult, setAttendanceCheckResult] = useState<DailyAttendanceNotifyResult | null>(null);
+  const [isRunningAttCheck, setIsRunningAttCheck] = useState(false);
 
   // Connection status state
   const [statusInfo, setStatusInfo] = useState<{
@@ -222,6 +228,38 @@ export default function WhatsAppManager({
     ? `${settings.service_url}/qr?key=${encodeURIComponent(settings.api_key)}`
     : "";
 
+  const handleRunDailyAttendance = async (dryRun: boolean, force: boolean = false) => {
+    setIsRunningAttCheck(true);
+    try {
+      const res = await triggerDailyAttendanceAlertsAction(dryRun, force);
+      setAttendanceCheckResult(res);
+      if (res.skipped) {
+        showToast("success", res.reason || "Skipped (Holiday / Weekly Off-Day).");
+      } else if (!res.success) {
+        showToast("error", res.error || "Attendance notification check failed.");
+      } else if (dryRun) {
+        showToast(
+          "success",
+          `Preview ready: ${res.stats.late_alerts_queued} Late, ${res.stats.absent_alerts_queued} Absent alerts.`
+        );
+      } else {
+        showToast(
+          "success",
+          `Dispatched ${res.stats.late_alerts_queued + res.stats.absent_alerts_queued} attendance alerts!`
+        );
+      }
+    } catch (err: any) {
+      showToast("error", err.message || "Failed to execute attendance alert check.");
+    } finally {
+      setIsRunningAttCheck(false);
+    }
+  };
+
+  const copyToClipboard = (text: string, label: string) => {
+    navigator.clipboard.writeText(text);
+    showToast("success", `${label} copied to clipboard!`);
+  };
+
   return (
     <div className="space-y-6">
       {/* Toast Notification */}
@@ -329,6 +367,16 @@ export default function WhatsAppManager({
           }`}
         >
           ✉️ Compose & Send Broadcast
+        </button>
+        <button
+          onClick={() => setActiveTab("automation")}
+          className={`pb-3 border-b-2 transition ${
+            activeTab === "automation"
+              ? "border-emerald-600 text-emerald-700"
+              : "border-transparent text-gray-500 hover:text-gray-800"
+          }`}
+        >
+          ⏰ Auto Attendance & Cron URLs
         </button>
         <button
           onClick={() => setActiveTab("templates")}
@@ -794,6 +842,193 @@ export default function WhatsAppManager({
         </div>
       )}
 
+      {/* TAB 4: AUTOMATION & CRON-JOB SETUP */}
+      {activeTab === "automation" && (
+        <div className="space-y-6">
+          {/* Manual Trigger & Preview Card */}
+          <div className="bg-white p-6 rounded-2xl border border-gray-200 shadow-xs space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <h3 className="font-extrabold text-base text-gray-900">
+                  🏫 Daily Late & Absent Attendance Check (Auto-Skips Holidays)
+                </h3>
+                <p className="text-xs text-gray-500 mt-0.5">
+                  Checks today&apos;s attendance in Asia/Dhaka time. Automatically skips weekly off-days (e.g. Friday/Saturday) and published college holidays, and queues personalized WhatsApp alerts for late and absent students.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2 shrink-0">
+                <button
+                  type="button"
+                  disabled={isRunningAttCheck}
+                  onClick={() => handleRunDailyAttendance(true)}
+                  className="px-4 py-2 rounded-xl border border-gray-300 bg-white hover:bg-gray-50 text-xs font-bold text-gray-800 transition cursor-pointer"
+                >
+                  {isRunningAttCheck ? "⏳ Checking..." : "👁️ Preview Today's Alerts"}
+                </button>
+                <button
+                  type="button"
+                  disabled={isRunningAttCheck}
+                  onClick={() => handleRunDailyAttendance(false)}
+                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition cursor-pointer"
+                >
+                  {isRunningAttCheck ? "⏳ Dispatching..." : "🚀 Send Late & Absent Alerts Now"}
+                </button>
+              </div>
+            </div>
+
+            {attendanceCheckResult && (
+              <div className="rounded-xl border border-gray-200 bg-gray-50 p-4 space-y-3 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="font-bold text-gray-900">
+                    📅 Date: {attendanceCheckResult.formatted_date} ({attendanceCheckResult.day_of_week})
+                  </div>
+                  <span
+                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                      attendanceCheckResult.skipped
+                        ? "bg-amber-100 text-amber-800"
+                        : attendanceCheckResult.success
+                        ? "bg-emerald-100 text-emerald-800"
+                        : "bg-red-100 text-red-800"
+                    }`}
+                  >
+                    {attendanceCheckResult.skipped
+                      ? attendanceCheckResult.reason
+                      : attendanceCheckResult.success
+                      ? "Check Completed"
+                      : attendanceCheckResult.error}
+                  </span>
+                </div>
+
+                {!attendanceCheckResult.skipped && (
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center">
+                    <div className="bg-white p-2.5 rounded-lg border border-gray-200">
+                      <div className="text-lg font-extrabold text-gray-900">
+                        {attendanceCheckResult.stats.total_active_students}
+                      </div>
+                      <div className="text-[10px] text-gray-500">Active Students</div>
+                    </div>
+                    <div className="bg-white p-2.5 rounded-lg border border-emerald-200">
+                      <div className="text-lg font-extrabold text-emerald-700">
+                        {attendanceCheckResult.stats.present_count}
+                      </div>
+                      <div className="text-[10px] text-emerald-700">Present</div>
+                    </div>
+                    <div className="bg-white p-2.5 rounded-lg border border-amber-200">
+                      <div className="text-lg font-extrabold text-amber-600">
+                        {attendanceCheckResult.stats.late_alerts_queued}
+                      </div>
+                      <div className="text-[10px] text-amber-700">Late Alerts</div>
+                    </div>
+                    <div className="bg-white p-2.5 rounded-lg border border-red-200">
+                      <div className="text-lg font-extrabold text-red-600">
+                        {attendanceCheckResult.stats.absent_alerts_queued}
+                      </div>
+                      <div className="text-[10px] text-red-700">Absent Alerts</div>
+                    </div>
+                    <div className="bg-white p-2.5 rounded-lg border border-gray-200">
+                      <div className="text-lg font-extrabold text-gray-500">
+                        {attendanceCheckResult.stats.already_notified_skipped}
+                      </div>
+                      <div className="text-[10px] text-gray-500">Already Notified</div>
+                    </div>
+                  </div>
+                )}
+
+                {attendanceCheckResult.messages && attendanceCheckResult.messages.length > 0 && (
+                  <div className="max-h-56 overflow-y-auto bg-white rounded-lg border border-gray-200 divide-y divide-gray-100">
+                    {attendanceCheckResult.messages.map((m) => (
+                      <div key={`${m.student_id}-${m.type}`} className="flex items-center justify-between px-3 py-2">
+                        <div>
+                          <span className="font-bold text-gray-800">{m.student_name}</span>
+                          <span className="text-gray-400 ml-1.5">
+                            (Roll {m.roll} • {m.student_code})
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-gray-600">{m.number}</span>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                              m.type === "late"
+                                ? "bg-amber-100 text-amber-800"
+                                : "bg-red-100 text-red-800"
+                            }`}
+                          >
+                            {m.type}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Cron-Job.org Endpoint URLs Card */}
+          <div className="bg-white p-6 rounded-2xl border border-gray-200 shadow-xs space-y-4">
+            <div>
+              <h3 className="font-extrabold text-base text-gray-900">
+                ⏰ Scheduled Cron Endpoints (for console.cron-job.org)
+              </h3>
+              <p className="text-xs text-gray-500 mt-0.5">
+                Configure these URLs in <strong>cron-job.org</strong> so Render automatically wakes up and logs in from Supabase each morning, and automatically sends Late/Absent attendance alerts at your chosen school hour.
+              </p>
+            </div>
+
+            {!settings.service_url ? (
+              <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 font-semibold">
+                ⚠️ Enter your Render Web Service URL in <strong>⚙️ Settings</strong> first to generate your live copy-paste Cron URLs.
+              </div>
+            ) : (
+              <div className="space-y-3 text-xs">
+                {[
+                  {
+                    title: "1. Morning Auto-Login / Warmup (Run daily at 7:45 AM / 8:00 AM)",
+                    desc: "Wakes Render after overnight reset, downloads your WhatsApp session from Supabase, and logs in automatically so gate scans & messages send with zero delay.",
+                    url: `${settings.service_url}/login`,
+                    method: "GET",
+                  },
+                  {
+                    title: "2. Daily Late & Absent Attendance Alerts (Run daily at 10:00 AM / 10:30 AM)",
+                    desc: "Checks today's attendance, automatically skips holidays & weekly off-days, and sends WhatsApp messages for Late and Absent students.",
+                    url: `${settings.service_url}/check-attendance?key=${encodeURIComponent(settings.api_key)}`,
+                    method: "GET",
+                  },
+                  {
+                    title: "3. 24/7 Keep-Alive Ping (Optional: Every 10 minutes)",
+                    desc: "Prevents Render Free tier from going to sleep during college hours.",
+                    url: `${settings.service_url}/cron`,
+                    method: "GET",
+                  },
+                ].map((item) => (
+                  <div key={item.title} className="p-3.5 rounded-xl border border-gray-200 bg-gray-50 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-gray-900">{item.title}</span>
+                      <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-mono text-[10px] font-bold">
+                        {item.method}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-gray-600">{item.desc}</p>
+                    <div className="flex items-center gap-2 pt-1">
+                      <code className="flex-1 bg-white border border-gray-300 rounded-lg px-2.5 py-1.5 font-mono text-[11px] text-gray-800 overflow-x-auto">
+                        {item.url}
+                      </code>
+                      <button
+                        type="button"
+                        onClick={() => copyToClipboard(item.url, item.title)}
+                        className="px-3 py-1.5 rounded-lg bg-gray-900 hover:bg-gray-800 text-white text-[11px] font-bold shrink-0 cursor-pointer"
+                      >
+                        Copy
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* SETTINGS MODAL */}
       {showSettingsModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
@@ -893,6 +1128,15 @@ export default function WhatsAppManager({
                       className="rounded text-emerald-600 h-3.5 w-3.5"
                     />
                     <span>Alert on Late Arrival</span>
+                  </label>
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      name="notify_absent"
+                      defaultChecked={settings.notify_absent}
+                      className="rounded text-emerald-600 h-3.5 w-3.5"
+                    />
+                    <span>Alert on Student Absence (Daily Check)</span>
                   </label>
                   <label className="flex items-center gap-2 cursor-pointer">
                     <input

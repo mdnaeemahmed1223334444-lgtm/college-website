@@ -6,6 +6,14 @@ import { privateAdmin } from "@/lib/supabase/private-server";
 import { requireRole } from "@/lib/auth/current-user";
 import { getStudents } from "@/features/students/queries";
 import { getTeacherProfiles } from "@/features/staff/queries";
+import { getAttendanceTimeSettings } from "@/features/academic/attendance-settings-queries";
+import { defaultHolidays } from "@/features/content/queries";
+import {
+  getDhakaDate,
+  formatDhakaDate,
+  formatDhakaTime,
+  formatDhakaDayOfWeek,
+} from "@/lib/utils/datetime";
 import {
   type WhatsAppSettings,
   type WhatsAppRecipient,
@@ -21,6 +29,7 @@ import {
 const SETTINGS_KEY = "whatsapp_settings";
 const TEMPLATES_KEY = "whatsapp_templates";
 const LOGS_KEY = "whatsapp_broadcast_logs";
+const DAILY_ATT_NOTIFIED_KEY = "whatsapp_daily_att_notified";
 
 /**
  * Returns the client for site_settings.
@@ -478,7 +487,7 @@ export async function sendInstantWhatsAppNotification(
     }
 
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 6000);
+    const timeout = setTimeout(() => controller.abort(), 12000);
 
     const res = await fetch(`${settings.service_url}/send-instant`, {
       method: "POST",
@@ -505,12 +514,88 @@ export async function sendInstantWhatsAppNotification(
   }
 }
 
+interface DailyAttNotifiedTracker {
+  date: string;
+  late: string[];
+  absent: string[];
+}
+
+async function getDailyAttNotifiedTracker(targetDate: string): Promise<DailyAttNotifiedTracker> {
+  const supabase = getSettingsClient();
+  if (supabase) {
+    try {
+      const { data } = await supabase
+        .from("site_settings")
+        .select("value")
+        .eq("key", DAILY_ATT_NOTIFIED_KEY)
+        .maybeSingle();
+
+      if (data?.value && data.value.date === targetDate) {
+        return {
+          date: targetDate,
+          late: Array.isArray(data.value.late) ? data.value.late : [],
+          absent: Array.isArray(data.value.absent) ? data.value.absent : [],
+        };
+      }
+    } catch {}
+  }
+  return { date: targetDate, late: [], absent: [] };
+}
+
+async function markDailyAttNotified(
+  targetDate: string,
+  newLateIds: string[],
+  newAbsentIds: string[]
+) {
+  const supabase = getSettingsClient();
+  if (!supabase || (newLateIds.length === 0 && newAbsentIds.length === 0)) return;
+  try {
+    const current = await getDailyAttNotifiedTracker(targetDate);
+    const lateSet = new Set([...current.late, ...newLateIds]);
+    const absentSet = new Set([...current.absent, ...newAbsentIds]);
+    await supabase.from("site_settings").upsert({
+      key: DAILY_ATT_NOTIFIED_KEY,
+      value: {
+        date: targetDate,
+        late: Array.from(lateSet),
+        absent: Array.from(absentSet),
+      },
+      updated_at: new Date().toISOString(),
+    });
+  } catch {}
+}
+
+function resolveStudentNotificationPhone(student: {
+  phone?: string | null;
+  guardian_phone?: string | null;
+  father_phone?: string | null;
+  mother_phone?: string | null;
+  notes?: string | null;
+}): string | null {
+  let notifPhone: string | null = null;
+  if (student.notes && student.notes.startsWith("{")) {
+    try {
+      const ext = JSON.parse(student.notes);
+      notifPhone = ext.notification_whatsapp || null;
+    } catch {}
+  }
+  const raw =
+    notifPhone ||
+    student.guardian_phone ||
+    student.father_phone ||
+    student.mother_phone ||
+    student.phone;
+
+  return normalizeWhatsAppNumber(raw);
+}
+
 /**
  * Automatically triggers WhatsApp attendance alerts for check-in / departure events.
  * Designed to execute in the background so RFID scanner operations are not blocked.
  */
 export async function sendAttendanceScanNotification(
   student: {
+    id?: string;
     full_name: string;
     student_code: string;
     roll?: number | string;
@@ -529,27 +614,12 @@ export async function sendAttendanceScanNotification(
     const settings = await getWhatsAppSettings();
     if (!settings.enabled || !settings.service_url) return;
 
-    if (event === "checkin" && !settings.notify_checkin) return;
+    if (event === "checkin" && !isLate && !settings.notify_checkin) return;
+    if (event === "checkin" && isLate && !settings.notify_late) return;
     if (event === "checkout" && !settings.notify_checkout) return;
-    if (isLate && !settings.notify_late) return;
 
-    // Resolve WhatsApp number: check notification_whatsapp in extended notes first, then fallbacks
-    let notifPhone: string | null = null;
-    if (student.notes && student.notes.startsWith("{")) {
-      try {
-        const ext = JSON.parse(student.notes);
-        notifPhone = ext.notification_whatsapp || null;
-      } catch {}
-    }
-
-    const rawTarget =
-      notifPhone ||
-      student.guardian_phone ||
-      student.father_phone ||
-      student.mother_phone ||
-      student.phone;
-
-    if (!rawTarget) return;
+    const cleanTarget = resolveStudentNotificationPhone(student);
+    if (!cleanTarget) return;
 
     const templates = await getWhatsAppTemplates();
     const targetCategory =
@@ -574,8 +644,403 @@ export async function sendAttendanceScanNotification(
       college_name: "Hedayet Rashida Memorial Degree College (HRMDC)",
     });
 
-    await sendInstantWhatsAppNotification(rawTarget, message);
+    const result = await sendInstantWhatsAppNotification(cleanTarget, message);
+    if (result.success && event === "checkin" && isLate && student.id) {
+      await markDailyAttNotified(getDhakaDate(), [student.id], []);
+    }
   } catch (err) {
     console.error("Attendance WhatsApp notification dispatch error:", err);
   }
+}
+
+export interface PersonalizedWhatsAppAlert {
+  student_id: string;
+  student_code: string;
+  student_name: string;
+  roll?: number;
+  type: "late" | "absent";
+  number: string;
+  message: string;
+}
+
+export interface DailyAttendanceNotifyResult {
+  success: boolean;
+  date: string;
+  formatted_date: string;
+  day_of_week: string;
+  skipped: boolean;
+  is_holiday: boolean;
+  reason?: string;
+  stats: {
+    total_active_students: number;
+    present_count: number;
+    late_count: number;
+    absent_count: number;
+    late_alerts_queued: number;
+    absent_alerts_queued: number;
+    already_notified_skipped: number;
+    missing_phone_skipped: number;
+  };
+  messages?: PersonalizedWhatsAppAlert[];
+  error?: string;
+}
+
+/**
+ * Checks today's attendance across all active students, skips holidays & weekly off-days,
+ * and prepares or dispatches WhatsApp messages for Late and Absent students.
+ */
+export async function runDailyAttendanceNotificationCheck(options?: {
+  date?: string;
+  dryRun?: boolean;
+  force?: boolean;
+  ignoreHoliday?: boolean;
+  prepareOnly?: boolean;
+}): Promise<DailyAttendanceNotifyResult> {
+  const targetDate = options?.date || getDhakaDate();
+  const formattedDate = formatDhakaDate(targetDate);
+  const dayOfWeek = formatDhakaDayOfWeek(targetDate);
+  const dryRun = Boolean(options?.dryRun);
+  const force = Boolean(options?.force);
+  const ignoreHoliday = Boolean(options?.ignoreHoliday);
+  const prepareOnly = Boolean(options?.prepareOnly);
+
+  const emptyStats = {
+    total_active_students: 0,
+    present_count: 0,
+    late_count: 0,
+    absent_count: 0,
+    late_alerts_queued: 0,
+    absent_alerts_queued: 0,
+    already_notified_skipped: 0,
+    missing_phone_skipped: 0,
+  };
+
+  try {
+    const [attSettings, waSettings, templates] = await Promise.all([
+      getAttendanceTimeSettings(),
+      getWhatsAppSettings(),
+      getWhatsAppTemplates(),
+    ]);
+
+    if (!waSettings.enabled) {
+      return {
+        success: false,
+        date: targetDate,
+        formatted_date: formattedDate,
+        day_of_week: dayOfWeek,
+        skipped: true,
+        is_holiday: false,
+        reason: "WhatsApp notifications are disabled in settings.",
+        stats: emptyStats,
+      };
+    }
+
+    // 1. Check Weekly Off Days (e.g. Friday, Saturday)
+    if (!ignoreHoliday && attSettings.weekly_off_days.includes(dayOfWeek)) {
+      return {
+        success: true,
+        date: targetDate,
+        formatted_date: formattedDate,
+        day_of_week: dayOfWeek,
+        skipped: true,
+        is_holiday: true,
+        reason: `Skipped: Today (${dayOfWeek}) is a weekly off-day.`,
+        stats: emptyStats,
+      };
+    }
+
+    // 2. Check Holidays table on MAIN Supabase (with defaultHolidays fallback)
+    if (!ignoreHoliday) {
+      const mainClient = mainAdmin();
+      let holidayMatch: { title: string; type?: string } | null = null;
+
+      if (mainClient) {
+        const { data: holData, error: holErr } = await mainClient
+          .from("holidays")
+          .select("id, title, start_date, end_date, type")
+          .lte("start_date", targetDate)
+          .gte("end_date", targetDate)
+          .limit(1)
+          .maybeSingle();
+
+        if (!holErr && holData) {
+          holidayMatch = { title: holData.title, type: holData.type };
+        } else if (holErr) {
+          const fallbackHol = defaultHolidays.find(
+            (h) => h.start_date <= targetDate && h.end_date >= targetDate
+          );
+          if (fallbackHol) holidayMatch = { title: fallbackHol.title, type: fallbackHol.type };
+        }
+      } else {
+        const fallbackHol = defaultHolidays.find(
+          (h) => h.start_date <= targetDate && h.end_date >= targetDate
+        );
+        if (fallbackHol) holidayMatch = { title: fallbackHol.title, type: fallbackHol.type };
+      }
+
+      if (holidayMatch) {
+        return {
+          success: true,
+          date: targetDate,
+          formatted_date: formattedDate,
+          day_of_week: dayOfWeek,
+          skipped: true,
+          is_holiday: true,
+          reason: `Skipped: Today (${formattedDate}) is a holiday — ${holidayMatch.title}.`,
+          stats: emptyStats,
+        };
+      }
+    }
+
+    // 3. Fetch Active Students & Today's Attendance from PRIVATE Supabase
+    const privClient = privateAdmin();
+    if (!privClient) {
+      return {
+        success: false,
+        date: targetDate,
+        formatted_date: formattedDate,
+        day_of_week: dayOfWeek,
+        skipped: true,
+        is_holiday: false,
+        error: "Private database connection unavailable.",
+        stats: emptyStats,
+      };
+    }
+
+    const [{ data: studentsData, error: stdErr }, { data: attData, error: attErr }, tracker] =
+      await Promise.all([
+        privClient
+          .from("students")
+          .select("id, student_code, full_name, roll, status, phone, guardian_phone, father_phone, mother_phone, notes")
+          .eq("status", "active"),
+        privClient
+          .from("student_attendance")
+          .select("student_id, status, in_time")
+          .eq("date", targetDate),
+        getDailyAttNotifiedTracker(targetDate),
+      ]);
+
+    if (stdErr) throw stdErr;
+    if (attErr) throw attErr;
+
+    const students = studentsData || [];
+    const attMap = new Map<string, { status: string; in_time?: string | null }>();
+    for (const row of attData || []) {
+      if (!attMap.has(row.student_id)) {
+        attMap.set(row.student_id, { status: row.status, in_time: row.in_time });
+      }
+    }
+
+    const lateTemplate =
+      templates.find((t) => t.category === "attendance_late") ||
+      defaultWhatsAppTemplates.find((t) => t.category === "attendance_late")!;
+    const absentTemplate =
+      templates.find((t) => t.category === "attendance_absent") ||
+      defaultWhatsAppTemplates.find((t) => t.category === "attendance_absent")!;
+
+    const alreadyLateSet = new Set(tracker.late);
+    const alreadyAbsentSet = new Set(tracker.absent);
+
+    const alerts: PersonalizedWhatsAppAlert[] = [];
+    const newLateIds: string[] = [];
+    const newAbsentIds: string[] = [];
+
+    let presentCount = 0;
+    let lateCount = 0;
+    let absentCount = 0;
+    let alreadyNotifiedSkipped = 0;
+    let missingPhoneSkipped = 0;
+
+    for (const s of students) {
+      const rec = attMap.get(s.id);
+      const status = rec?.status;
+
+      if (status === "present" || status === "leave") {
+        presentCount++;
+        continue;
+      }
+
+      const isLate = status === "late";
+      if (isLate) {
+        lateCount++;
+        if (waSettings.notify_late === false) continue;
+        if (!force && alreadyLateSet.has(s.id)) {
+          alreadyNotifiedSkipped++;
+          continue;
+        }
+      } else {
+        absentCount++;
+        if (waSettings.notify_absent === false) continue;
+        if (!force && alreadyAbsentSet.has(s.id)) {
+          alreadyNotifiedSkipped++;
+          continue;
+        }
+      }
+
+      const targetNumber = resolveStudentNotificationPhone(s);
+      if (!targetNumber) {
+        missingPhoneSkipped++;
+        continue;
+      }
+
+      const tpl = isLate ? lateTemplate : absentTemplate;
+      const message = replaceWhatsAppVariables(tpl.templateText, {
+        student_name: s.full_name,
+        student_code: s.student_code,
+        roll: s.roll,
+        time: isLate && rec?.in_time ? formatDhakaTime(rec.in_time) : "",
+        date: formattedDate,
+        college_name: "Hedayet Rashida Memorial Degree College (HRMDC)",
+      });
+
+      alerts.push({
+        student_id: s.id,
+        student_code: s.student_code,
+        student_name: s.full_name,
+        roll: s.roll,
+        type: isLate ? "late" : "absent",
+        number: targetNumber,
+        message,
+      });
+
+      if (isLate) newLateIds.push(s.id);
+      else newAbsentIds.push(s.id);
+    }
+
+    const stats = {
+      total_active_students: students.length,
+      present_count: presentCount,
+      late_count: lateCount,
+      absent_count: absentCount,
+      late_alerts_queued: newLateIds.length,
+      absent_alerts_queued: newAbsentIds.length,
+      already_notified_skipped: alreadyNotifiedSkipped,
+      missing_phone_skipped: missingPhoneSkipped,
+    };
+
+    // If prepareOnly is true (called by Render /check-attendance), mark notified & return messages
+    if (prepareOnly) {
+      if (!dryRun && alerts.length > 0) {
+        await markDailyAttNotified(targetDate, newLateIds, newAbsentIds);
+        await appendWhatsAppBroadcastLog({
+          id: `wpatt_${Date.now()}`,
+          timestamp: new Date().toISOString(),
+          target: "guardians",
+          recipient_count: alerts.length,
+          message_preview: `Daily Attendance Alerts (${newLateIds.length} Late, ${newAbsentIds.length} Absent) for ${formattedDate}`,
+          status: "sent",
+          delivered_by: "Auto Cron Check",
+        });
+      }
+      return {
+        success: true,
+        date: targetDate,
+        formatted_date: formattedDate,
+        day_of_week: dayOfWeek,
+        skipped: false,
+        is_holiday: false,
+        stats,
+        messages: alerts,
+      };
+    }
+
+    // If not prepareOnly & not dryRun, push personalized messages to Render /send-personalized
+    if (!dryRun && alerts.length > 0) {
+      if (!waSettings.service_url) {
+        return {
+          success: false,
+          date: targetDate,
+          formatted_date: formattedDate,
+          day_of_week: dayOfWeek,
+          skipped: false,
+          is_holiday: false,
+          error: "Render WhatsApp service URL is not configured.",
+          stats,
+        };
+      }
+
+      // Trigger Render warmup/login first so session is ready if container was idle
+      await fetch(`${waSettings.service_url}/login?wait=20`, {
+        method: "GET",
+      }).catch(() => {});
+
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 15000);
+      const res = await fetch(`${waSettings.service_url}/send-personalized`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-api-key": waSettings.api_key,
+        },
+        body: JSON.stringify({ messages: alerts }),
+        signal: controller.signal,
+      });
+      clearTimeout(timeout);
+
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
+        return {
+          success: false,
+          date: targetDate,
+          formatted_date: formattedDate,
+          day_of_week: dayOfWeek,
+          skipped: false,
+          is_holiday: false,
+          error: errJson.error || "Render WhatsApp service rejected personalized dispatch.",
+          stats,
+        };
+      }
+
+      await markDailyAttNotified(targetDate, newLateIds, newAbsentIds);
+      await appendWhatsAppBroadcastLog({
+        id: `wpatt_${Date.now()}`,
+        timestamp: new Date().toISOString(),
+        target: "guardians",
+        recipient_count: alerts.length,
+        message_preview: `Daily Attendance Alerts (${newLateIds.length} Late, ${newAbsentIds.length} Absent) for ${formattedDate}`,
+        status: "sent",
+        delivered_by: "Daily Attendance Trigger",
+      });
+    }
+
+    return {
+      success: true,
+      date: targetDate,
+      formatted_date: formattedDate,
+      day_of_week: dayOfWeek,
+      skipped: false,
+      is_holiday: false,
+      stats,
+      messages: dryRun ? alerts : undefined,
+    };
+  } catch (err: any) {
+    console.error("runDailyAttendanceNotificationCheck error:", err);
+    return {
+      success: false,
+      date: targetDate,
+      formatted_date: formattedDate,
+      day_of_week: dayOfWeek,
+      skipped: false,
+      is_holiday: false,
+      error: err.message || "Daily attendance check failed.",
+      stats: emptyStats,
+    };
+  }
+}
+
+/**
+ * Admin UI action to preview or send today's Late & Absent WhatsApp alerts immediately.
+ */
+export async function triggerDailyAttendanceAlertsAction(
+  dryRun: boolean = false,
+  force: boolean = false
+): Promise<DailyAttendanceNotifyResult> {
+  await requireRole(["admin"]);
+  const result = await runDailyAttendanceNotificationCheck({
+    dryRun,
+    force,
+    prepareOnly: false,
+  });
+  revalidatePath("/admin/communication/whatsapp");
+  return result;
 }
