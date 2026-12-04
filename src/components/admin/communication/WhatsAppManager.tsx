@@ -13,6 +13,7 @@ import {
   saveWhatsAppSettingsAction,
   sendWhatsAppBroadcastAction,
   checkWhatsAppConnectionStatusAction,
+  logoutWhatsAppAction,
   saveWhatsAppTemplateAction,
   triggerDailyAttendanceAlertsAction,
   type DailyAttendanceNotifyResult,
@@ -57,6 +58,7 @@ export default function WhatsAppManager({
     status: "UNKNOWN",
   });
   const [isCheckingStatus, setIsCheckingStatus] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   // Form State
   const [target, setTarget] = useState<WhatsAppTarget>("guardians");
@@ -94,6 +96,36 @@ export default function WhatsAppManager({
       showToast("error", "Failed to check WhatsApp status.");
     } finally {
       setIsCheckingStatus(false);
+    }
+  };
+
+  const handleLogoutWhatsApp = async () => {
+    if (
+      !window.confirm(
+        "Are you sure you want to log out the current WhatsApp number and clear its saved session so you can link a different number?"
+      )
+    ) {
+      return;
+    }
+
+    setIsLoggingOut(true);
+    try {
+      const res = await logoutWhatsAppAction();
+      if (res.success) {
+        setStatusInfo((prev) => ({
+          ...prev,
+          connected: false,
+          status: "logged_out",
+          phone: null,
+        }));
+        showToast("success", res.message || "Logged out! Click 'Link Device (Scan QR)' to pair a new number.");
+      } else {
+        showToast("error", res.error || "Failed to log out WhatsApp.");
+      }
+    } catch {
+      showToast("error", "Failed to contact Render WhatsApp service.");
+    } finally {
+      setIsLoggingOut(false);
     }
   };
 
@@ -336,14 +368,26 @@ export default function WhatsAppManager({
           )}
 
           {qrUrl && (
-            <a
-              href={qrUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition"
-            >
-              <span>📱</span> Link Device (Scan QR)
-            </a>
+            <>
+              <a
+                href={qrUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition"
+              >
+                <span>📱</span> Link Device (Scan QR)
+              </a>
+
+              <button
+                type="button"
+                onClick={handleLogoutWhatsApp}
+                disabled={isLoggingOut}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-bold transition cursor-pointer disabled:opacity-50"
+                title="Unlink current WhatsApp number & switch to a new phone"
+              >
+                <span>🔄</span> {isLoggingOut ? "Logging out..." : "Logout / Switch Number"}
+              </button>
+            </>
           )}
 
           <button

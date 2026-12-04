@@ -149,6 +149,49 @@ export async function checkWhatsAppConnectionStatusAction(): Promise<{
   }
 }
 
+export async function logoutWhatsAppAction(): Promise<{
+  success: boolean;
+  message?: string;
+  error?: string;
+}> {
+  try {
+    await requireRole(["admin"]);
+    const settings = await getWhatsAppSettings();
+    if (!settings.service_url) {
+      return { success: false, error: "Render service URL is not configured." };
+    }
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 12000);
+
+    const res = await fetch(`${settings.service_url}/logout`, {
+      method: "POST",
+      headers: {
+        "x-api-key": settings.api_key,
+      },
+      signal: controller.signal,
+      cache: "no-store",
+    });
+    clearTimeout(timeout);
+
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+      return {
+        success: false,
+        error: data?.error || `Render returned status ${res.status}`,
+      };
+    }
+
+    revalidatePath("/admin/communication/whatsapp");
+    return {
+      success: true,
+      message: data?.message || "Logged out! Open Link Device (Scan QR) to pair a new phone number.",
+    };
+  } catch (err: any) {
+    return { success: false, error: err.message || "Failed to log out WhatsApp." };
+  }
+}
+
 // ── TEMPLATES ──
 
 export async function getWhatsAppTemplates(): Promise<WhatsAppTemplateItem[]> {

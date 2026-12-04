@@ -324,7 +324,10 @@ app.get('/status', (_, res) => {
 });
 
 // Interactive QR Code linking web page
-app.get('/qr', async (_, res) => {
+app.get('/qr', async (req, res) => {
+  const keyParam = encodeURIComponent(
+    String(req.get('x-api-key') || req.query.key || API_KEY)
+  );
   if (connected) {
     const userPhone = sock?.user?.id?.split(':')[0] || '';
     return res.send(`
@@ -336,11 +339,13 @@ app.get('/qr', async (_, res) => {
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <style>
           body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0; background: #f0fdf4; }
-          .card { background: white; padding: 40px; border-radius: 16px; box-shadow: 0 10px 25px rgba(0,0,0,0.08); text-align: center; max-width: 420px; border: 1px solid #bbf7d0; }
+          .card { background: white; padding: 36px; border-radius: 16px; box-shadow: 0 10px 25px rgba(0,0,0,0.08); text-align: center; max-width: 420px; border: 1px solid #bbf7d0; }
           h2 { color: #15803d; margin-top: 0; }
           p { color: #4b5563; line-height: 1.5; font-size: 14px; }
           .badge { display: inline-block; background: #dcfce7; color: #166534; padding: 6px 16px; border-radius: 9999px; font-weight: bold; font-size: 13px; margin: 12px 0; }
           .sub { font-size: 11px; color: #6b7280; margin-top: 12px; }
+          .btn-logout { display: inline-block; margin-top: 18px; padding: 10px 20px; border-radius: 10px; background: #dc2626; color: #ffffff; font-weight: bold; font-size: 13px; text-decoration: none; border: none; cursor: pointer; }
+          .btn-logout:hover { background: #b91c1c; }
         </style>
       </head>
       <body>
@@ -350,6 +355,13 @@ app.get('/qr', async (_, res) => {
           <div class="badge">Device Phone: +${userPhone}</div>
           <p>The college notification microservice is active and ready to deliver RFID attendance alerts and circulars.</p>
           <p class="sub">Session storage: <strong>${usingSupabase ? 'Supabase Cloud (Persistent)' : 'Local Disk'}</strong></p>
+          <a
+            href="/logout?key=${keyParam}&redirect=qr"
+            onclick="return confirm('Unlink +${userPhone} and switch to a different WhatsApp number?')"
+            class="btn-logout"
+          >
+            🔄 Logout &amp; Switch Number
+          </a>
         </div>
       </body>
       </html>
@@ -409,21 +421,65 @@ app.get('/qr', async (_, res) => {
   `);
 });
 
-// Reset / unlink current WhatsApp session if needed
-app.post('/logout', async (_, res) => {
+// Reset / unlink current WhatsApp session to switch to another phone number
+async function handleLogout(req, res) {
   try {
-    if (sock && connected) {
-      await sock.logout().catch(() => {});
+    if (reconnectTimer) {
+      clearTimeout(reconnectTimer);
+      reconnectTimer = null;
     }
+
+    const oldSock = sock;
+    const wasConnected = connected;
+    sock = null;
     connected = false;
     qr = null;
+    isConnecting = false;
+    info = 'logged out, preparing new QR...';
+
+    if (oldSock) {
+      try {
+        oldSock.ev.removeAllListeners();
+        if (wasConnected) {
+          await Promise.race([
+            oldSock.logout().catch(() => {}),
+            new Promise((r) => setTimeout(r, 3000)),
+          ]);
+        }
+        oldSock.end(undefined);
+      } catch {}
+    }
+
     await clearSessionFn();
-    scheduleReconnect(1500);
-    return res.json({ success: true, message: 'WhatsApp session cleared. Open /qr to scan a new device.' });
+    if (usingSupabase) {
+      // Ensure Supabase bucket session file is cleared even if connect() hadn't initialized yet
+      const supaAuth = await useSupabaseAuthState().catch(() => null);
+      if (supaAuth) await supaAuth.clearAuthState().catch(() => {});
+    }
+
+    // Start generating a fresh QR code right away
+    scheduleReconnect(800);
+
+    if (req.query.redirect === 'qr' || req.method === 'GET') {
+      const keyParam = encodeURIComponent(
+        String(req.get('x-api-key') || req.query.key || API_KEY)
+      );
+      if (req.query.redirect === 'qr') {
+        return res.redirect(`/qr?key=${keyParam}`);
+      }
+    }
+
+    return res.json({
+      success: true,
+      message: 'WhatsApp logged out and session cleared. Open /qr to scan a new phone number.',
+    });
   } catch (err) {
     return res.status(500).json({ success: false, error: err.message });
   }
-});
+}
+
+app.get('/logout', handleLogout);
+app.post('/logout', handleLogout);
 
 /**
  * POST /send-instant
