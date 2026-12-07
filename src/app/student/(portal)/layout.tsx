@@ -1,4 +1,3 @@
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getAuthenticatedStudent } from "@/features/students/auth";
 import { studentLogoutAction } from "@/features/students/auth-actions";
@@ -6,16 +5,15 @@ import { getBrandingSettings } from "@/features/website/queries";
 import { studentNav } from "@/config/navigation/student";
 import StudentPortalShell from "@/components/student/StudentPortalShell";
 
-// Student portal is protected via custom cookie session (HMAC-signed, 30 days).
-export default async function StudentLayout({ children }: { children: React.ReactNode }) {
-  const headerList = await headers();
-  const pathname = headerList.get("x-pathname") || "";
+export const dynamic = "force-dynamic";
 
-  // If rendering the student login page, do NOT enforce auth or wrap with StudentPortalShell
-  if (pathname.includes("/student/login")) {
-    return <>{children}</>;
-  }
-
+// Protected Student Portal layout — separated via the (portal) route group so /student/login
+// never shares this layout or relies on middleware x-pathname headers.
+export default async function StudentPortalLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   const [student, branding] = await Promise.all([
     getAuthenticatedStudent(),
     getBrandingSettings(),

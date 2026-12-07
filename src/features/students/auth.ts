@@ -182,6 +182,8 @@ function formatStudentRecord(student: any): StudentRecord {
     photo_key: student.photo_key,
     rfid_card_id: student.rfid_card_id,
     rfid_card_data: student.rfid_card_data,
+    notification_whatsapp: student.notification_whatsapp || extendedData.notification_whatsapp,
+    notification_email: student.notification_email || extendedData.notification_email,
     academic_session: student.academic_session || extendedData.academic_session || "2025-2026",
     admission_date: student.admission_date || extendedData.admission_date,
     registration_number: student.registration_number || extendedData.registration_number,
@@ -249,7 +251,6 @@ export const getAuthenticatedStudent = cache(async (): Promise<StudentRecord | n
 
     const verified = verifyPayload(sessionCookie);
     if (!verified) {
-      await destroyStudentSession();
       return null;
     }
 
@@ -269,13 +270,11 @@ export const getAuthenticatedStudent = cache(async (): Promise<StudentRecord | n
       .maybeSingle();
 
     if (error || !student) {
-      await destroyStudentSession();
       return null;
     }
 
     // Account active check
     if (student.status !== "active") {
-      await destroyStudentSession();
       return null;
     }
 

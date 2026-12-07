@@ -285,8 +285,9 @@ export default function StudentPortalShell({
   const renderStudentMiniCard = () => (
     <Link
       href="/student/profile"
+      prefetch={false}
       onClick={() => setDrawerOpen(false)}
-      className="flex items-center gap-3 rounded-2xl bg-gradient-to-br from-[#101f32] via-[#172c46] to-[#1e3a5f] p-3 text-white shadow-sm hover:opacity-95 transition active:scale-[0.99]"
+      className="flex items-center gap-3 rounded-2xl bg-gradient-to-br from-[#101f32] via-[#172c46] to-[#1e3a5f] p-3 text-white shadow-sm hover:opacity-95 transition-all duration-200 hover:shadow-md active:scale-[0.985]"
     >
       {student.photoUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
@@ -410,6 +411,7 @@ export default function StudentPortalShell({
             <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
               <Link
                 href="/student/id-card"
+                prefetch={false}
                 title="Digital Student ID Card"
                 className="inline-flex items-center gap-1.5 h-9 sm:h-9 px-2.5 sm:px-3 rounded-xl border border-blue-200 bg-blue-50 text-blue-800 hover:bg-blue-100 text-xs font-bold transition active:scale-95"
               >
@@ -419,6 +421,7 @@ export default function StudentPortalShell({
 
               <Link
                 href="/student/notices"
+                prefetch={false}
                 title="Notices & Announcements"
                 className="inline-flex items-center justify-center h-9 w-9 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 transition active:scale-95"
                 aria-label="Notices"
@@ -429,6 +432,7 @@ export default function StudentPortalShell({
               {/* Avatar Shortcut to Profile on Mobile/Tablet */}
               <Link
                 href="/student/profile"
+                prefetch={false}
                 className="lg:hidden inline-flex items-center justify-center h-9 w-9 rounded-full overflow-hidden ring-2 ring-slate-200 hover:ring-blue-400 transition shrink-0"
                 aria-label="My Profile"
               >
@@ -461,7 +465,9 @@ export default function StudentPortalShell({
 
         {/* Page Body */}
         <main className="flex-1 w-full min-w-0 max-w-full px-3.5 sm:px-6 lg:px-8 pt-4 sm:pt-6 pb-portal-main">
-          <div className="mx-auto w-full max-w-6xl">{children}</div>
+          <div key={pathname} className="mx-auto w-full max-w-6xl profile-panel-switch">
+            {children}
+          </div>
         </main>
       </div>
 

@@ -4,6 +4,8 @@ import { getAuthenticatedStudent } from "@/features/students/auth";
 import { getBrandingSettings } from "@/features/website/queries";
 import StudentLoginForm from "@/components/student/StudentLoginForm";
 
+export const dynamic = "force-dynamic";
+
 export const metadata = {
   title: "Student Login | Student Portal",
   description: "Sign in to your student portal to access your academic records, attendance, and notices.",
@@ -21,7 +23,7 @@ export default async function StudentLoginPage() {
 
   return (
     <div className="student-portal-root min-h-[100dvh] pt-safe pb-safe flex flex-col items-center justify-center bg-gradient-to-br from-slate-100 via-blue-50/40 to-slate-100 px-4 py-8 sm:py-12">
-      <div className="w-full max-w-md">
+      <div className="w-full max-w-md profile-fade-up">
         {/* College Branding */}
         <div className="text-center mb-6 sm:mb-8">
           {branding.logoUrl ? (

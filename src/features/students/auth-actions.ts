@@ -9,6 +9,7 @@ import {
   verifyPassword,
   createStudentSession,
   destroyStudentSession,
+  getAuthenticatedStudent,
   checkRateLimit,
   recordFailedAttempt,
   resetFailedAttempts,
@@ -139,7 +140,8 @@ export async function studentLoginAction(
     return { error: "A server error occurred during authentication. Please try again." };
   }
 
-  // Redirect to student dashboard
+  // Revalidate student layout cache and redirect directly into the portal
+  revalidatePath("/student", "layout");
   redirect("/student/dashboard");
 }
 
@@ -148,7 +150,98 @@ export async function studentLoginAction(
  */
 export async function studentLogoutAction(): Promise<void> {
   await destroyStudentSession();
+  revalidatePath("/student", "layout");
   redirect("/student/login");
+}
+
+/**
+ * Server action allowing an authenticated student to change their own password
+ */
+export async function studentChangePasswordAction(
+  _prev: StudentAuthFeedback,
+  formData: FormData
+): Promise<StudentAuthFeedback> {
+  try {
+    const student = await getAuthenticatedStudent();
+    if (!student) {
+      return { error: "Your session has expired. Please sign in again." };
+    }
+
+    const currentPassword = (formData.get("current_password") as string)?.trim() || "";
+    const newPassword = (formData.get("new_password") as string)?.trim() || "";
+    const confirmPassword = (formData.get("confirm_password") as string)?.trim() || "";
+
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      return { error: "Please fill in all password fields." };
+    }
+
+    if (newPassword.length < 6) {
+      return { error: "New password must be at least 6 characters long." };
+    }
+
+    if (newPassword !== confirmPassword) {
+      return { error: "New password and confirmation do not match." };
+    }
+
+    const privClient = privateAdmin();
+    if (!privClient) {
+      return { error: "Authentication service is temporarily unavailable." };
+    }
+
+    const { data: row, error: fetchErr } = await privClient
+      .from("students")
+      .select("id, student_code, notes, password_hash")
+      .eq("id", student.id)
+      .maybeSingle();
+
+    if (fetchErr || !row) {
+      return { error: "Could not locate your student account." };
+    }
+
+    let notesObj: Record<string, any> = {};
+    if (row.notes && row.notes.startsWith("{") && row.notes.endsWith("}")) {
+      try {
+        notesObj = JSON.parse(row.notes);
+      } catch {
+        notesObj = {};
+      }
+    }
+
+    const existingHash: string | undefined =
+      (row as any).password_hash || notesObj.password_hash;
+
+    if (existingHash) {
+      const valid = await verifyPassword(currentPassword, existingHash);
+      if (!valid) {
+        return { error: "Your current password is incorrect." };
+      }
+    } else if (currentPassword !== "student123" && currentPassword !== row.student_code) {
+      return { error: "Your current password is incorrect." };
+    }
+
+    const hashed = await hashPassword(newPassword);
+    notesObj.password_hash = hashed;
+    notesObj.current_password = newPassword;
+    notesObj.password_updated_at = new Date().toISOString();
+
+    const { error: updateErr } = await privClient
+      .from("students")
+      .update({
+        notes: JSON.stringify(notesObj),
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", student.id);
+
+    if (updateErr) throw updateErr;
+
+    return {
+      success: true,
+      message: "Password updated successfully! Use your new password next time you sign in.",
+    };
+  } catch (err: any) {
+    console.error("studentChangePasswordAction error:", err);
+    return { error: err?.message || "Failed to update password. Please try again." };
+  }
 }
 
 /**

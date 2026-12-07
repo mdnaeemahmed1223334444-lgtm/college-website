@@ -15,6 +15,7 @@ export default function QuickLinks() {
         <Link
           key={l.href}
           href={l.href}
+          prefetch={l.href.startsWith("/student") ? false : undefined}
           className={`animate-fadeInUp group relative overflow-hidden rounded-2xl bg-gradient-to-br ${l.color} p-4 text-white shadow-md transition-all duration-200 hover:scale-105 hover:shadow-xl active:scale-100`}
           style={{ animationDelay: `${i * 80}ms` }}
         >

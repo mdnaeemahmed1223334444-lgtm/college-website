@@ -1266,3 +1266,122 @@ footer.site-footer {
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* ─── SMOOTH STUDENT PORTAL & PROFILE ANIMATIONS ─── */
+@keyframes profileFadeUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0) scale(0.988);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes profilePanelSwitch {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes profileOrbFloat {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(14px, -12px, 0) scale(1.07);
+  }
+}
+
+@keyframes profileHeroSheen {
+  0% {
+    transform: translateX(-120%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(220%) skewX(-18deg);
+  }
+}
+
+@keyframes profileToastPop {
+  from {
+    opacity: 0;
+    transform: translate3d(-50%, 14px, 0) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(-50%, 0, 0) scale(1);
+  }
+}
+
+.profile-fade-up {
+  animation: profileFadeUp 0.52s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+.profile-panel-switch {
+  animation: profilePanelSwitch 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+.profile-orb-float {
+  animation: profileOrbFloat 9s ease-in-out infinite;
+  will-change: transform;
+}
+
+.profile-hero-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.profile-hero-sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.08) 50%,
+    transparent 100%
+  );
+  pointer-events: none;
+  animation: profileHeroSheen 7.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.profile-card-smooth {
+  transition:
+    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.24s ease;
+}
+
+@media (hover: hover) {
+  .profile-card-smooth:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 30px -12px rgba(16, 31, 50, 0.14);
+    border-color: rgba(148, 163, 184, 0.65);
+  }
+}
+
+.profile-toast-pop {
+  animation: profileToastPop 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .profile-fade-up,
+  .profile-panel-switch,
+  .profile-orb-float,
+  .profile-toast-pop,
+  .profile-hero-sheen::after {
+    animation: none !important;
+  }
+  .profile-card-smooth:hover {
+    transform: none !important;
+  }
+}

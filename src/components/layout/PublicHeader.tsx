@@ -177,6 +177,7 @@ export default function PublicHeader({
                             <Link
                               key={child.href}
                               href={child.href}
+                              prefetch={false}
                               onClick={() => setMobileOpen(false)}
                               className="block py-1.5 text-xs text-gray-300 hover:text-white"
                             >
