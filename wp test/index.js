@@ -2,8 +2,16 @@ import express from 'express';
 import QRCode from 'qrcode';
 import pino from 'pino';
 import fs from 'fs';
+import path from 'path';
 import * as baileys from '@whiskeysockets/baileys';
-import { isSupabaseAuthEnabled, useSupabaseAuthState } from './supabase-auth.js';
+import {
+  isSupabaseAuthEnabled,
+  useSupabaseAuthState,
+  listStoredSupabaseSessions,
+  deleteSupabaseSessionFile,
+  sanitizeSessionId,
+  getDefaultSessionId,
+} from './supabase-auth.js';
 
 const { useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion } = baileys;
 const makeWASocket =
@@ -17,10 +25,13 @@ const API_KEY = process.env.API_KEY || 'college_whatsapp_secret_key_2026';
 const DEFAULT_COLLEGE_SITE_URL = (
   process.env.COLLEGE_SITE_URL || 'https://hrmdc.vercel.app'
 ).replace(/\/+$/, '');
+const DEFAULT_SESSION_ID = getDefaultSessionId();
 
-// Fallback local directory if Supabase env vars are not provided
+const usingSupabase = isSupabaseAuthEnabled();
+
+// Fallback local base directory if Supabase env vars are not provided
 let AUTH_DIR = process.env.AUTH_DIR || './auth';
-if (!isSupabaseAuthEnabled()) {
+if (!usingSupabase) {
   try {
     fs.mkdirSync(AUTH_DIR, { recursive: true });
   } catch {
@@ -30,16 +41,64 @@ if (!isSupabaseAuthEnabled()) {
   }
 }
 
-let sock = null,
-  qr = null,
-  connected = false,
-  info = 'starting',
-  isConnecting = false,
-  reconnectTimer = null,
-  flushSessionFn = async () => {},
-  clearSessionFn = async () => {};
+// Cached Baileys protocol version (refreshed every 6 hours)
+let cachedWaVersion = null;
+let cachedWaVersionAt = 0;
 
-const usingSupabase = isSupabaseAuthEnabled();
+async function getBaileysVersion() {
+  if (cachedWaVersion && Date.now() - cachedWaVersionAt < 6 * 60 * 60 * 1000) {
+    return cachedWaVersion;
+  }
+  try {
+    const { version } = await fetchLatestBaileysVersion();
+    cachedWaVersion = version;
+    cachedWaVersionAt = Date.now();
+    return version;
+  } catch {
+    return cachedWaVersion || undefined;
+  }
+}
+
+/**
+ * Multi-Session Registry:
+ * Map<sessionId, {
+ *   sessionId, sock, qr, connected, info, isConnecting,
+ *   reconnectTimer, flushSessionFn, clearSessionFn, hadSavedCreds
+ * }>
+ */
+const sessions = new Map();
+
+function getOrCreateSession(rawSessionId) {
+  const sessionId = sanitizeSessionId(rawSessionId || DEFAULT_SESSION_ID);
+  if (!sessions.has(sessionId)) {
+    sessions.set(sessionId, {
+      sessionId,
+      sock: null,
+      qr: null,
+      connected: false,
+      info: 'idle',
+      isConnecting: false,
+      reconnectTimer: null,
+      hadSavedCreds: false,
+      flushSessionFn: async () => {},
+      clearSessionFn: async () => {},
+    });
+  }
+  return sessions.get(sessionId);
+}
+
+function getSessionSummary(s) {
+  return {
+    session_id: s.sessionId,
+    is_default: s.sessionId === DEFAULT_SESSION_ID,
+    connected: s.connected,
+    status: s.info,
+    auth_storage: usingSupabase ? 'supabase' : 'local_disk',
+    phone: s.sock?.user?.id ? s.sock.user.id.split(':')[0] : null,
+    name: s.sock?.user?.name || null,
+    has_qr: Boolean(s.qr),
+  };
+}
 
 /**
  * Normalizes phone numbers for WhatsApp.
@@ -61,209 +120,360 @@ function normalizeToWhatsAppJid(raw) {
   return `${digits}@s.whatsapp.net`;
 }
 
-function scheduleReconnect(delayMs = 3000) {
-  if (reconnectTimer) return;
-  reconnectTimer = setTimeout(() => {
-    reconnectTimer = null;
-    connect();
+function scheduleSessionReconnect(session, delayMs = 3000) {
+  if (session.reconnectTimer) return;
+  session.reconnectTimer = setTimeout(() => {
+    session.reconnectTimer = null;
+    connectSession(session.sessionId);
   }, delayMs);
 }
 
-async function connect() {
-  if (isConnecting) return;
-  isConnecting = true;
+async function connectSession(rawSessionId) {
+  const session = getOrCreateSession(rawSessionId);
+  if (session.isConnecting || session.connected) return session;
+  session.isConnecting = true;
+  session.info = 'connecting...';
 
-  if (reconnectTimer) {
-    clearTimeout(reconnectTimer);
-    reconnectTimer = null;
+  if (session.reconnectTimer) {
+    clearTimeout(session.reconnectTimer);
+    session.reconnectTimer = null;
   }
 
   try {
     let state, saveCreds;
 
     if (usingSupabase) {
-      const supaAuth = await useSupabaseAuthState();
+      const supaAuth = await useSupabaseAuthState(session.sessionId);
       state = supaAuth.state;
       saveCreds = supaAuth.saveCreds;
-      flushSessionFn = supaAuth.flushAuthState;
-      clearSessionFn = supaAuth.clearAuthState;
+      session.hadSavedCreds = supaAuth.hasExistingSession;
+      session.flushSessionFn = supaAuth.flushAuthState;
+      session.clearSessionFn = supaAuth.clearAuthState;
     } else {
-      const localAuth = await useMultiFileAuthState(AUTH_DIR);
+      const sessionDir =
+        session.sessionId === DEFAULT_SESSION_ID
+          ? AUTH_DIR
+          : path.join(AUTH_DIR, session.sessionId);
+      fs.mkdirSync(sessionDir, { recursive: true });
+      const localAuth = await useMultiFileAuthState(sessionDir);
       state = localAuth.state;
       saveCreds = localAuth.saveCreds;
-      flushSessionFn = async () => {};
-      clearSessionFn = async () => {
-        fs.rmSync(AUTH_DIR, { recursive: true, force: true });
-        fs.mkdirSync(AUTH_DIR, { recursive: true });
+      session.hadSavedCreds = Boolean(state?.creds?.me?.id);
+      session.flushSessionFn = async () => {};
+      session.clearSessionFn = async () => {
+        fs.rmSync(sessionDir, { recursive: true, force: true });
+        fs.mkdirSync(sessionDir, { recursive: true });
       };
     }
 
-    let version;
-    try {
-      ({ version } = await fetchLatestBaileysVersion());
-    } catch {}
+    const version = await getBaileysVersion();
 
-    // Close previous socket cleanly if any
-    if (sock) {
+    if (session.sock) {
       try {
-        sock.ev.removeAllListeners();
-        sock.end(undefined);
+        session.sock.ev.removeAllListeners();
+        session.sock.end(undefined);
       } catch {}
     }
 
-    sock = makeWASocket({
+    const sock = makeWASocket({
       auth: state,
       version,
       logger: pino({ level: 'silent' }),
-      browser: ['College Attendance & Notification System', 'Chrome', '1.0.0'],
+      browser: [
+        session.sessionId === DEFAULT_SESSION_ID
+          ? 'College Attendance & Notification System'
+          : `College Guide Teacher (${session.sessionId})`,
+        'Chrome',
+        '1.0.0',
+      ],
       syncFullHistory: false,
     });
 
+    session.sock = sock;
     sock.ev.on('creds.update', saveCreds);
 
     sock.ev.on('connection.update', async ({ connection, lastDisconnect, qr: newQr }) => {
+      if (session.sock !== sock) return; // Ignore stale socket events
+
       if (newQr) {
-        qr = newQr;
-        info = 'qr ready';
-        console.log('WhatsApp QR Code ready for scanning');
+        session.qr = newQr;
+        session.info = 'qr ready';
+        session.isConnecting = false;
+        console.log(`[${session.sessionId}] WhatsApp QR Code ready for scanning`);
       }
 
       if (connection === 'open') {
-        connected = true;
-        qr = null;
-        info = 'connected';
-        isConnecting = false;
+        session.connected = true;
+        session.qr = null;
+        session.info = 'connected';
+        session.isConnecting = false;
+        session.hadSavedCreds = true;
         const userPhone = sock?.user?.id?.split(':')[0] || 'Unknown';
-        console.log(`WhatsApp Connected Successfully! Account Phone: +${userPhone}`);
-        // Persist newly linked session immediately to Supabase
-        await flushSessionFn().catch(() => {});
+        console.log(`[${session.sessionId}] WhatsApp Connected! Account Phone: +${userPhone}`);
+        await session.flushSessionFn().catch(() => {});
       }
 
       if (connection === 'close') {
-        connected = false;
-        isConnecting = false;
+        session.connected = false;
+        session.isConnecting = false;
         const code = lastDisconnect?.error?.output?.statusCode;
-        info = `closed (code ${code}), retrying...`;
-        console.log(info, lastDisconnect?.error?.message || '');
+        session.info = `closed (code ${code})`;
+        console.log(`[${session.sessionId}] ${session.info}`, lastDisconnect?.error?.message || '');
 
         if (code === DisconnectReason.loggedOut) {
-          console.log('Session logged out from phone, clearing stored credentials...');
-          qr = null;
-          await clearSessionFn().catch(() => {});
+          console.log(`[${session.sessionId}] Logged out from phone, clearing stored credentials...`);
+          session.qr = null;
+          session.hadSavedCreds = false;
+          await session.clearSessionFn().catch(() => {});
+          // Keep default session ready to show QR; teacher sessions stay idle until requested again
+          if (session.sessionId === DEFAULT_SESSION_ID) {
+            scheduleSessionReconnect(session, 3000);
+          }
         } else {
-          // Ensure any updated keys/creds before disconnect are flushed before reconnecting
-          await flushSessionFn().catch(() => {});
+          await session.flushSessionFn().catch(() => {});
+          // Auto-reconnect if it's default session OR had saved credentials (or restartRequired after QR scan)
+          if (
+            session.sessionId === DEFAULT_SESSION_ID ||
+            session.hadSavedCreds ||
+            code === DisconnectReason.restartRequired ||
+            session.qr
+          ) {
+            scheduleSessionReconnect(
+              session,
+              code === DisconnectReason.restartRequired ? 1000 : 3000
+            );
+          }
         }
-
-        scheduleReconnect(code === DisconnectReason.restartRequired ? 1000 : 3000);
       }
     });
   } catch (e) {
-    isConnecting = false;
-    info = 'error: ' + e.message;
-    console.error('Connection error:', e);
-    scheduleReconnect(5000);
+    session.isConnecting = false;
+    session.info = 'error: ' + e.message;
+    console.error(`[${session.sessionId}] Connection error:`, e);
+    if (session.sessionId === DEFAULT_SESSION_ID || session.hadSavedCreds) {
+      scheduleSessionReconnect(session, 5000);
+    }
   }
+
+  return session;
 }
 
 /**
- * Ensures WhatsApp socket is logged in (restoring from Supabase if needed)
- * and waits up to `maxWaitMs` for the connection handshake to finish.
+ * Discovers all saved sessions in Supabase Storage (or local disk) and starts connecting them.
  */
-async function ensureLoggedIn(maxWaitMs = 25000) {
-  if (connected) {
-    return { connected: true, already_connected: true, waited_ms: 0 };
+async function bootAllStoredSessions() {
+  const toBoot = new Set([DEFAULT_SESSION_ID]);
+  if (usingSupabase) {
+    const storedIds = await listStoredSupabaseSessions();
+    for (const id of storedIds) toBoot.add(id);
+  } else {
+    try {
+      const entries = fs.readdirSync(AUTH_DIR, { withFileTypes: true });
+      for (const e of entries) {
+        if (e.isDirectory() && e.name.startsWith('teacher_')) {
+          toBoot.add(sanitizeSessionId(e.name));
+        }
+      }
+    } catch {}
+  }
+
+  const list = Array.from(toBoot);
+  console.log(`Booting ${list.length} WhatsApp session(s): ${list.join(', ')}`);
+
+  for (let i = 0; i < list.length; i++) {
+    const id = list[i];
+    const s = getOrCreateSession(id);
+    if (!s.connected && !s.isConnecting) {
+      connectSession(id);
+      if (i < list.length - 1) {
+        await new Promise((r) => setTimeout(r, 250));
+      }
+    }
+  }
+
+  return list;
+}
+
+/**
+ * Ensures a specific session is logged in and waits up to `maxWaitMs`.
+ */
+async function ensureSessionLoggedIn(rawSessionId, maxWaitMs = 25000) {
+  const session = getOrCreateSession(rawSessionId);
+  if (session.connected) {
+    return { session, connected: true, already_connected: true, waited_ms: 0 };
   }
 
   const start = Date.now();
-  if (!isConnecting) {
-    if (reconnectTimer) {
-      clearTimeout(reconnectTimer);
-      reconnectTimer = null;
+  if (!session.isConnecting) {
+    if (session.reconnectTimer) {
+      clearTimeout(session.reconnectTimer);
+      session.reconnectTimer = null;
     }
-    connect();
+    connectSession(session.sessionId);
   }
 
-  while (!connected && Date.now() - start < maxWaitMs) {
-    // If QR is generated, no saved session exists to auto-login with
-    if (qr) {
-      break;
-    }
+  while (!session.connected && Date.now() - start < maxWaitMs) {
+    if (session.qr) break; // Needs QR scan; no saved session
     await new Promise((r) => setTimeout(r, 400));
   }
 
   return {
-    connected,
+    session,
+    connected: session.connected,
     already_connected: false,
     waited_ms: Date.now() - start,
   };
 }
 
 /**
- * Shared background delivery helper for personalized messages.
+ * Resolves the sender session for a message.
+ * If a guide teacher session is requested and connected (or stored in Supabase), sends from it;
+ * otherwise gracefully falls back to the main college session unless `strict = true`.
  */
-function dispatchPersonalizedQueue(items) {
-  const validItems = (items || [])
-    .map((item) => ({
-      jid: normalizeToWhatsAppJid(item.number || item.phone),
-      message: item.message,
-      label: item.student_name || item.number || 'recipient',
-    }))
-    .filter((i) => i.jid && i.message);
+async function resolveSenderSession(requestedSessionId, strict = false) {
+  const cleanRequested = requestedSessionId
+    ? sanitizeSessionId(requestedSessionId)
+    : DEFAULT_SESSION_ID;
 
-  if (validItems.length === 0) return 0;
-
-  (async () => {
-    let successCount = 0;
-    for (const item of validItems) {
-      try {
-        await sock.sendMessage(item.jid, { text: item.message });
-        successCount++;
-      } catch (e) {
-        console.error('Failed personalized delivery to:', item.label, item.jid, e.message);
-      }
-      // 3-second polite delay to prevent WhatsApp spam bans
-      await new Promise((r) => setTimeout(r, 3000));
+  if (cleanRequested !== DEFAULT_SESSION_ID) {
+    const teacherSess = getOrCreateSession(cleanRequested);
+    if (teacherSess.connected) {
+      return { session: teacherSess, fallbackUsed: false };
+    }
+    // Try quick reconnect if this session might exist in Supabase
+    const attempt = await ensureSessionLoggedIn(cleanRequested, 12000);
+    if (attempt.connected) {
+      return { session: attempt.session, fallbackUsed: false };
+    }
+    if (strict) {
+      return { session: attempt.session, fallbackUsed: false };
     }
     console.log(
-      `Personalized attendance/alert dispatch finished: ${successCount}/${validItems.length} delivered.`
+      `[${cleanRequested}] Guide teacher session not connected (${attempt.session.info}); falling back to ${DEFAULT_SESSION_ID}`
     );
-  })();
+  }
 
-  return validItems.length;
+  const defAttempt = await ensureSessionLoggedIn(DEFAULT_SESSION_ID, 15000);
+  return {
+    session: defAttempt.session,
+    fallbackUsed: cleanRequested !== DEFAULT_SESSION_ID,
+  };
 }
 
-const app = express();
-app.use(express.json());
+/**
+ * Per-session background delivery queues so each Guide Teacher's WhatsApp sends
+ * independently with a 3-second spacing between messages.
+ */
+const activeQueues = new Map();
 
-// Public endpoints (no key required for quick uptime checks)
+function enqueueForSession(sessionId, item) {
+  const cleanId = sanitizeSessionId(sessionId);
+  if (!activeQueues.has(cleanId)) {
+    activeQueues.set(cleanId, { running: false, items: [] });
+  }
+  const q = activeQueues.get(cleanId);
+  q.items.push(item);
+
+  if (!q.running) {
+    q.running = true;
+    (async () => {
+      let sent = 0;
+      let total = 0;
+      while (q.items.length > 0) {
+        const next = q.items.shift();
+        total++;
+        try {
+          const { session } = await resolveSenderSession(next.sessionId, Boolean(next.strict));
+          if (!session.connected || !session.sock) {
+            console.error(
+              `[${cleanId}] Skipping delivery to ${next.label}: no connected WhatsApp session.`
+            );
+          } else {
+            await session.sock.sendMessage(next.jid, { text: next.message });
+            sent++;
+          }
+        } catch (err) {
+          console.error(`[${cleanId}] Failed delivery to ${next.label} (${next.jid}):`, err.message);
+        }
+        if (q.items.length > 0) {
+          await new Promise((r) => setTimeout(r, 3000));
+        }
+      }
+      q.running = false;
+      console.log(`[${cleanId}] Queue finished: ${sent}/${total} messages delivered.`);
+    })();
+  }
+}
+
+function dispatchPersonalizedQueue(items) {
+  let queuedCount = 0;
+  for (const item of items || []) {
+    const jid = normalizeToWhatsAppJid(item.number || item.phone);
+    if (!jid || !item.message) continue;
+    const targetSessionId = sanitizeSessionId(item.session_id || DEFAULT_SESSION_ID);
+    enqueueForSession(targetSessionId, {
+      sessionId: targetSessionId,
+      strict: Boolean(item.strict_session),
+      jid,
+      message: item.message,
+      label: item.student_name || item.number || 'recipient',
+    });
+    queuedCount++;
+  }
+  return queuedCount;
+}
+
+// ============================================================================
+// EXPRESS HTTP SERVER
+// ============================================================================
+const app = express();
+app.use(express.json({ limit: '2mb' }));
+
+// Public health & keepalive endpoints
 app.get('/', (_, res) => {
+  const def = getOrCreateSession(DEFAULT_SESSION_ID);
+  const all = Array.from(sessions.values());
+  const connectedCount = all.filter((s) => s.connected).length;
   res.json({
-    app: 'College WhatsApp Notification Microservice',
-    connected,
-    status: info,
+    app: 'College Multi-Session WhatsApp Microservice',
+    connected: def.connected,
+    status: def.info,
     auth_storage: usingSupabase ? 'supabase' : 'local_disk',
-    phone: sock?.user?.id ? `+${sock.user.id.split(':')[0]}` : null,
+    phone: def.sock?.user?.id ? `+${def.sock.user.id.split(':')[0]}` : null,
+    sessions_count: all.length,
+    connected_sessions_count: connectedCount,
     uptime_seconds: Math.floor(process.uptime()),
   });
 });
 
 app.get('/ping', (_, res) => res.send('ok'));
 
-// Keep-Alive & Cron Job endpoint for console.cron-job.org or UptimeRobot
+// 24/7 Keep-Alive cron endpoint
 app.get('/cron', (_, res) => {
-  if (!connected && !isConnecting && !reconnectTimer && info.includes('closed')) {
-    console.log('Cron ping detected disconnected socket, triggering reconnect...');
-    connect();
+  for (const s of sessions.values()) {
+    if (
+      !s.connected &&
+      !s.isConnecting &&
+      !s.reconnectTimer &&
+      (s.sessionId === DEFAULT_SESSION_ID || s.hadSavedCreds) &&
+      s.info.includes('closed')
+    ) {
+      console.log(`[${s.sessionId}] Cron ping triggering reconnect...`);
+      connectSession(s.sessionId);
+    }
   }
+  const def = getOrCreateSession(DEFAULT_SESSION_ID);
+  const all = Array.from(sessions.values());
   res.json({
     status: 'alive',
     service: 'college-whatsapp-api',
     render_keepalive: true,
     auth_storage: usingSupabase ? 'supabase' : 'local_disk',
-    connected,
-    whatsapp_status: info,
-    phone: sock?.user?.id ? `+${sock.user.id.split(':')[0]}` : null,
+    connected: def.connected,
+    connected_sessions_count: all.filter((s) => s.connected).length,
+    total_sessions: all.length,
+    whatsapp_status: def.info,
+    phone: def.sock?.user?.id ? `+${def.sock.user.id.split(':')[0]}` : null,
     uptime_seconds: Math.floor(process.uptime()),
     timestamp: new Date().toISOString(),
   });
@@ -273,24 +483,48 @@ app.get('/keep-alive', (_, res) => res.redirect('/cron'));
 
 /**
  * GET /login  (aliases: /auto-login, /warmup)
- * Morning / Cron endpoint: wakes up Render, downloads the session from Supabase,
- * and awaits until WhatsApp finishes logging in so later requests deliver instantly.
+ * Morning Cron endpoint: restores ALL saved Supabase sessions (Main College + ALL Guide Teachers)
+ * or a single `?session=<id>` session, and awaits until WhatsApp finishes logging in.
  */
 async function handleWarmupLogin(req, res) {
   const waitParam = parseInt(String(req.query.wait || '25'), 10);
   const waitMs = Math.min(Math.max(isNaN(waitParam) ? 25 : waitParam, 0), 45) * 1000;
+  const specificSession = req.query.session ? String(req.query.session) : null;
 
-  const loginState = await ensureLoggedIn(waitMs);
+  if (specificSession) {
+    const loginState = await ensureSessionLoggedIn(specificSession, waitMs);
+    return res.status(200).json({
+      success: loginState.connected,
+      ...getSessionSummary(loginState.session),
+      already_connected: loginState.already_connected,
+      waited_ms: loginState.waited_ms,
+      timestamp: new Date().toISOString(),
+    });
+  }
 
-  res.status(200).json({
-    success: loginState.connected,
-    connected: loginState.connected,
-    already_connected: loginState.already_connected,
-    status: info,
-    has_qr: Boolean(qr),
+  const start = Date.now();
+  const sessionIds = await bootAllStoredSessions();
+
+  while (Date.now() - start < waitMs) {
+    const pending = sessionIds.filter((id) => {
+      const s = sessions.get(id);
+      return s && !s.connected && !s.qr;
+    });
+    if (pending.length === 0) break;
+    await new Promise((r) => setTimeout(r, 400));
+  }
+
+  const summaries = sessionIds.map((id) => getSessionSummary(getOrCreateSession(id)));
+  const connectedCount = summaries.filter((s) => s.connected).length;
+
+  return res.status(200).json({
+    success: connectedCount > 0,
+    connected: connectedCount > 0,
+    connected_sessions_count: connectedCount,
+    total_sessions: summaries.length,
     auth_storage: usingSupabase ? 'supabase' : 'local_disk',
-    phone: sock?.user?.id ? `+${sock.user.id.split(':')[0]}` : null,
-    waited_ms: loginState.waited_ms,
+    waited_ms: Date.now() - start,
+    sessions: summaries,
     timestamp: new Date().toISOString(),
   });
 }
@@ -299,7 +533,9 @@ app.get('/login', handleWarmupLogin);
 app.get('/auto-login', handleWarmupLogin);
 app.get('/warmup', handleWarmupLogin);
 
-// API Key authentication middleware for protected endpoints
+// ============================================================================
+// API KEY AUTH MIDDLEWARE (Everything below requires API_KEY)
+// ============================================================================
 app.use((req, res, next) => {
   const providedKey =
     req.get('x-api-key') ||
@@ -311,25 +547,91 @@ app.use((req, res, next) => {
   next();
 });
 
-// Detailed JSON status endpoint for Next.js College Website
-app.get('/status', (_, res) => {
-  res.json({
-    connected,
-    status: info,
+// List all sessions (both active in memory and stored in Supabase)
+app.get('/sessions', async (_, res) => {
+  const storedIds = usingSupabase ? await listStoredSupabaseSessions() : [];
+  for (const id of storedIds) {
+    getOrCreateSession(id);
+  }
+  getOrCreateSession(DEFAULT_SESSION_ID);
+
+  const list = Array.from(sessions.values()).map((s) => ({
+    ...getSessionSummary(s),
+    stored_in_supabase: storedIds.includes(s.sessionId),
+  }));
+
+  return res.json({
+    success: true,
     auth_storage: usingSupabase ? 'supabase' : 'local_disk',
-    phone: sock?.user?.id?.split(':')[0] || null,
-    name: sock?.user?.name || null,
-    has_qr: Boolean(qr),
+    sessions: list,
   });
 });
 
-// Interactive QR Code linking web page
+// Status for a specific session (or default college session)
+app.get('/status', (req, res) => {
+  const sessionId = req.query.session ? String(req.query.session) : DEFAULT_SESSION_ID;
+  const session = getOrCreateSession(sessionId);
+  res.json(getSessionSummary(session));
+});
+
+/**
+ * GET /qr-data?session=<id>
+ * JSON endpoint used by the College Website (Teacher Portal & Admin Panel) so
+ * teachers and admins can scan QR codes directly INSIDE the website without
+ * leaving the page or exposing the API key!
+ */
+app.get('/qr-data', async (req, res) => {
+  const sessionId = req.query.session ? String(req.query.session) : DEFAULT_SESSION_ID;
+  const session = getOrCreateSession(sessionId);
+
+  if (session.connected) {
+    return res.json({
+      success: true,
+      ...getSessionSummary(session),
+      qr_data_url: null,
+    });
+  }
+
+  // Trigger connection if not already connecting/showing QR
+  if (!session.qr && !session.isConnecting) {
+    connectSession(session.sessionId);
+  }
+
+  // Wait up to 9 seconds for QR code or instant Supabase reconnect
+  const start = Date.now();
+  while (!session.connected && !session.qr && Date.now() - start < 9000) {
+    await new Promise((r) => setTimeout(r, 350));
+  }
+
+  let qrDataUrl = null;
+  if (session.qr && !session.connected) {
+    try {
+      qrDataUrl = await QRCode.toDataURL(session.qr, { width: 320, margin: 2 });
+    } catch {}
+  }
+
+  return res.json({
+    success: true,
+    ...getSessionSummary(session),
+    qr_data_url: qrDataUrl,
+  });
+});
+
+// Interactive HTML QR page (supports ?session=<id>)
 app.get('/qr', async (req, res) => {
   const keyParam = encodeURIComponent(
     String(req.get('x-api-key') || req.query.key || API_KEY)
   );
-  if (connected) {
-    const userPhone = sock?.user?.id?.split(':')[0] || '';
+  const rawSess = req.query.session ? String(req.query.session) : DEFAULT_SESSION_ID;
+  const session = getOrCreateSession(rawSess);
+  const sessParam = encodeURIComponent(session.sessionId);
+
+  if (!session.connected && !session.qr && !session.isConnecting) {
+    connectSession(session.sessionId);
+  }
+
+  if (session.connected) {
+    const userPhone = session.sock?.user?.id?.split(':')[0] || '';
     return res.send(`
       <!DOCTYPE html>
       <html>
@@ -342,9 +644,9 @@ app.get('/qr', async (req, res) => {
           .card { background: white; padding: 36px; border-radius: 16px; box-shadow: 0 10px 25px rgba(0,0,0,0.08); text-align: center; max-width: 420px; border: 1px solid #bbf7d0; }
           h2 { color: #15803d; margin-top: 0; }
           p { color: #4b5563; line-height: 1.5; font-size: 14px; }
-          .badge { display: inline-block; background: #dcfce7; color: #166534; padding: 6px 16px; border-radius: 9999px; font-weight: bold; font-size: 13px; margin: 12px 0; }
-          .sub { font-size: 11px; color: #6b7280; margin-top: 12px; }
-          .btn-logout { display: inline-block; margin-top: 18px; padding: 10px 20px; border-radius: 10px; background: #dc2626; color: #ffffff; font-weight: bold; font-size: 13px; text-decoration: none; border: none; cursor: pointer; }
+          .badge { display: inline-block; background: #dcfce7; color: #166534; padding: 6px 16px; border-radius: 9999px; font-weight: bold; font-size: 13px; margin: 10px 0; }
+          .sub { font-size: 11px; color: #6b7280; margin-top: 10px; }
+          .btn-logout { display: inline-block; margin-top: 18px; padding: 10px 20px; border-radius: 10px; background: #dc2626; color: #ffffff; font-weight: bold; font-size: 13px; text-decoration: none; }
           .btn-logout:hover { background: #b91c1c; }
         </style>
       </head>
@@ -353,11 +655,11 @@ app.get('/qr', async (req, res) => {
           <div style="font-size: 48px;">✅</div>
           <h2>WhatsApp Connected!</h2>
           <div class="badge">Device Phone: +${userPhone}</div>
-          <p>The college notification microservice is active and ready to deliver RFID attendance alerts and circulars.</p>
-          <p class="sub">Session storage: <strong>${usingSupabase ? 'Supabase Cloud (Persistent)' : 'Local Disk'}</strong></p>
+          <p class="sub">Session ID: <code>${session.sessionId}</code></p>
+          <p class="sub">Storage: <strong>${usingSupabase ? 'Supabase Cloud (Persistent)' : 'Local Disk'}</strong></p>
           <a
-            href="/logout?key=${keyParam}&redirect=qr"
-            onclick="return confirm('Unlink +${userPhone} and switch to a different WhatsApp number?')"
+            href="/logout?key=${keyParam}&session=${sessParam}&redirect=qr"
+            onclick="return confirm('Unlink +${userPhone} from session ${session.sessionId}?')"
             class="btn-logout"
           >
             🔄 Logout &amp; Switch Number
@@ -368,7 +670,7 @@ app.get('/qr', async (req, res) => {
     `);
   }
 
-  if (!qr) {
+  if (!session.qr) {
     return res.send(`
       <!DOCTYPE html>
       <html>
@@ -378,16 +680,16 @@ app.get('/qr', async (req, res) => {
         <style>body{font-family:sans-serif;text-align:center;padding:50px;background:#f9fafb;}</style>
       </head>
       <body>
-        <h3>Initializing WhatsApp Baileys Engine...</h3>
-        <p>Current Status: <strong>${info}</strong></p>
+        <h3>Initializing WhatsApp Session (${session.sessionId})...</h3>
+        <p>Current Status: <strong>${session.info}</strong></p>
         <p>Session Storage: <strong>${usingSupabase ? 'Supabase Cloud' : 'Local Disk'}</strong></p>
-        <p style="color:#6b7280;font-size:12px;">This page will automatically refresh once the QR code is generated.</p>
+        <p style="color:#6b7280;font-size:12px;">Refreshing automatically once the QR code is ready.</p>
       </body>
       </html>
     `);
   }
 
-  const qrDataUrl = await QRCode.toDataURL(qr, { width: 320, margin: 2 });
+  const qrDataUrl = await QRCode.toDataURL(session.qr, { width: 320, margin: 2 });
   res.send(`
     <!DOCTYPE html>
     <html>
@@ -399,43 +701,48 @@ app.get('/qr', async (req, res) => {
       <style>
         body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; background: #f3f4f6; }
         .box { background: white; padding: 32px; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); text-align: center; max-width: 440px; border: 1px solid #e5e7eb; }
-        h2 { margin: 0 0 10px 0; color: #111827; }
-        ol { text-align: left; font-size: 13px; color: #374151; line-height: 1.8; margin: 20px 0; padding-left: 20px; }
+        h2 { margin: 0 0 8px 0; color: #111827; }
+        ol { text-align: left; font-size: 13px; color: #374151; line-height: 1.8; margin: 16px 0; padding-left: 20px; }
         img { border-radius: 12px; border: 1px solid #e5e7eb; }
         .note { font-size: 11px; color: #9ca3af; margin-top: 14px; }
       </style>
     </head>
     <body>
       <div class="box">
-        <h2>Link College WhatsApp</h2>
+        <h2>Link WhatsApp</h2>
+        <p style="font-size:12px;color:#4b5563;margin:0">Session: <code>${session.sessionId}</code></p>
         <ol>
-          <li>Open <strong>WhatsApp</strong> on your official phone</li>
+          <li>Open <strong>WhatsApp</strong> on your phone</li>
           <li>Tap <strong>Settings / Three Dots ⋮</strong> → <strong>Linked Devices</strong></li>
-          <li>Tap <strong>Link a Device</strong> and point your camera at this QR code:</li>
+          <li>Tap <strong>Link a Device</strong> and scan this QR code:</li>
         </ol>
         <img src="${qrDataUrl}" alt="WhatsApp QR Code">
-        <p class="note">QR refreshes automatically every 20 seconds. Session storage: ${usingSupabase ? 'Supabase Cloud' : 'Local Disk'}</p>
+        <p class="note">Refreshes every 20s • Storage: ${usingSupabase ? 'Supabase Cloud' : 'Local Disk'}</p>
       </div>
     </body>
     </html>
   `);
 });
 
-// Reset / unlink current WhatsApp session to switch to another phone number
+// Logout & clear a specific session (default or teacher session)
 async function handleLogout(req, res) {
   try {
-    if (reconnectTimer) {
-      clearTimeout(reconnectTimer);
-      reconnectTimer = null;
+    const rawSess = req.query.session || req.body?.session_id || DEFAULT_SESSION_ID;
+    const session = getOrCreateSession(String(rawSess));
+
+    if (session.reconnectTimer) {
+      clearTimeout(session.reconnectTimer);
+      session.reconnectTimer = null;
     }
 
-    const oldSock = sock;
-    const wasConnected = connected;
-    sock = null;
-    connected = false;
-    qr = null;
-    isConnecting = false;
-    info = 'logged out, preparing new QR...';
+    const oldSock = session.sock;
+    const wasConnected = session.connected;
+    session.sock = null;
+    session.connected = false;
+    session.qr = null;
+    session.isConnecting = false;
+    session.hadSavedCreds = false;
+    session.info = 'logged out';
 
     if (oldSock) {
       try {
@@ -450,28 +757,26 @@ async function handleLogout(req, res) {
       } catch {}
     }
 
-    await clearSessionFn();
+    await session.clearSessionFn().catch(() => {});
     if (usingSupabase) {
-      // Ensure Supabase bucket session file is cleared even if connect() hadn't initialized yet
-      const supaAuth = await useSupabaseAuthState().catch(() => null);
-      if (supaAuth) await supaAuth.clearAuthState().catch(() => {});
+      await deleteSupabaseSessionFile(session.sessionId);
     }
 
-    // Start generating a fresh QR code right away
-    scheduleReconnect(800);
+    if (session.sessionId === DEFAULT_SESSION_ID || req.query.redirect === 'qr') {
+      scheduleSessionReconnect(session, 800);
+    }
 
-    if (req.query.redirect === 'qr' || req.method === 'GET') {
+    if (req.query.redirect === 'qr') {
       const keyParam = encodeURIComponent(
         String(req.get('x-api-key') || req.query.key || API_KEY)
       );
-      if (req.query.redirect === 'qr') {
-        return res.redirect(`/qr?key=${keyParam}`);
-      }
+      return res.redirect(`/qr?key=${keyParam}&session=${encodeURIComponent(session.sessionId)}`);
     }
 
     return res.json({
       success: true,
-      message: 'WhatsApp logged out and session cleared. Open /qr to scan a new phone number.',
+      session_id: session.sessionId,
+      message: `Session "${session.sessionId}" logged out and cleared from Supabase.`,
     });
   } catch (err) {
     return res.status(500).json({ success: false, error: err.message });
@@ -483,90 +788,114 @@ app.post('/logout', handleLogout);
 
 /**
  * POST /send-instant
- * Instant direct delivery for single events (e.g. RFID Attendance check-in/departure alerts).
+ * Instant direct delivery for single events (RFID check-in/departure).
+ * Supports `session_id` to send from a student's assigned Guide Teacher's WhatsApp!
  */
 app.post('/send-instant', async (req, res) => {
-  const { number, phone, message } = req.body;
-  if (!connected) {
-    await ensureLoggedIn(15000);
-  }
-  if (!connected) {
-    return res.status(503).json({ success: false, error: 'WhatsApp not connected. Please scan QR code first.' });
-  }
-
+  const { number, phone, message, session_id, strict_session } = req.body || {};
   const target = number || phone;
   const jid = normalizeToWhatsAppJid(target);
   if (!jid || !message) {
     return res.status(400).json({ success: false, error: 'Valid phone number and message text are required.' });
   }
 
+  const { session, fallbackUsed } = await resolveSenderSession(session_id, Boolean(strict_session));
+  if (!session.connected || !session.sock) {
+    return res.status(503).json({
+      success: false,
+      error: `WhatsApp session (${session.sessionId}) is not connected. Please scan QR code first.`,
+    });
+  }
+
   try {
-    const result = await sock.sendMessage(jid, { text: message });
+    const result = await session.sock.sendMessage(jid, { text: message });
     return res.json({
       success: true,
       delivered_to: jid,
+      used_session_id: session.sessionId,
+      fallback_used: fallbackUsed,
       message_id: result?.key?.id || null,
       timestamp: new Date().toISOString(),
     });
   } catch (err) {
-    console.error('Instant send failed for:', target, err.message);
+    console.error(`[${session.sessionId}] Instant send failed for:`, target, err.message);
     return res.status(500).json({ success: false, error: err.message });
   }
 });
 
 /**
  * POST /send-personalized
- * Queues a list of personalized messages [{ number, message, student_name, type }]
+ * Queues a list of personalized messages [{ number, message, session_id?, student_name?, type? }]
+ * Automatically routes each student's message through their assigned Guide Teacher's session!
  */
 app.post('/send-personalized', async (req, res) => {
   const { messages } = req.body || {};
-  if (!connected) {
-    await ensureLoggedIn(18000);
-  }
-  if (!connected) {
-    return res.status(503).json({ success: false, error: 'WhatsApp not connected. Please scan QR code first.' });
-  }
   if (!Array.isArray(messages) || messages.length === 0) {
     return res.status(400).json({ success: false, error: 'Provide messages array.' });
+  }
+
+  // Ensure default session + any referenced sessions are booted
+  const referenced = new Set([DEFAULT_SESSION_ID]);
+  for (const m of messages) {
+    if (m?.session_id) referenced.add(sanitizeSessionId(m.session_id));
+  }
+  await Promise.all(
+    Array.from(referenced).map((id) => ensureSessionLoggedIn(id, 15000))
+  );
+
+  const anyConnected = Array.from(referenced).some((id) => sessions.get(id)?.connected);
+  if (!anyConnected) {
+    return res.status(503).json({
+      success: false,
+      error: 'No WhatsApp session is connected. Please scan QR code first.',
+    });
   }
 
   const queued = dispatchPersonalizedQueue(messages);
   return res.json({
     success: true,
     queued,
-    message: `Queued ${queued} personalized WhatsApp messages for background delivery.`,
+    message: `Queued ${queued} personalized WhatsApp messages across ${referenced.size} session(s).`,
   });
 });
 
 /**
  * GET / POST /check-attendance
- * Cron endpoint: logs into WhatsApp from Supabase, checks today's attendance on the
- * college website (skipping weekly off-days & holidays), and automatically sends
- * personalized WhatsApp alerts for Late and Absent students.
+ * Cron endpoint: logs into all saved sessions from Supabase, checks today's attendance
+ * (skipping weekly off-days & holidays), and dispatches Late & Absent WhatsApp alerts
+ * from each student's assigned Guide Teacher's WhatsApp (falling back to college official).
  */
 async function handleCheckAttendance(req, res) {
   try {
-    const siteUrl = String(req.query.site_url || req.body?.site_url || DEFAULT_COLLEGE_SITE_URL).replace(/\/+$/, '');
+    const siteUrl = String(
+      req.query.site_url || req.body?.site_url || DEFAULT_COLLEGE_SITE_URL
+    ).replace(/\/+$/, '');
     const dryRun = req.query.dry_run === 'true' || req.body?.dry_run === true;
     const force = req.query.force === 'true' || req.body?.force === true;
     const ignoreHoliday = req.query.ignore_holiday === 'true' || req.body?.ignore_holiday === true;
     const dateParam = req.query.date || req.body?.date || '';
 
-    // 1. Ensure WhatsApp session is logged in from Supabase before checking/sending
     if (!dryRun) {
-      const loginState = await ensureLoggedIn(25000);
-      if (!loginState.connected) {
+      const ids = await bootAllStoredSessions();
+      const start = Date.now();
+      while (Date.now() - start < 22000) {
+        const pending = ids.filter((id) => {
+          const s = sessions.get(id);
+          return s && !s.connected && !s.qr;
+        });
+        if (pending.length === 0) break;
+        await new Promise((r) => setTimeout(r, 400));
+      }
+      const anyConnected = Array.from(sessions.values()).some((s) => s.connected);
+      if (!anyConnected) {
         return res.status(503).json({
           success: false,
           connected: false,
-          status: info,
-          has_qr: Boolean(qr),
-          error: 'WhatsApp is not connected yet. Open /qr to scan QR or wait for session sync.',
+          error: 'No WhatsApp session is connected. Please link a device via QR first.',
         });
       }
     }
 
-    // 2. Ask the college website to evaluate holidays, weekly off-days, and late/absent students
     const params = new URLSearchParams({ mode: 'prepare' });
     if (dryRun) params.set('dry_run', 'true');
     if (force) params.set('force', 'true');
@@ -575,13 +904,14 @@ async function handleCheckAttendance(req, res) {
 
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 15000);
-    const backendRes = await fetch(`${siteUrl}/api/attendance/daily-notify?${params.toString()}`, {
-      method: 'GET',
-      headers: {
-        'x-api-key': API_KEY,
-      },
-      signal: controller.signal,
-    });
+    const backendRes = await fetch(
+      `${siteUrl}/api/attendance/daily-notify?${params.toString()}`,
+      {
+        method: 'GET',
+        headers: { 'x-api-key': API_KEY },
+        signal: controller.signal,
+      }
+    );
     clearTimeout(timeout);
 
     const payload = await backendRes.json().catch(() => null);
@@ -618,6 +948,8 @@ async function handleCheckAttendance(req, res) {
           student_code: m.student_code,
           type: m.type,
           number: m.number,
+          session_id: m.session_id || DEFAULT_SESSION_ID,
+          guide_teacher_name: m.guide_teacher_name || 'College Official',
         })),
       });
     }
@@ -633,7 +965,7 @@ async function handleCheckAttendance(req, res) {
       stats: payload.stats,
       message:
         queuedCount > 0
-          ? `Dispatching ${queuedCount} attendance alerts (${payload.stats?.late_alerts_queued || 0} late, ${payload.stats?.absent_alerts_queued || 0} absent) in background.`
+          ? `Dispatching ${queuedCount} attendance alerts (${payload.stats?.late_alerts_queued || 0} late, ${payload.stats?.absent_alerts_queued || 0} absent) via Guide Teachers / College WhatsApp.`
           : 'Attendance checked: no new late or absent alerts to send right now.',
     });
   } catch (err) {
@@ -650,57 +982,55 @@ app.post('/check-attendance', handleCheckAttendance);
 
 /**
  * POST /send
- * Batch / broadcast delivery for multiple numbers (or single).
+ * Batch / broadcast delivery for multiple numbers from a specified session (or default).
  */
 app.post('/send', async (req, res) => {
-  let { numbers, number, message } = req.body;
-  if (!connected) {
-    await ensureLoggedIn(15000);
-  }
-  if (!connected) {
-    return res.status(503).json({ success: false, error: 'WhatsApp not connected. Please scan QR code first.' });
-  }
+  let { numbers, number, message, session_id, strict_session } = req.body || {};
 
   if (!numbers && number) {
     numbers = [number];
   }
-
   if (!Array.isArray(numbers) || numbers.length === 0 || !message) {
     return res.status(400).json({ success: false, error: 'Provide numbers (array) and message text.' });
   }
 
-  const validJids = numbers.map(normalizeToWhatsAppJid).filter(Boolean);
-  if (validJids.length === 0) {
+  const { session, fallbackUsed } = await resolveSenderSession(session_id, Boolean(strict_session));
+  if (!session.connected || !session.sock) {
+    return res.status(503).json({
+      success: false,
+      error: `WhatsApp session (${session.sessionId}) is not connected. Please scan QR code first.`,
+    });
+  }
+
+  const items = numbers
+    .map((n) => ({
+      number: n,
+      message,
+      session_id: session.sessionId,
+      strict_session: true,
+    }))
+    .filter((i) => Boolean(normalizeToWhatsAppJid(i.number)));
+
+  if (items.length === 0) {
     return res.status(400).json({ success: false, error: 'No valid phone numbers found.' });
   }
 
-  res.json({
+  const queued = dispatchPersonalizedQueue(items);
+  return res.json({
     success: true,
-    message: `Dispatching WhatsApp broadcast to ${validJids.length} recipients...`,
-    count: validJids.length,
+    used_session_id: session.sessionId,
+    fallback_used: fallbackUsed,
+    message: `Dispatching WhatsApp broadcast to ${queued} recipients from ${session.sessionId}...`,
+    count: queued,
   });
-
-  (async () => {
-    let successCount = 0;
-    for (const jid of validJids) {
-      try {
-        await sock.sendMessage(jid, { text: message });
-        successCount++;
-      } catch (e) {
-        console.error('Failed delivery to:', jid, e.message);
-      }
-      await new Promise((r) => setTimeout(r, 3500));
-    }
-    console.log(`Broadcast completed: ${successCount}/${validJids.length} messages delivered successfully.`);
-  })();
 });
 
-// Flush pending auth writes cleanly before Render terminates the container
+// Flush ALL active sessions cleanly before Render terminates the container
 async function handleShutdown(signal) {
-  console.log(`Received ${signal}, flushing WhatsApp session to storage...`);
-  try {
-    await flushSessionFn();
-  } catch {}
+  console.log(`Received ${signal}, flushing ${sessions.size} WhatsApp session(s) to storage...`);
+  await Promise.allSettled(
+    Array.from(sessions.values()).map((s) => s.flushSessionFn())
+  );
   process.exit(0);
 }
 
@@ -711,10 +1041,10 @@ process.on('unhandledRejection', (e) => console.log('Unhandled Rejection:', e));
 const port = process.env.PORT || 3000;
 app.listen(port, () => {
   console.log(
-    `College WhatsApp API Microservice running on port ${port} (Auth Storage: ${
+    `College Multi-Session WhatsApp API running on port ${port} (Auth Storage: ${
       usingSupabase ? 'Supabase Private Bucket' : `Local Disk ${AUTH_DIR}`
     })`
   );
 });
 
-connect();
+bootAllStoredSessions();

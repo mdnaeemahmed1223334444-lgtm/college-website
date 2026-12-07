@@ -20,6 +20,10 @@ import {
   type WhatsAppTarget,
   type WhatsAppTemplateItem,
   type WhatsAppBroadcastLog,
+  type GuideTeacherAssignment,
+  type WhatsAppSessionRecord,
+  DEFAULT_COLLEGE_SESSION_ID,
+  makeTeacherSessionId,
   defaultWhatsAppSettings,
   defaultWhatsAppTemplates,
   replaceWhatsAppVariables,
@@ -30,6 +34,8 @@ const SETTINGS_KEY = "whatsapp_settings";
 const TEMPLATES_KEY = "whatsapp_templates";
 const LOGS_KEY = "whatsapp_broadcast_logs";
 const DAILY_ATT_NOTIFIED_KEY = "whatsapp_daily_att_notified";
+const GUIDE_ASSIGNMENTS_KEY = "whatsapp_guide_assignments";
+const SESSIONS_REGISTRY_KEY = "whatsapp_sessions_registry";
 
 /**
  * Returns the client for site_settings.
@@ -444,6 +450,8 @@ export async function sendWhatsAppBroadcastAction(
     const batchId = (formData.get("batch_id") as string) || undefined;
     const studyGroup = (formData.get("study_group") as any) || undefined;
     const customNumbers = (formData.get("custom_numbers") as string) || undefined;
+    const senderMode = ((formData.get("sender_mode") as string) || "auto_guide").trim();
+    const specificSessionId = ((formData.get("specific_session_id") as string) || "").trim();
 
     const deselectedJson = (formData.get("deselected_student_ids") as string) || "[]";
     let excludedStudentIds: string[] = [];
@@ -463,21 +471,54 @@ export async function sendWhatsAppBroadcastAction(
       return { success: false, error: "No eligible recipients with valid phone numbers found." };
     }
 
-    const numbersToSend = recipients.map((r) => r.cleanPhone);
+    // Build student -> Guide Teacher session map when auto_guide routing is selected
+    const studentSessionMap = new Map<string, string>();
+    if (senderMode === "auto_guide") {
+      const assignments = await getGuideTeacherAssignments();
+      for (const a of assignments) {
+        for (const sid of a.student_ids || []) {
+          studentSessionMap.set(sid, a.session_id);
+        }
+      }
+    }
 
-    // Call Render Baileys microservice
+    const todayFormatted = formatDhakaDate(getDhakaDate());
+    const personalizedMessages = recipients.map((r) => {
+      let chosenSessionId = DEFAULT_COLLEGE_SESSION_ID;
+      if (senderMode === "specific_session" && specificSessionId) {
+        chosenSessionId = specificSessionId;
+      } else if (senderMode === "auto_guide" && r.studentId) {
+        chosenSessionId = studentSessionMap.get(r.studentId) || DEFAULT_COLLEGE_SESSION_ID;
+      }
+
+      const finalMsg = replaceWhatsAppVariables(message, {
+        student_name: r.name,
+        roll: r.roll,
+        student_code: r.studentCode,
+        date: todayFormatted,
+        college_name: "Hedayet Rashida Memorial Degree College (HRMDC)",
+      });
+
+      return {
+        number: r.cleanPhone,
+        message: finalMsg,
+        session_id: chosenSessionId,
+        student_name: r.name,
+      };
+    });
+
+    // Call Render Baileys microservice (/send-personalized routes each student via their Guide Teacher's WA!)
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 12000);
+    const timeout = setTimeout(() => controller.abort(), 18000);
 
-    const res = await fetch(`${settings.service_url}/send`, {
+    const res = await fetch(`${settings.service_url}/send-personalized`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         "x-api-key": settings.api_key,
       },
       body: JSON.stringify({
-        numbers: numbersToSend,
-        message,
+        messages: personalizedMessages,
       }),
       signal: controller.signal,
     });
@@ -488,22 +529,29 @@ export async function sendWhatsAppBroadcastAction(
       return { success: false, error: errJson.error || "Failed to dispatch message to WhatsApp service." };
     }
 
+    const usedSessions = new Set(personalizedMessages.map((m) => m.session_id));
+
     // Log broadcast
     await appendWhatsAppBroadcastLog({
       id: `wplog_${Date.now()}`,
       timestamp: new Date().toISOString(),
       target,
-      recipient_count: numbersToSend.length,
+      recipient_count: personalizedMessages.length,
       message_preview: message.slice(0, 100),
       status: "sent",
-      delivered_by: "Admin Dispatch",
+      delivered_by:
+        senderMode === "auto_guide"
+          ? `Guide Teacher Routing (${usedSessions.size} session${usedSessions.size > 1 ? "s" : ""})`
+          : senderMode === "specific_session" && specificSessionId
+          ? `Session: ${specificSessionId}`
+          : "College Official WhatsApp",
     });
 
     revalidatePath("/admin/communication/whatsapp");
     return {
       success: true,
-      count: numbersToSend.length,
-      message: `Successfully dispatched WhatsApp broadcast to ${numbersToSend.length} recipients.`,
+      count: personalizedMessages.length,
+      message: `Successfully dispatched WhatsApp broadcast to ${personalizedMessages.length} recipients across ${usedSessions.size} WhatsApp session(s).`,
     };
   } catch (err: any) {
     return { success: false, error: err.message || "An unexpected error occurred while sending." };
@@ -512,12 +560,13 @@ export async function sendWhatsAppBroadcastAction(
 
 /**
  * Sends an instant single WhatsApp notification (e.g. for RFID attendance scans).
- * Runs without blocking the scanner.
+ * Supports `sessionId` to deliver from the student's Guide Teacher's WhatsApp (with auto-fallback).
  */
 export async function sendInstantWhatsAppNotification(
   phone: string,
-  message: string
-): Promise<{ success: boolean; error?: string }> {
+  message: string,
+  sessionId?: string
+): Promise<{ success: boolean; used_session_id?: string; error?: string }> {
   try {
     const settings = await getWhatsAppSettings();
     if (!settings.enabled || !settings.service_url) {
@@ -530,7 +579,7 @@ export async function sendInstantWhatsAppNotification(
     }
 
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 12000);
+    const timeout = setTimeout(() => controller.abort(), 14000);
 
     const res = await fetch(`${settings.service_url}/send-instant`, {
       method: "POST",
@@ -541,6 +590,7 @@ export async function sendInstantWhatsAppNotification(
       body: JSON.stringify({
         number: clean,
         message,
+        session_id: sessionId || DEFAULT_COLLEGE_SESSION_ID,
       }),
       signal: controller.signal,
     });
@@ -551,7 +601,8 @@ export async function sendInstantWhatsAppNotification(
       return { success: false, error: errJson.error };
     }
 
-    return { success: true };
+    const data = await res.json().catch(() => ({}));
+    return { success: true, used_session_id: data.used_session_id };
   } catch (err: any) {
     return { success: false, error: err.message };
   }
@@ -687,7 +738,16 @@ export async function sendAttendanceScanNotification(
       college_name: "Hedayet Rashida Memorial Degree College (HRMDC)",
     });
 
-    const result = await sendInstantWhatsAppNotification(cleanTarget, message);
+    // Route through the student's assigned Guide Teacher WhatsApp if assigned (auto-fallback to college default)
+    let guideSessionId: string | undefined;
+    if (student.id) {
+      const guide = await getGuideTeacherForStudent(student.id);
+      if (guide?.session_id) {
+        guideSessionId = guide.session_id;
+      }
+    }
+
+    const result = await sendInstantWhatsAppNotification(cleanTarget, message, guideSessionId);
     if (result.success && event === "checkin" && isLate && student.id) {
       await markDailyAttNotified(getDhakaDate(), [student.id], []);
     }
@@ -704,6 +764,8 @@ export interface PersonalizedWhatsAppAlert {
   type: "late" | "absent";
   number: string;
   message: string;
+  session_id?: string;
+  guide_teacher_name?: string;
 }
 
 export interface DailyAttendanceNotifyResult {
@@ -850,7 +912,7 @@ export async function runDailyAttendanceNotificationCheck(options?: {
       };
     }
 
-    const [{ data: studentsData, error: stdErr }, { data: attData, error: attErr }, tracker] =
+    const [{ data: studentsData, error: stdErr }, { data: attData, error: attErr }, tracker, guideAssignments] =
       await Promise.all([
         privClient
           .from("students")
@@ -861,10 +923,18 @@ export async function runDailyAttendanceNotificationCheck(options?: {
           .select("student_id, status, in_time")
           .eq("date", targetDate),
         getDailyAttNotifiedTracker(targetDate),
+        getGuideTeacherAssignments(),
       ]);
 
     if (stdErr) throw stdErr;
     if (attErr) throw attErr;
+
+    const studentGuideMap = new Map<string, GuideTeacherAssignment>();
+    for (const ga of guideAssignments) {
+      for (const sid of ga.student_ids || []) {
+        studentGuideMap.set(sid, ga);
+      }
+    }
 
     const students = studentsData || [];
     const attMap = new Map<string, { status: string; in_time?: string | null }>();
@@ -936,6 +1006,8 @@ export async function runDailyAttendanceNotificationCheck(options?: {
         college_name: "Hedayet Rashida Memorial Degree College (HRMDC)",
       });
 
+      const assignedGuide = studentGuideMap.get(s.id);
+
       alerts.push({
         student_id: s.id,
         student_code: s.student_code,
@@ -944,6 +1016,8 @@ export async function runDailyAttendanceNotificationCheck(options?: {
         type: isLate ? "late" : "absent",
         number: targetNumber,
         message,
+        session_id: assignedGuide?.session_id || DEFAULT_COLLEGE_SESSION_ID,
+        guide_teacher_name: assignedGuide?.teacher_name || "College Official",
       });
 
       if (isLate) newLateIds.push(s.id);
@@ -1086,4 +1160,494 @@ export async function triggerDailyAttendanceAlertsAction(
   });
   revalidatePath("/admin/communication/whatsapp");
   return result;
+}
+
+// ============================================================================
+// GUIDE TEACHER ASSIGNMENTS & MULTI-SESSION REGISTRY (SAVED IN SUPABASE)
+// ============================================================================
+
+export async function getGuideTeacherAssignments(): Promise<GuideTeacherAssignment[]> {
+  const supabase = getSettingsClient();
+  if (supabase) {
+    try {
+      const { data } = await supabase
+        .from("site_settings")
+        .select("value")
+        .eq("key", GUIDE_ASSIGNMENTS_KEY)
+        .maybeSingle();
+
+      if (data?.value && Array.isArray(data.value)) {
+        return data.value as GuideTeacherAssignment[];
+      }
+    } catch {}
+  }
+  return [];
+}
+
+export async function getGuideTeacherForStudent(
+  studentId: string
+): Promise<GuideTeacherAssignment | null> {
+  if (!studentId) return null;
+  const all = await getGuideTeacherAssignments();
+  return all.find((a) => Array.isArray(a.student_ids) && a.student_ids.includes(studentId)) || null;
+}
+
+export async function saveGuideTeacherAssignmentAction(input: {
+  teacherId: string;
+  teacherName: string;
+  employeeId?: string;
+  department?: string;
+  studentIds: string[];
+}): Promise<{ success: boolean; assignments?: GuideTeacherAssignment[]; message?: string; error?: string }> {
+  try {
+    await requireRole(["admin"]);
+    const supabase = getSettingsClient();
+    if (!supabase) return { success: false, error: "Database unavailable" };
+
+    const cleanStudentIds = Array.from(new Set((input.studentIds || []).filter(Boolean)));
+    const assignedSet = new Set(cleanStudentIds);
+    const sessionId = makeTeacherSessionId(input.teacherId);
+
+    const existing = await getGuideTeacherAssignments();
+
+    // Remove newly assigned students from any OTHER guide teacher so each student has 1 guide teacher
+    const cleanedOthers: GuideTeacherAssignment[] = [];
+    for (const item of existing) {
+      if (item.teacher_id === input.teacherId) continue;
+      const remaining = (item.student_ids || []).filter((sid) => !assignedSet.has(sid));
+      if (remaining.length > 0) {
+        cleanedOthers.push({ ...item, student_ids: remaining });
+      }
+    }
+
+    const updated: GuideTeacherAssignment[] = [...cleanedOthers];
+    if (cleanStudentIds.length > 0) {
+      updated.push({
+        teacher_id: input.teacherId,
+        teacher_name: input.teacherName,
+        employee_id: input.employeeId,
+        department: input.department,
+        session_id: sessionId,
+        student_ids: cleanStudentIds,
+        updated_at: new Date().toISOString(),
+      });
+    }
+
+    const { error } = await supabase.from("site_settings").upsert({
+      key: GUIDE_ASSIGNMENTS_KEY,
+      value: updated,
+      updated_at: new Date().toISOString(),
+    });
+
+    if (error) throw error;
+
+    // Also ensure this teacher's session_id is registered in whatsapp_sessions_registry
+    await upsertWhatsAppSessionRegistryRecord({
+      session_id: sessionId,
+      owner_type: "teacher",
+      teacher_id: input.teacherId,
+      teacher_name: input.teacherName,
+      connected: false,
+      last_synced_at: new Date().toISOString(),
+    }, true);
+
+    revalidatePath("/admin/communication/whatsapp");
+    revalidatePath("/teacher/whatsapp");
+    return {
+      success: true,
+      assignments: updated,
+      message: `Saved ${cleanStudentIds.length} guided student(s) under ${input.teacherName}.`,
+    };
+  } catch (err: any) {
+    return { success: false, error: err.message || "Failed to save guide teacher assignment." };
+  }
+}
+
+export async function getWhatsAppSessionsRegistry(): Promise<WhatsAppSessionRecord[]> {
+  const supabase = getSettingsClient();
+  if (supabase) {
+    try {
+      const { data } = await supabase
+        .from("site_settings")
+        .select("value")
+        .eq("key", SESSIONS_REGISTRY_KEY)
+        .maybeSingle();
+
+      if (data?.value && Array.isArray(data.value)) {
+        return data.value as WhatsAppSessionRecord[];
+      }
+    } catch {}
+  }
+  return [];
+}
+
+async function upsertWhatsAppSessionRegistryRecord(
+  record: WhatsAppSessionRecord,
+  preserveExistingConnectionState: boolean = false
+) {
+  const supabase = getSettingsClient();
+  if (!supabase) return;
+  try {
+    const current = await getWhatsAppSessionsRegistry();
+    const idx = current.findIndex((r) => r.session_id === record.session_id);
+    const updated = [...current];
+    if (idx >= 0) {
+      updated[idx] = preserveExistingConnectionState
+        ? {
+            ...current[idx],
+            teacher_id: record.teacher_id || current[idx].teacher_id,
+            teacher_name: record.teacher_name || current[idx].teacher_name,
+            last_synced_at: record.last_synced_at,
+          }
+        : {
+            ...current[idx],
+            ...record,
+          };
+    } else {
+      updated.push(record);
+    }
+
+    await supabase.from("site_settings").upsert({
+      key: SESSIONS_REGISTRY_KEY,
+      value: updated,
+      updated_at: new Date().toISOString(),
+    });
+  } catch {}
+}
+
+/**
+ * Syncs live session statuses from Render `GET /sessions` into Supabase `whatsapp_sessions_registry`.
+ */
+export async function syncAllWhatsAppSessionsAction(): Promise<{
+  success: boolean;
+  sessions: WhatsAppSessionRecord[];
+  error?: string;
+}> {
+  try {
+    await requireRole(["admin", "teacher"]);
+    const settings = await getWhatsAppSettings();
+    const existingRegistry = await getWhatsAppSessionsRegistry();
+    if (!settings.service_url) {
+      return { success: false, sessions: existingRegistry, error: "Render service URL not configured." };
+    }
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10000);
+    const res = await fetch(`${settings.service_url}/sessions`, {
+      method: "GET",
+      headers: { "x-api-key": settings.api_key },
+      signal: controller.signal,
+      cache: "no-store",
+    });
+    clearTimeout(timeout);
+
+    if (!res.ok) {
+      return { success: false, sessions: existingRegistry, error: `Render returned HTTP ${res.status}` };
+    }
+
+    const data = await res.json();
+    const liveList: any[] = Array.isArray(data?.sessions) ? data.sessions : [];
+    const nowIso = new Date().toISOString();
+
+    const byId = new Map<string, WhatsAppSessionRecord>();
+    for (const r of existingRegistry) {
+      byId.set(r.session_id, r);
+    }
+
+    for (const live of liveList) {
+      const prev = byId.get(live.session_id);
+      byId.set(live.session_id, {
+        session_id: live.session_id,
+        owner_type: live.is_default ? "college" : prev?.owner_type || "teacher",
+        teacher_id: prev?.teacher_id,
+        teacher_name: prev?.teacher_name,
+        phone: live.phone || null,
+        connected: Boolean(live.connected),
+        status: live.status || (live.connected ? "connected" : "disconnected"),
+        last_synced_at: nowIso,
+      });
+    }
+
+    const merged = Array.from(byId.values());
+    const supabase = getSettingsClient();
+    if (supabase) {
+      await supabase.from("site_settings").upsert({
+        key: SESSIONS_REGISTRY_KEY,
+        value: merged,
+        updated_at: nowIso,
+      });
+    }
+
+    return { success: true, sessions: merged };
+  } catch (err: any) {
+    const existing = await getWhatsAppSessionsRegistry();
+    return { success: false, sessions: existing, error: err.message || "Could not reach Render." };
+  }
+}
+
+/**
+ * Fetches live QR code Data URL or connected status for a specific session (College or Guide Teacher).
+ * Called directly from the Website UI (Teacher Portal & Admin Panel) so users scan QR in-site!
+ */
+export async function getWhatsAppSessionQrAction(
+  sessionId: string,
+  meta?: {
+    owner_type?: "college" | "teacher";
+    teacher_id?: string;
+    teacher_name?: string;
+  }
+): Promise<{
+  success: boolean;
+  session_id: string;
+  connected: boolean;
+  status: string;
+  phone?: string | null;
+  name?: string | null;
+  qr_data_url?: string | null;
+  auth_storage?: string | null;
+  error?: string;
+}> {
+  const cleanSession = (sessionId || DEFAULT_COLLEGE_SESSION_ID).trim();
+  try {
+    await requireRole(["admin", "teacher"]);
+    const settings = await getWhatsAppSettings();
+    if (!settings.service_url) {
+      return {
+        success: false,
+        session_id: cleanSession,
+        connected: false,
+        status: "NOT_CONFIGURED",
+        error: "Render WhatsApp service URL is not configured yet. Ask the admin to set it in WhatsApp Settings.",
+      };
+    }
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 16000);
+    const res = await fetch(
+      `${settings.service_url}/qr-data?session=${encodeURIComponent(cleanSession)}`,
+      {
+        method: "GET",
+        headers: { "x-api-key": settings.api_key },
+        signal: controller.signal,
+        cache: "no-store",
+      }
+    );
+    clearTimeout(timeout);
+
+    if (!res.ok) {
+      return {
+        success: false,
+        session_id: cleanSession,
+        connected: false,
+        status: `HTTP_${res.status}`,
+        error: `WhatsApp server returned HTTP ${res.status}`,
+      };
+    }
+
+    const data = await res.json();
+
+    // Persist session ID & latest connection status in Supabase
+    await upsertWhatsAppSessionRegistryRecord({
+      session_id: data.session_id || cleanSession,
+      owner_type: meta?.owner_type || (cleanSession === DEFAULT_COLLEGE_SESSION_ID ? "college" : "teacher"),
+      teacher_id: meta?.teacher_id,
+      teacher_name: meta?.teacher_name,
+      phone: data.phone || null,
+      connected: Boolean(data.connected),
+      status: data.status || "idle",
+      last_synced_at: new Date().toISOString(),
+    });
+
+    return {
+      success: true,
+      session_id: data.session_id || cleanSession,
+      connected: Boolean(data.connected),
+      status: data.status || "idle",
+      phone: data.phone || null,
+      name: data.name || null,
+      qr_data_url: data.qr_data_url || null,
+      auth_storage: data.auth_storage || null,
+    };
+  } catch (err: any) {
+    return {
+      success: false,
+      session_id: cleanSession,
+      connected: false,
+      status: "OFFLINE",
+      error: err.message || "Could not reach WhatsApp server (it may be waking up, please retry in a few seconds).",
+    };
+  }
+}
+
+/**
+ * Logs out a specific WhatsApp session (Main College or a Guide Teacher) and clears its Supabase session.
+ */
+export async function logoutWhatsAppSessionAction(sessionId: string): Promise<{
+  success: boolean;
+  message?: string;
+  error?: string;
+}> {
+  const cleanSession = (sessionId || DEFAULT_COLLEGE_SESSION_ID).trim();
+  try {
+    await requireRole(["admin", "teacher"]);
+    const settings = await getWhatsAppSettings();
+    if (!settings.service_url) {
+      return { success: false, error: "Render service URL is not configured." };
+    }
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 12000);
+    const res = await fetch(
+      `${settings.service_url}/logout?session=${encodeURIComponent(cleanSession)}`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-api-key": settings.api_key,
+        },
+        body: JSON.stringify({ session_id: cleanSession }),
+        signal: controller.signal,
+        cache: "no-store",
+      }
+    );
+    clearTimeout(timeout);
+
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+      return { success: false, error: data?.error || `Server returned HTTP ${res.status}` };
+    }
+
+    await upsertWhatsAppSessionRegistryRecord({
+      session_id: cleanSession,
+      owner_type: cleanSession === DEFAULT_COLLEGE_SESSION_ID ? "college" : "teacher",
+      phone: null,
+      connected: false,
+      status: "logged_out",
+      last_synced_at: new Date().toISOString(),
+    });
+
+    revalidatePath("/admin/communication/whatsapp");
+    revalidatePath("/teacher/whatsapp");
+    return {
+      success: true,
+      message: data?.message || "WhatsApp session logged out successfully.",
+    };
+  } catch (err: any) {
+    return { success: false, error: err.message || "Failed to log out session." };
+  }
+}
+
+/**
+ * Allows a Guide Teacher to send WhatsApp messages directly to their own assigned guided students
+ * strictly from their own linked WhatsApp number.
+ */
+export async function sendTeacherGuidedWhatsAppAction(input: {
+  teacherId: string;
+  teacherName: string;
+  studentIds: string[];
+  message: string;
+  recipientType?: "guardians" | "students";
+}): Promise<{ success: boolean; count?: number; message?: string; error?: string }> {
+  try {
+    await requireRole(["teacher", "admin"]);
+    const settings = await getWhatsAppSettings();
+    if (!settings.service_url) {
+      return { success: false, error: "WhatsApp server URL is not configured." };
+    }
+
+    const text = (input.message || "").trim();
+    if (!text) return { success: false, error: "Please enter a message." };
+    if (!input.studentIds || input.studentIds.length === 0) {
+      return { success: false, error: "Please select at least one guided student." };
+    }
+
+    const sessionId = makeTeacherSessionId(input.teacherId);
+    const students = await getStudents();
+    const idSet = new Set(input.studentIds);
+    const todayFormatted = formatDhakaDate(getDhakaDate());
+
+    const messagesToSend: Array<{
+      number: string;
+      message: string;
+      session_id: string;
+      strict_session: boolean;
+      student_name: string;
+    }> = [];
+
+    for (const s of students) {
+      if (!idSet.has(s.id)) continue;
+      const rawPhone =
+        input.recipientType === "students"
+          ? s.notification_whatsapp || s.phone || s.guardian_phone
+          : s.notification_whatsapp || s.guardian_phone || s.father_phone || s.mother_phone || s.phone;
+      const clean = normalizeWhatsAppNumber(rawPhone);
+      if (!clean) continue;
+
+      messagesToSend.push({
+        number: clean,
+        message: replaceWhatsAppVariables(text, {
+          student_name: s.full_name,
+          roll: s.roll,
+          student_code: s.student_code,
+          date: todayFormatted,
+          college_name: "Hedayet Rashida Memorial Degree College (HRMDC)",
+        }),
+        session_id: sessionId,
+        strict_session: true,
+        student_name: s.full_name,
+      });
+    }
+
+    if (messagesToSend.length === 0) {
+      return { success: false, error: "None of the selected students have a valid WhatsApp phone number." };
+    }
+
+    // Verify teacher's own WhatsApp is connected first
+    const statusCheck = await fetch(
+      `${settings.service_url}/status?session=${encodeURIComponent(sessionId)}`,
+      {
+        headers: { "x-api-key": settings.api_key },
+        cache: "no-store",
+      }
+    ).then((r) => r.json()).catch(() => null);
+
+    if (!statusCheck?.connected) {
+      return {
+        success: false,
+        error: "Your WhatsApp is not connected yet. Please scan the QR code on this page first.",
+      };
+    }
+
+    const res = await fetch(`${settings.service_url}/send-personalized`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": settings.api_key,
+      },
+      body: JSON.stringify({ messages: messagesToSend }),
+    });
+
+    if (!res.ok) {
+      const errJson = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
+      return { success: false, error: errJson.error || "Failed to dispatch WhatsApp messages." };
+    }
+
+    await appendWhatsAppBroadcastLog({
+      id: `wptch_${Date.now()}`,
+      timestamp: new Date().toISOString(),
+      target: "guardians",
+      recipient_count: messagesToSend.length,
+      message_preview: text.slice(0, 100),
+      status: "sent",
+      delivered_by: `Guide Teacher: ${input.teacherName}`,
+    });
+
+    return {
+      success: true,
+      count: messagesToSend.length,
+      message: `Sent WhatsApp message from your number to ${messagesToSend.length} guided student(s).`,
+    };
+  } catch (err: any) {
+    return { success: false, error: err.message || "Failed to send WhatsApp message." };
+  }
 }

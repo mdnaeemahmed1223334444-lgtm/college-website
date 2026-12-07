@@ -95,6 +95,10 @@ export const teacherNav: NavNode[] = [
     "href": "/teacher/exam-duties"
   },
   {
+    "title": "WhatsApp & Guided Students",
+    "href": "/teacher/whatsapp"
+  },
+  {
     "title": "Notices & Announcements",
     "href": "/teacher/notices"
   },

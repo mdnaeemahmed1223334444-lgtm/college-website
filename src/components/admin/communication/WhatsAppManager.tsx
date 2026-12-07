@@ -6,9 +6,16 @@ import type {
   WhatsAppTarget,
   WhatsAppTemplateItem,
   WhatsAppBroadcastLog,
+  GuideTeacherAssignment,
+  WhatsAppSessionRecord,
 } from "@/features/communication/whatsapp-types";
-import { defaultWhatsAppTemplates } from "@/features/communication/whatsapp-types";
+import {
+  defaultWhatsAppTemplates,
+  DEFAULT_COLLEGE_SESSION_ID,
+  makeTeacherSessionId,
+} from "@/features/communication/whatsapp-types";
 import type { BatchRecord, StudentRecord } from "@/features/students/types";
+import type { StaffProfileRecord } from "@/features/staff/types";
 import {
   saveWhatsAppSettingsAction,
   sendWhatsAppBroadcastAction,
@@ -18,12 +25,17 @@ import {
   triggerDailyAttendanceAlertsAction,
   type DailyAttendanceNotifyResult,
 } from "@/features/communication/whatsapp-service";
+import GuideTeacherAssignmentManager from "./GuideTeacherAssignmentManager";
+import WhatsAppQrScannerCard from "@/components/shared/WhatsAppQrScannerCard";
 
 interface Props {
   initialSettings: WhatsAppSettings;
   templates: WhatsAppTemplateItem[];
   batches: BatchRecord[];
   students: StudentRecord[];
+  teachers?: StaffProfileRecord[];
+  initialGuideAssignments?: GuideTeacherAssignment[];
+  initialSessions?: WhatsAppSessionRecord[];
   logs: WhatsAppBroadcastLog[];
   collegeName: string;
 }
@@ -33,6 +45,9 @@ export default function WhatsAppManager({
   templates,
   batches,
   students,
+  teachers = [],
+  initialGuideAssignments = [],
+  initialSessions = [],
   logs,
   collegeName,
 }: Props) {
@@ -40,8 +55,21 @@ export default function WhatsAppManager({
   const [allTemplates, setAllTemplates] = useState<WhatsAppTemplateItem[]>(
     templates.length > 0 ? templates : defaultWhatsAppTemplates
   );
-  const [activeTab, setActiveTab] = useState<"compose" | "automation" | "templates" | "history">("compose");
+  const [activeTab, setActiveTab] = useState<
+    "compose" | "guides" | "automation" | "templates" | "history"
+  >("compose");
   const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [showQrModal, setShowQrModal] = useState(false);
+  const [guideAssignments, setGuideAssignments] = useState<GuideTeacherAssignment[]>(
+    initialGuideAssignments
+  );
+  const [sessionsRegistry, setSessionsRegistry] = useState<WhatsAppSessionRecord[]>(
+    initialSessions
+  );
+  const [senderMode, setSenderMode] = useState<"auto_guide" | "college_default" | "specific_session">(
+    "auto_guide"
+  );
+  const [specificSessionId, setSpecificSessionId] = useState<string>("");
 
   // Daily Attendance Cron / Manual Trigger Preview State
   const [attendanceCheckResult, setAttendanceCheckResult] = useState<DailyAttendanceNotifyResult | null>(null);
@@ -241,6 +269,8 @@ export default function WhatsAppManager({
       formData.append("study_group", studyGroup);
       formData.append("custom_numbers", customNumbers);
       formData.append("message", messageText);
+      formData.append("sender_mode", senderMode);
+      formData.append("specific_session_id", specificSessionId);
       formData.append(
         "deselected_student_ids",
         JSON.stringify(Array.from(deselectedIds))
@@ -369,14 +399,13 @@ export default function WhatsAppManager({
 
           {qrUrl && (
             <>
-              <a
-                href={qrUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition"
+              <button
+                type="button"
+                onClick={() => setShowQrModal(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition cursor-pointer"
               >
                 <span>📱</span> Link Device (Scan QR)
-              </a>
+              </button>
 
               <button
                 type="button"
@@ -401,30 +430,40 @@ export default function WhatsAppManager({
       </div>
 
       {/* Tabs */}
-      <div className="flex border-b border-gray-200 gap-6 text-sm font-bold">
+      <div className="flex flex-wrap border-b border-gray-200 gap-6 text-sm font-bold">
         <button
           onClick={() => setActiveTab("compose")}
-          className={`pb-3 border-b-2 transition ${
+          className={`pb-3 border-b-2 transition cursor-pointer ${
             activeTab === "compose"
               ? "border-emerald-600 text-emerald-700"
               : "border-transparent text-gray-500 hover:text-gray-800"
           }`}
         >
-          ✉️ Compose & Send Broadcast
+          ✉️ Compose &amp; Send Broadcast
+        </button>
+        <button
+          onClick={() => setActiveTab("guides")}
+          className={`pb-3 border-b-2 transition cursor-pointer ${
+            activeTab === "guides"
+              ? "border-emerald-600 text-emerald-700"
+              : "border-transparent text-gray-500 hover:text-gray-800"
+          }`}
+        >
+          👨‍🏫 Guide Teachers &amp; Sessions ({guideAssignments.length})
         </button>
         <button
           onClick={() => setActiveTab("automation")}
-          className={`pb-3 border-b-2 transition ${
+          className={`pb-3 border-b-2 transition cursor-pointer ${
             activeTab === "automation"
               ? "border-emerald-600 text-emerald-700"
               : "border-transparent text-gray-500 hover:text-gray-800"
           }`}
         >
-          ⏰ Auto Attendance & Cron URLs
+          ⏰ Auto Attendance &amp; Cron URLs
         </button>
         <button
           onClick={() => setActiveTab("templates")}
-          className={`pb-3 border-b-2 transition ${
+          className={`pb-3 border-b-2 transition cursor-pointer ${
             activeTab === "templates"
               ? "border-emerald-600 text-emerald-700"
               : "border-transparent text-gray-500 hover:text-gray-800"
@@ -434,7 +473,7 @@ export default function WhatsAppManager({
         </button>
         <button
           onClick={() => setActiveTab("history")}
-          className={`pb-3 border-b-2 transition ${
+          className={`pb-3 border-b-2 transition cursor-pointer ${
             activeTab === "history"
               ? "border-emerald-600 text-emerald-700"
               : "border-transparent text-gray-500 hover:text-gray-800"
@@ -450,6 +489,50 @@ export default function WhatsAppManager({
           {/* Left Column: Form & Controls (7 Cols) */}
           <div className="lg:col-span-7 space-y-5">
             <form onSubmit={handleSendBroadcast} className="bg-white p-5 rounded-2xl border border-gray-200 space-y-5 shadow-xs">
+              {/* Sender WhatsApp Routing Selector */}
+              <div className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-3.5 space-y-2">
+                <label className="block text-xs font-extrabold text-indigo-950 uppercase tracking-wider">
+                  📤 Sender WhatsApp Number Routing
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <select
+                    value={senderMode}
+                    onChange={(e) => setSenderMode(e.target.value as any)}
+                    className="w-full rounded-xl border border-indigo-300 bg-white px-3 py-2 text-xs font-semibold text-gray-800 focus:border-indigo-500 focus:outline-none"
+                  >
+                    <option value="auto_guide">👨‍🏫 Auto-Route via Guide Teacher (Fallback: College)</option>
+                    <option value="college_default">🏛️ Main College Official WhatsApp Only</option>
+                    <option value="specific_session">👤 Specific Guide Teacher&apos;s WhatsApp</option>
+                  </select>
+
+                  {senderMode === "specific_session" && (
+                    <select
+                      value={specificSessionId}
+                      onChange={(e) => setSpecificSessionId(e.target.value)}
+                      className="w-full rounded-xl border border-indigo-300 bg-white px-3 py-2 text-xs font-semibold text-gray-800 focus:border-indigo-500 focus:outline-none"
+                    >
+                      <option value="">-- Choose Teacher WhatsApp --</option>
+                      {teachers.map((t) => {
+                        const sid = makeTeacherSessionId(t.id);
+                        const sess = sessionsRegistry.find((s) => s.session_id === sid);
+                        return (
+                          <option key={t.id} value={sid}>
+                            {t.full_name} {sess?.connected ? `(🟢 +${sess.phone || "Linked"})` : "(Not Linked)"}
+                          </option>
+                        );
+                      })}
+                    </select>
+                  )}
+                </div>
+                <p className="text-[10px] text-indigo-800">
+                  {senderMode === "auto_guide"
+                    ? "Each student receives messages from their assigned Guide Teacher's linked WhatsApp. Unassigned students automatically fall back to the College Official WhatsApp."
+                    : senderMode === "specific_session"
+                    ? "All selected recipients will receive the broadcast from this teacher's linked WhatsApp."
+                    : "All messages will be delivered from the single main College Official WhatsApp number."}
+                </p>
+              </div>
+
               {/* Section 1: Target Audience */}
               <div>
                 <label className="block text-xs font-bold text-gray-800 uppercase tracking-wider mb-2">
@@ -886,6 +969,20 @@ export default function WhatsAppManager({
         </div>
       )}
 
+      {/* TAB: GUIDE TEACHERS & SESSIONS */}
+      {activeTab === "guides" && (
+        <GuideTeacherAssignmentManager
+          teachers={teachers}
+          students={students}
+          batches={batches}
+          initialAssignments={guideAssignments}
+          initialSessions={sessionsRegistry}
+          onNotify={showToast}
+          onAssignmentsUpdated={setGuideAssignments}
+          onSessionsUpdated={setSessionsRegistry}
+        />
+      )}
+
       {/* TAB 4: AUTOMATION & CRON-JOB SETUP */}
       {activeTab === "automation" && (
         <div className="space-y-6">
@@ -987,6 +1084,11 @@ export default function WhatsAppManager({
                           <span className="text-gray-400 ml-1.5">
                             (Roll {m.roll} • {m.student_code})
                           </span>
+                          {m.guide_teacher_name && (
+                            <span className="ml-2 text-[10px] text-indigo-700 font-semibold">
+                              via {m.guide_teacher_name}
+                            </span>
+                          )}
                         </div>
                         <div className="flex items-center gap-2">
                           <span className="font-mono text-gray-600">{m.number}</span>
@@ -1069,6 +1171,43 @@ export default function WhatsAppManager({
                 ))}
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* IN-WEBSITE QR SCANNER MODAL (MAIN COLLEGE SESSION) */}
+      {showQrModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-xl bg-white rounded-2xl p-5 shadow-2xl border border-gray-200 space-y-3">
+            <div className="flex items-center justify-between border-b pb-2.5">
+              <h3 className="font-extrabold text-sm text-gray-900">
+                📱 Link College Official WhatsApp (In-Website Scanner)
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowQrModal(false)}
+                className="text-gray-400 hover:text-gray-600 text-lg font-bold cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+            <WhatsAppQrScannerCard
+              sessionId={DEFAULT_COLLEGE_SESSION_ID}
+              title="Main College Official WhatsApp"
+              subtitle="Used as fallback for unassigned students & college-wide broadcasts."
+              ownerMeta={{ owner_type: "college" }}
+              initialConnected={statusInfo.connected}
+              initialPhone={statusInfo.phone || null}
+              autoFetchOnMount={true}
+              onStatusChange={(info) => {
+                setStatusInfo((prev) => ({
+                  ...prev,
+                  connected: info.connected,
+                  phone: info.phone || null,
+                  status: info.status,
+                }));
+              }}
+            />
           </div>
         </div>
       )}

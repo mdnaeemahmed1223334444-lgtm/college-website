@@ -84,6 +84,37 @@ export interface WhatsAppBroadcastLog {
   delivered_by: string;
 }
 
+export const DEFAULT_COLLEGE_SESSION_ID = "college-whatsapp-session";
+
+export function makeTeacherSessionId(teacherId: string): string {
+  const clean = String(teacherId || "")
+    .trim()
+    .replace(/[^a-zA-Z0-9_-]/g, "_")
+    .slice(0, 64);
+  return `teacher_${clean}`;
+}
+
+export interface GuideTeacherAssignment {
+  teacher_id: string;
+  teacher_name: string;
+  employee_id?: string;
+  department?: string;
+  session_id: string;
+  student_ids: string[];
+  updated_at: string;
+}
+
+export interface WhatsAppSessionRecord {
+  session_id: string;
+  owner_type: "college" | "teacher";
+  teacher_id?: string;
+  teacher_name?: string;
+  phone?: string | null;
+  connected: boolean;
+  status?: string;
+  last_synced_at: string;
+}
+
 export const defaultWhatsAppSettings: WhatsAppSettings = {
   service_url: process.env.WHATSAPP_RENDER_URL || "",
   api_key: process.env.WHATSAPP_API_KEY || "college_whatsapp_secret_key_2026",

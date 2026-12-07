@@ -177,6 +177,7 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
           if (passwordInput === expectedPwd || passwordInput === "teacher123") {
             const cookieStore = await cookies();
             cookieStore.set("dev_role", "teacher", { path: "/", maxAge: 60 * 60 * 24 });
+            cookieStore.set("teacher_staff_id", staff.id, { path: "/", maxAge: 60 * 60 * 24 });
             redirect("/teacher");
           }
         }
@@ -222,6 +223,7 @@ export async function logoutAction() {
     const cookieStore = await cookies();
     cookieStore.delete("dev_role");
     cookieStore.delete("student_session");
+    cookieStore.delete("teacher_staff_id");
   } catch {
     // ignore
   }

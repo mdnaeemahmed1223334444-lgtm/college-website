@@ -4,7 +4,25 @@ import * as baileys from '@whiskeysockets/baileys';
 const { initAuthCreds, BufferJSON, proto } = baileys;
 
 const DEFAULT_BUCKET = process.env.SUPABASE_BUCKET || 'whatsapp-auth';
-const SESSION_ID = process.env.SESSION_ID || 'college-whatsapp-session';
+const DEFAULT_SESSION = process.env.SESSION_ID || 'college-whatsapp-session';
+
+let cachedSupabaseClient = null;
+let bucketInitPromise = null;
+
+export function sanitizeSessionId(raw) {
+  if (!raw || raw === 'default' || raw === 'main') {
+    return DEFAULT_SESSION.replace(/[^a-zA-Z0-9_-]/g, '_');
+  }
+  const clean = String(raw)
+    .trim()
+    .replace(/[^a-zA-Z0-9_-]/g, '_')
+    .slice(0, 80);
+  return clean || DEFAULT_SESSION.replace(/[^a-zA-Z0-9_-]/g, '_');
+}
+
+export function getDefaultSessionId() {
+  return sanitizeSessionId(DEFAULT_SESSION);
+}
 
 function getSupabaseCredentials() {
   const url =
@@ -28,43 +46,105 @@ export function isSupabaseAuthEnabled() {
   return Boolean(getSupabaseCredentials());
 }
 
-/**
- * Custom Baileys Authentication State backed by a private Supabase Storage bucket.
- * Keeps WhatsApp logged in permanently across Render Free tier restarts and spin-downs.
- */
-export async function useSupabaseAuthState() {
+function getSupabaseClient() {
+  if (cachedSupabaseClient) return cachedSupabaseClient;
   const credsConfig = getSupabaseCredentials();
   if (!credsConfig) {
     throw new Error('Supabase URL or Service Role Key is not configured.');
   }
-
-  const supabase = createClient(credsConfig.url, credsConfig.key, {
+  cachedSupabaseClient = createClient(credsConfig.url, credsConfig.key, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
+  return cachedSupabaseClient;
+}
 
-  const filePath = `${SESSION_ID}/auth-state.json`;
-
-  // 1. Ensure private bucket exists (never public!)
-  const { data: buckets, error: listErr } = await supabase.storage.listBuckets();
-  if (listErr) {
-    throw new Error(`Supabase Storage access failed: ${listErr.message}`);
-  }
-  const bucketExists = (buckets || []).some((b) => b.name === DEFAULT_BUCKET);
-  if (!bucketExists) {
-    const { error: createErr } = await supabase.storage.createBucket(DEFAULT_BUCKET, {
-      public: false,
-    });
-    if (createErr && !createErr.message?.toLowerCase().includes('already exists')) {
-      throw new Error(`Failed to create private bucket "${DEFAULT_BUCKET}": ${createErr.message}`);
+async function ensurePrivateBucket(supabase) {
+  if (bucketInitPromise) return bucketInitPromise;
+  bucketInitPromise = (async () => {
+    const { data: buckets, error: listErr } = await supabase.storage.listBuckets();
+    if (listErr) {
+      bucketInitPromise = null;
+      throw new Error(`Supabase Storage access failed: ${listErr.message}`);
     }
-    console.log(`Created private Supabase Storage bucket: ${DEFAULT_BUCKET}`);
-  }
+    const bucketExists = (buckets || []).some((b) => b.name === DEFAULT_BUCKET);
+    if (!bucketExists) {
+      const { error: createErr } = await supabase.storage.createBucket(DEFAULT_BUCKET, {
+        public: false,
+      });
+      if (createErr && !createErr.message?.toLowerCase().includes('already exists')) {
+        bucketInitPromise = null;
+        throw new Error(`Failed to create private bucket "${DEFAULT_BUCKET}": ${createErr.message}`);
+      }
+      console.log(`Created private Supabase Storage bucket: ${DEFAULT_BUCKET}`);
+    }
+  })();
+  return bucketInitPromise;
+}
 
-  // 2. Load existing auth-state.json from Supabase Storage (if any)
+/**
+ * Lists all saved WhatsApp session IDs stored inside the private Supabase bucket.
+ * Used at boot & morning warmup (/login) to automatically restore every teacher & college session.
+ */
+export async function listStoredSupabaseSessions() {
+  if (!isSupabaseAuthEnabled()) return [];
+  try {
+    const supabase = getSupabaseClient();
+    await ensurePrivateBucket(supabase);
+    const { data, error } = await supabase.storage.from(DEFAULT_BUCKET).list('', {
+      limit: 200,
+    });
+    if (error || !Array.isArray(data)) return [];
+    // Folders in Supabase storage have id === null or metadata === null
+    const sessionIds = [];
+    for (const item of data) {
+      if (!item?.name || item.name.startsWith('.')) continue;
+      const clean = sanitizeSessionId(item.name);
+      // Verify auth-state.json exists inside this session folder
+      const { data: files } = await supabase.storage
+        .from(DEFAULT_BUCKET)
+        .list(clean, { limit: 10 });
+      if ((files || []).some((f) => f.name === 'auth-state.json')) {
+        sessionIds.push(clean);
+      }
+    }
+    return sessionIds;
+  } catch (err) {
+    console.error('listStoredSupabaseSessions error:', err.message);
+    return [];
+  }
+}
+
+/**
+ * Deletes a specific session's auth-state.json directly from Supabase Storage.
+ */
+export async function deleteSupabaseSessionFile(sessionId) {
+  if (!isSupabaseAuthEnabled()) return;
+  try {
+    const cleanId = sanitizeSessionId(sessionId);
+    const supabase = getSupabaseClient();
+    await ensurePrivateBucket(supabase);
+    await supabase.storage.from(DEFAULT_BUCKET).remove([`${cleanId}/auth-state.json`]);
+  } catch (err) {
+    console.error('deleteSupabaseSessionFile error:', err.message);
+  }
+}
+
+/**
+ * Custom multi-session Baileys Authentication State backed by a private Supabase Storage bucket.
+ * Each session (main college OR guide teacher) is isolated at `${sessionId}/auth-state.json`.
+ */
+export async function useSupabaseAuthState(sessionId) {
+  const cleanId = sanitizeSessionId(sessionId);
+  const supabase = getSupabaseClient();
+  await ensurePrivateBucket(supabase);
+
+  const filePath = `${cleanId}/auth-state.json`;
+
   let store = {
     creds: null,
     keys: {},
   };
+  let hasExistingSession = false;
 
   try {
     const { data: blob, error: dlErr } = await supabase.storage
@@ -78,18 +158,18 @@ export async function useSupabaseAuthState() {
         if (parsed && typeof parsed === 'object') {
           store.creds = parsed.creds || null;
           store.keys = parsed.keys && typeof parsed.keys === 'object' ? parsed.keys : {};
-          console.log('Loaded existing WhatsApp session from Supabase Storage.');
+          hasExistingSession = Boolean(store.creds?.me?.id);
+          console.log(`[${cleanId}] Loaded existing WhatsApp session from Supabase Storage.`);
         }
       }
     }
   } catch (err) {
-    console.log('No previous Supabase WhatsApp session found (or failed to parse), starting fresh:', err.message);
+    console.log(`[${cleanId}] No previous Supabase session found, starting fresh:`, err.message);
   }
 
   const creds = store.creds || initAuthCreds();
   store.creds = creds;
 
-  // 3. Serialized & debounced flush queue to prevent concurrent race conditions
   let dirty = false;
   let debounceTimer = null;
   let activeUploadPromise = null;
@@ -97,6 +177,7 @@ export async function useSupabaseAuthState() {
   async function uploadNow() {
     const payload = JSON.stringify(
       {
+        session_id: cleanId,
         creds: store.creds,
         keys: store.keys,
         updated_at: new Date().toISOString(),
@@ -112,7 +193,7 @@ export async function useSupabaseAuthState() {
       });
 
     if (error) {
-      console.error('Failed to save WhatsApp auth state to Supabase:', error.message);
+      console.error(`[${cleanId}] Failed to save WhatsApp auth state to Supabase:`, error.message);
       throw error;
     }
   }
@@ -134,7 +215,6 @@ export async function useSupabaseAuthState() {
 
       activeUploadPromise = uploadNow()
         .catch(() => {
-          // Re-mark dirty so next flush retries
           dirty = true;
         })
         .finally(() => {
@@ -143,7 +223,6 @@ export async function useSupabaseAuthState() {
 
       await activeUploadPromise;
       if (dirty) {
-        // Avoid tight retry loop if upload just failed
         await new Promise((r) => setTimeout(r, 1000));
       }
     }
@@ -171,13 +250,15 @@ export async function useSupabaseAuthState() {
     store.keys = {};
     const { error } = await supabase.storage.from(DEFAULT_BUCKET).remove([filePath]);
     if (error) {
-      console.error('Failed to clear Supabase WhatsApp session:', error.message);
+      console.error(`[${cleanId}] Failed to clear Supabase WhatsApp session:`, error.message);
     } else {
-      console.log('Cleared WhatsApp session from Supabase Storage.');
+      console.log(`[${cleanId}] Cleared WhatsApp session from Supabase Storage.`);
     }
   }
 
   return {
+    sessionId: cleanId,
+    hasExistingSession,
     state: {
       creds,
       keys: {
