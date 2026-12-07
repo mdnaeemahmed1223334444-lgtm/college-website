@@ -43,7 +43,7 @@ export default async function StudentIdCardPage() {
       </div>
 
       {/* ID Card Outer (Responsive from 320px iPhone SE to Desktop PC) */}
-      <div className="relative overflow-hidden rounded-3xl border-2 border-[#101f32] bg-gradient-to-br from-[#101f32] via-[#19304f] to-[#0f172a] text-white shadow-2xl p-4 sm:p-7">
+      <div className="sp-enter profile-hero-sheen sp-card-interactive relative overflow-hidden rounded-3xl border-2 border-[#101f32] bg-gradient-to-br from-[#101f32] via-[#19304f] to-[#0f172a] text-white shadow-2xl p-4 sm:p-7">
         {/* Subtle Gold Accent Top Strip */}
         <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#c5a46d] via-[#f0dca8] to-[#c5a46d]" />
 
@@ -90,7 +90,8 @@ export default async function StudentIdCardPage() {
               <img
                 src={student.photo_url}
                 alt={student.full_name}
-                className="h-32 w-28 sm:h-36 sm:w-32 rounded-2xl object-cover ring-4 ring-white/25 shadow-lg bg-slate-800 mx-auto"
+                loading="lazy"
+                className="h-32 w-28 sm:h-36 sm:w-32 rounded-2xl object-cover ring-4 ring-white/25 shadow-lg bg-slate-800 mx-auto transition-transform duration-300 hover:scale-105"
               />
             ) : (
               <div className="h-32 w-28 sm:h-36 sm:w-32 rounded-2xl bg-white/10 ring-4 ring-white/25 flex items-center justify-center shadow-lg mx-auto">

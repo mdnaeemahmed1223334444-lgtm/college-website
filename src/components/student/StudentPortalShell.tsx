@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { NavNode } from "@/types/navigation";
@@ -120,7 +120,14 @@ export default function StudentPortalShell({
   children,
 }: StudentPortalShellProps) {
   const pathname = usePathname();
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+
+  // Animated mobile drawer mount/visible state for smooth slide-in AND slide-out
+  const [drawerMounted, setDrawerMounted] = useState(false);
+  const [drawerVisible, setDrawerVisible] = useState(false);
+
+  // Subtle top progress bar while navigating between routes
+  const [isNavigating, setIsNavigating] = useState(false);
 
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => {
     const initial: Record<string, boolean> = {};
@@ -132,27 +139,62 @@ export default function StudentPortalShell({
     return initial;
   });
 
-  // Close mobile drawer automatically on route change
+  const openDrawer = useCallback(() => {
+    setDrawerMounted(true);
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => setDrawerVisible(true));
+    });
+  }, []);
+
+  const closeDrawer = useCallback(() => {
+    setDrawerVisible(false);
+  }, []);
+
+  // Unmount drawer cleanly after closing transition finishes
   useEffect(() => {
-    setDrawerOpen(false);
+    if (drawerVisible || !drawerMounted) return;
+    const t = setTimeout(() => setDrawerMounted(false), 260);
+    return () => clearTimeout(t);
+  }, [drawerVisible, drawerMounted]);
+
+  // Clear route transition loader & close drawer when pathname changes
+  useEffect(() => {
+    setIsNavigating(false);
+    setDrawerVisible(false);
   }, [pathname]);
 
-  // Lock body scroll while drawer is open + close on Escape key
+  // Safety timeout in case navigation is cancelled
   useEffect(() => {
-    if (!drawerOpen) return;
+    if (!isNavigating) return;
+    const t = setTimeout(() => setIsNavigating(false), 6000);
+    return () => clearTimeout(t);
+  }, [isNavigating]);
+
+  // Lock body scroll while mobile drawer is open + close on Escape
+  useEffect(() => {
+    if (!drawerVisible) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setDrawerOpen(false);
+      if (e.key === "Escape") closeDrawer();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => {
       document.body.style.overflow = prevOverflow;
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [drawerOpen]);
+  }, [drawerVisible, closeDrawer]);
 
-  // Derive current screen title for mobile & desktop top bar
+  const handleNavClick = useCallback(
+    (targetHref: string) => {
+      closeDrawer();
+      if (targetHref !== pathname) {
+        setIsNavigating(true);
+      }
+    },
+    [closeDrawer, pathname]
+  );
+
   const currentTitle = useMemo(() => {
     for (const item of nav) {
       if (item.children) {
@@ -179,7 +221,7 @@ export default function StudentPortalShell({
 
   const isHomeActive = pathname === "/student" || pathname === "/student/dashboard";
 
-  const renderSidebarLinks = (isMobile = false) => (
+  const renderSidebarLinks = (isMobile = false, collapsed = false) => (
     <ul className="space-y-1">
       {nav.map((item) => {
         const targetHref = item.href === "/student" ? "/student/dashboard" : item.href;
@@ -194,7 +236,7 @@ export default function StudentPortalShell({
             )
         );
         const isActive = isExactActive || isChildActive;
-        const isExpanded = Boolean(openGroups[item.href]);
+        const isExpanded = Boolean(openGroups[item.href]) && !collapsed;
 
         return (
           <li key={item.href}>
@@ -202,42 +244,55 @@ export default function StudentPortalShell({
               <Link
                 href={targetHref}
                 prefetch={false}
-                onClick={() => setDrawerOpen(false)}
-                className={`flex-1 flex items-center gap-3 rounded-xl px-3 ${
+                title={collapsed ? item.title : undefined}
+                onClick={() => handleNavClick(targetHref)}
+                className={`group relative flex-1 flex items-center ${
+                  collapsed ? "justify-center px-2" : "gap-3 px-3"
+                } rounded-xl ${
                   isMobile ? "py-3 text-sm" : "py-2.5 text-[13px]"
-                } font-semibold transition-all active:scale-[0.98] ${
+                } font-semibold transition-all duration-200 active:scale-[0.97] ${
                   isExactActive
-                    ? "bg-[#101f32] text-white shadow-sm"
+                    ? "bg-gradient-to-r from-[#101f32] to-[#1a3354] text-white shadow-sm shadow-slate-900/15"
                     : isActive
-                    ? "bg-blue-50 text-blue-900 font-bold"
-                    : "text-slate-700 hover:bg-slate-100 hover:text-slate-900"
+                    ? "bg-blue-50/90 text-blue-900 font-bold"
+                    : "text-slate-700 hover:bg-slate-100/90 hover:text-slate-950"
                 }`}
               >
+                {/* Animated active left gold indicator */}
+                <span
+                  aria-hidden="true"
+                  className={`absolute left-0 top-1/2 -translate-y-1/2 w-1 rounded-r-full bg-[#c5a46d] transition-all duration-300 ${
+                    isExactActive ? "h-5 opacity-100" : "h-0 opacity-0"
+                  }`}
+                />
+
                 <StudentNavIcon
                   href={item.href}
-                  className={`h-[18px] w-[18px] shrink-0 ${
+                  className={`h-[18px] w-[18px] shrink-0 transition-transform duration-200 group-hover:scale-110 ${
                     isExactActive
                       ? "text-[#dfc89f]"
                       : isActive
                       ? "text-blue-700"
-                      : "text-slate-400"
+                      : "text-slate-400 group-hover:text-[#101f32]"
                   }`}
                 />
-                <span className="truncate">{item.title}</span>
+
+                {!collapsed && <span className="truncate">{item.title}</span>}
               </Link>
 
-              {hasChildren && (
+              {hasChildren && !collapsed && (
                 <button
                   type="button"
                   onClick={() => toggleGroup(item.href)}
+                  aria-expanded={isExpanded}
                   aria-label={isExpanded ? `Collapse ${item.title}` : `Expand ${item.title}`}
-                  className={`flex items-center justify-center rounded-xl text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition ${
+                  className={`flex items-center justify-center rounded-xl text-slate-400 hover:bg-slate-100 hover:text-slate-700 active:scale-90 transition-all cursor-pointer ${
                     isMobile ? "h-11 w-11" : "h-9 w-9"
                   }`}
                 >
                   <svg
-                    className={`h-4 w-4 transition-transform duration-200 ${
-                      isExpanded ? "rotate-90 text-slate-700" : ""
+                    className={`h-4 w-4 transition-transform duration-250 ease-out ${
+                      isExpanded ? "rotate-90 text-slate-800" : ""
                     }`}
                     fill="none"
                     viewBox="0 0 24 24"
@@ -250,31 +305,36 @@ export default function StudentPortalShell({
               )}
             </div>
 
-            {hasChildren && isExpanded && (
-              <ul className="mt-1 ml-5 pl-3 border-l-2 border-slate-200 space-y-1">
-                {item.children!.map((child) => {
-                  const childActive =
-                    pathname === child.href || pathname.startsWith(child.href + "/");
-                  return (
-                    <li key={child.href}>
-                      <Link
-                        href={child.href}
-                        prefetch={false}
-                        onClick={() => setDrawerOpen(false)}
-                        className={`block rounded-lg px-3 ${
-                          isMobile ? "py-2.5 text-sm" : "py-1.5 text-xs"
-                        } transition-colors ${
-                          childActive
-                            ? "bg-blue-600 text-white font-bold shadow-2xs"
-                            : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 font-medium"
-                        }`}
-                      >
-                        {child.title}
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
+            {/* Smooth CSS Grid Accordion Submenu */}
+            {hasChildren && !collapsed && (
+              <div className="sp-accordion" data-open={isExpanded ? "true" : "false"}>
+                <div>
+                  <ul className="mt-1 ml-5 pl-3 border-l-2 border-slate-200/80 space-y-1 pb-1">
+                    {item.children!.map((child) => {
+                      const childActive =
+                        pathname === child.href || pathname.startsWith(child.href + "/");
+                      return (
+                        <li key={child.href}>
+                          <Link
+                            href={child.href}
+                            prefetch={false}
+                            onClick={() => handleNavClick(child.href)}
+                            className={`block rounded-lg px-3 ${
+                              isMobile ? "py-2.5 text-sm" : "py-1.5 text-xs"
+                            } transition-all duration-150 active:scale-[0.98] ${
+                              childActive
+                                ? "bg-blue-600 text-white font-bold shadow-2xs"
+                                : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 font-medium"
+                            }`}
+                          >
+                            {child.title}
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              </div>
             )}
           </li>
         );
@@ -282,88 +342,148 @@ export default function StudentPortalShell({
     </ul>
   );
 
-  const renderStudentMiniCard = () => (
+  const renderStudentMiniCard = (collapsed = false) => (
     <Link
       href="/student/profile"
       prefetch={false}
-      onClick={() => setDrawerOpen(false)}
-      className="flex items-center gap-3 rounded-2xl bg-gradient-to-br from-[#101f32] via-[#172c46] to-[#1e3a5f] p-3 text-white shadow-sm hover:opacity-95 transition-all duration-200 hover:shadow-md active:scale-[0.985]"
+      title={collapsed ? `${student.fullName} — My Profile` : undefined}
+      onClick={() => handleNavClick("/student/profile")}
+      className={`group flex items-center ${
+        collapsed ? "justify-center p-2" : "gap-3 p-3"
+      } rounded-2xl bg-gradient-to-br from-[#101f32] via-[#172c46] to-[#1e3a5f] text-white shadow-sm hover:shadow-md hover:brightness-105 transition-all duration-250 active:scale-[0.98]`}
     >
       {student.photoUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
           src={student.photoUrl}
           alt={student.fullName}
-          className="h-11 w-11 rounded-xl object-cover ring-2 ring-[#c5a46d]/70 shrink-0 bg-white/10"
+          loading="lazy"
+          className="h-10 w-10 rounded-xl object-cover ring-2 ring-[#c5a46d]/75 group-hover:ring-[#f0d9ad] transition-all duration-200 group-hover:scale-105 shrink-0 bg-white/10"
         />
       ) : (
-        <div className="h-11 w-11 rounded-xl bg-white/15 ring-2 ring-[#c5a46d]/70 flex items-center justify-center font-black text-base text-[#dfc89f] shrink-0">
+        <div className="h-10 w-10 rounded-xl bg-white/15 ring-2 ring-[#c5a46d]/75 group-hover:ring-[#f0d9ad] flex items-center justify-center font-black text-base text-[#dfc89f] transition-all duration-200 group-hover:scale-105 shrink-0">
           {student.fullName.charAt(0).toUpperCase()}
         </div>
       )}
-      <div className="min-w-0 flex-1">
-        <p className="text-xs font-extrabold text-white truncate">{student.fullName}</p>
-        <p className="text-[11px] font-mono text-blue-200 truncate">{student.studentCode}</p>
-        {(student.batchName || student.roll) && (
-          <p className="text-[10px] text-[#dfc89f] font-semibold truncate mt-0.5">
-            {student.batchName}
-            {student.roll ? ` • Roll #${student.roll}` : ""}
-          </p>
-        )}
-      </div>
+      {!collapsed && (
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-extrabold text-white truncate">{student.fullName}</p>
+          <p className="text-[11px] font-mono text-blue-200 truncate">{student.studentCode}</p>
+          {(student.batchName || student.roll) && (
+            <p className="text-[10px] text-[#dfc89f] font-semibold truncate mt-0.5">
+              {student.batchName}
+              {student.roll ? ` • Roll #${student.roll}` : ""}
+            </p>
+          )}
+        </div>
+      )}
     </Link>
   );
 
   return (
-    <div className="student-portal-root flex min-h-[100dvh] w-full max-w-full bg-slate-50 text-slate-900 overflow-x-clip">
-      {/* ── DESKTOP SIDEBAR (PC >= 1024px) ── */}
-      <aside className="hidden lg:flex lg:flex-col lg:w-72 lg:shrink-0 lg:sticky lg:top-0 lg:h-[100dvh] border-r border-slate-200/80 bg-white z-30">
-        {/* Brand Header */}
-        <div className="flex items-center gap-3 px-4 py-4 border-b border-slate-100">
-          {logoUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={logoUrl}
-              alt={shortName}
-              className="h-10 w-10 rounded-full object-cover ring-2 ring-[#c5a46d]/50 shrink-0 bg-white"
-            />
-          ) : (
-            <div className="h-10 w-10 rounded-xl bg-[#101f32] text-[#c5a46d] flex items-center justify-center font-serif font-bold text-base shrink-0">
-              {shortName.slice(0, 2)}
+    <div className="student-portal-root flex min-h-[100dvh] w-full max-w-full bg-gradient-to-br from-slate-50 via-slate-50 to-blue-50/30 text-slate-900 overflow-x-clip">
+      {/* Subtle Top Route Transition Progress Bar */}
+      {isNavigating && (
+        <div
+          aria-hidden="true"
+          className="fixed top-0 left-0 right-0 z-[60] h-[3px] bg-blue-100/80 overflow-hidden pointer-events-none"
+        >
+          <div className="sp-top-loader h-full w-1/2 bg-gradient-to-r from-[#c5a46d] via-blue-600 to-[#101f32] rounded-full" />
+        </div>
+      )}
+
+      {/* ── DESKTOP COLLAPSIBLE SIDEBAR (PC >= 1024px) ── */}
+      <aside
+        className={`sp-sidebar-enter hidden lg:flex lg:flex-col ${
+          sidebarCollapsed ? "lg:w-[84px]" : "lg:w-72"
+        } lg:shrink-0 lg:sticky lg:top-0 lg:h-[100dvh] border-r border-slate-200/80 bg-white/95 backdrop-blur-md z-30 transition-[width] duration-300 ease-out`}
+      >
+        {/* Brand Header + Collapse Toggle */}
+        <div
+          className={`flex items-center ${
+            sidebarCollapsed ? "justify-center px-2" : "justify-between px-4"
+          } py-4 border-b border-slate-100 gap-2`}
+        >
+          <div className={`flex items-center gap-3 min-w-0 ${sidebarCollapsed ? "hidden" : ""}`}>
+            {logoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={logoUrl}
+                alt={shortName}
+                className="h-10 w-10 rounded-full object-cover ring-2 ring-[#c5a46d]/50 shrink-0 bg-white transition-transform duration-300 hover:scale-105"
+              />
+            ) : (
+              <div className="h-10 w-10 rounded-xl bg-[#101f32] text-[#c5a46d] flex items-center justify-center font-serif font-bold text-base shrink-0">
+                {shortName.slice(0, 2)}
+              </div>
+            )}
+            <div className="min-w-0">
+              <p className="text-xs font-extrabold text-[#101f32] truncate leading-tight">
+                {shortName} Student Portal
+              </p>
+              <p className="text-[10px] text-slate-500 truncate mt-0.5">{collegeName}</p>
             </div>
-          )}
-          <div className="min-w-0">
-            <p className="text-xs font-extrabold text-[#101f32] truncate leading-tight">
-              {shortName} Student Portal
-            </p>
-            <p className="text-[10px] text-slate-500 truncate mt-0.5">{collegeName}</p>
           </div>
+
+          <button
+            type="button"
+            onClick={() => setSidebarCollapsed((c) => !c)}
+            title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+            className="flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200/80 bg-slate-50 text-slate-500 hover:bg-slate-100 hover:text-slate-900 active:scale-90 transition-all shrink-0 cursor-pointer"
+          >
+            <svg
+              className={`h-4 w-4 transition-transform duration-300 ${
+                sidebarCollapsed ? "rotate-180" : ""
+              }`}
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              strokeWidth={2.2}
+            >
+              <path strokeLinecap="round" strokeLinejoin="round" d="M11 19l-7-7 7-7m8 14l-7-7 7-7" />
+            </svg>
+          </button>
         </div>
 
         {/* Mini Profile Card */}
-        <div className="p-3 border-b border-slate-100">{renderStudentMiniCard()}</div>
+        <div className="p-3 border-b border-slate-100">{renderStudentMiniCard(sidebarCollapsed)}</div>
 
         {/* Scrollable Navigation */}
-        <nav className="flex-1 overflow-y-auto px-3 py-3" aria-label="Student Desktop Navigation">
-          {renderSidebarLinks(false)}
+        <nav
+          className="flex-1 overflow-y-auto px-3 py-3 no-scrollbar"
+          aria-label="Student Desktop Navigation"
+        >
+          {renderSidebarLinks(false, sidebarCollapsed)}
         </nav>
 
         {/* Desktop Footer Actions */}
-        <div className="p-3 border-t border-slate-100 flex items-center gap-2 bg-slate-50/70">
+        <div
+          className={`p-3 border-t border-slate-100 flex ${
+            sidebarCollapsed ? "flex-col" : "items-center"
+          } gap-2 bg-slate-50/70`}
+        >
           <Link
             href="/"
             target="_blank"
-            className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 transition"
+            title="Open College Website"
+            className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 active:scale-95 transition-all"
           >
-            <span>Website</span>
-            <span>↗</span>
+            {sidebarCollapsed ? <span>↗</span> : <><span>Website</span><span>↗</span></>}
           </Link>
           <form action={logoutAction} className="flex-1">
             <button
               type="submit"
-              className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100 transition cursor-pointer"
+              title="Sign Out"
+              className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100 active:scale-95 transition-all cursor-pointer"
             >
-              <span>Sign Out</span>
+              {sidebarCollapsed ? (
+                <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                </svg>
+              ) : (
+                <span>Sign Out</span>
+              )}
             </button>
           </form>
         </div>
@@ -371,16 +491,17 @@ export default function StudentPortalShell({
 
       {/* ── MAIN COLUMN (TOP BAR + PAGE CONTENT) ── */}
       <div className="flex flex-1 flex-col min-w-0 w-full">
-        {/* Sticky Frosted Top Header (Notch/Safe-Area Aware) */}
-        <header className="sticky top-0 z-30 pt-safe border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
+        {/* Sticky Frosted Glass Top Header (Notch/Safe-Area Aware) */}
+        <header className="sticky top-0 z-30 pt-safe border-b border-slate-200/80 bg-white/85 backdrop-blur-md shadow-[0_1px_12px_rgba(15,23,42,0.03)]">
           <div className="flex items-center justify-between h-14 sm:h-16 px-3 sm:px-6 lg:px-8 gap-2">
             <div className="flex items-center gap-2.5 min-w-0">
               {/* Mobile & Tablet Menu Button (44px touch target) */}
               <button
                 type="button"
-                onClick={() => setDrawerOpen(true)}
+                onClick={openDrawer}
                 aria-label="Open menu"
-                className="lg:hidden flex items-center justify-center h-10 w-10 -ml-1 rounded-xl text-slate-700 hover:bg-slate-100 active:bg-slate-200 transition shrink-0"
+                aria-expanded={drawerVisible}
+                className="lg:hidden flex items-center justify-center h-10 w-10 -ml-1 rounded-xl text-slate-700 hover:bg-slate-100 active:scale-90 active:bg-slate-200 transition-all shrink-0 cursor-pointer"
               >
                 <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
@@ -393,7 +514,7 @@ export default function StudentPortalShell({
                 <img
                   src={logoUrl}
                   alt={shortName}
-                  className="lg:hidden h-8 w-8 rounded-full object-cover ring-1 ring-slate-200 shrink-0 bg-white"
+                  className="lg:hidden h-8 w-8 rounded-full object-cover ring-1 ring-[#c5a46d]/60 shrink-0 bg-white"
                 />
               )}
 
@@ -412,28 +533,35 @@ export default function StudentPortalShell({
               <Link
                 href="/student/id-card"
                 prefetch={false}
+                onClick={() => handleNavClick("/student/id-card")}
                 title="Digital Student ID Card"
-                className="inline-flex items-center gap-1.5 h-9 sm:h-9 px-2.5 sm:px-3 rounded-xl border border-blue-200 bg-blue-50 text-blue-800 hover:bg-blue-100 text-xs font-bold transition active:scale-95"
+                className="inline-flex items-center gap-1.5 h-9 px-2.5 sm:px-3 rounded-xl border border-blue-200/90 bg-blue-50/90 text-blue-800 hover:bg-blue-100 hover:border-blue-300 text-xs font-bold transition-all active:scale-95"
               >
                 <StudentNavIcon href="/student/id-card" className="h-4 w-4" />
-                <span className="hidden xs:inline sm:inline">ID Card</span>
+                <span className="hidden sm:inline">ID Card</span>
               </Link>
 
               <Link
                 href="/student/notices"
                 prefetch={false}
+                onClick={() => handleNavClick("/student/notices")}
                 title="Notices & Announcements"
-                className="inline-flex items-center justify-center h-9 w-9 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 transition active:scale-95"
+                className="relative inline-flex items-center justify-center h-9 w-9 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-all active:scale-95"
                 aria-label="Notices"
               >
                 <StudentNavIcon href="/student/notices" className="h-4 w-4" />
+                <span
+                  aria-hidden="true"
+                  className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-rose-500 ring-2 ring-white"
+                />
               </Link>
 
               {/* Avatar Shortcut to Profile on Mobile/Tablet */}
               <Link
                 href="/student/profile"
                 prefetch={false}
-                className="lg:hidden inline-flex items-center justify-center h-9 w-9 rounded-full overflow-hidden ring-2 ring-slate-200 hover:ring-blue-400 transition shrink-0"
+                onClick={() => handleNavClick("/student/profile")}
+                className="lg:hidden inline-flex items-center justify-center h-9 w-9 rounded-full overflow-hidden ring-2 ring-[#c5a46d]/60 hover:ring-blue-400 active:scale-90 transition-all shrink-0"
                 aria-label="My Profile"
               >
                 {student.photoUrl ? (
@@ -441,6 +569,7 @@ export default function StudentPortalShell({
                   <img
                     src={student.photoUrl}
                     alt={student.fullName}
+                    loading="lazy"
                     className="h-full w-full object-cover"
                   />
                 ) : (
@@ -454,7 +583,7 @@ export default function StudentPortalShell({
               <form action={logoutAction} className="hidden lg:block">
                 <button
                   type="submit"
-                  className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-xs font-bold text-slate-700 transition cursor-pointer"
+                  className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-200 hover:text-rose-700 text-xs font-bold text-slate-700 active:scale-95 transition-all cursor-pointer"
                 >
                   Logout
                 </button>
@@ -463,7 +592,7 @@ export default function StudentPortalShell({
           </div>
         </header>
 
-        {/* Page Body */}
+        {/* Page Body with smooth route transition */}
         <main className="flex-1 w-full min-w-0 max-w-full px-3.5 sm:px-6 lg:px-8 pt-4 sm:pt-6 pb-portal-main">
           <div key={pathname} className="mx-auto w-full max-w-6xl profile-panel-switch">
             {children}
@@ -471,22 +600,28 @@ export default function StudentPortalShell({
         </main>
       </div>
 
-      {/* ── MOBILE & TABLET SLIDE-OVER DRAWER ── */}
-      {drawerOpen && (
+      {/* ── ANIMATED MOBILE & TABLET SLIDE-OVER DRAWER (SMOOTH OPEN + CLOSE) ── */}
+      {drawerMounted && (
         <div
           className="fixed inset-0 z-50 lg:hidden flex"
           role="dialog"
           aria-modal="true"
           aria-label="Student navigation menu"
         >
-          {/* Backdrop */}
+          {/* Animated Backdrop with subtle blur */}
           <div
-            className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity"
-            onClick={() => setDrawerOpen(false)}
+            onClick={closeDrawer}
+            className={`fixed inset-0 bg-slate-950/55 backdrop-blur-[2px] transition-opacity duration-250 ease-out ${
+              drawerVisible ? "opacity-100" : "opacity-0"
+            }`}
           />
 
-          {/* Drawer Panel */}
-          <div className="relative z-10 flex flex-col w-[84vw] max-w-[320px] h-[100dvh] bg-white shadow-2xl pt-safe pb-safe">
+          {/* Slide-In Drawer Panel */}
+          <div
+            className={`relative z-10 flex flex-col w-[84vw] max-w-[320px] h-[100dvh] bg-white shadow-2xl pt-safe pb-safe transition-transform duration-250 ease-out will-change-transform ${
+              drawerVisible ? "translate-x-0" : "-translate-x-full"
+            }`}
+          >
             {/* Drawer Header */}
             <div className="flex items-center justify-between px-4 py-3.5 border-b border-slate-100">
               <div className="flex items-center gap-2.5 min-w-0">
@@ -495,7 +630,7 @@ export default function StudentPortalShell({
                   <img
                     src={logoUrl}
                     alt={shortName}
-                    className="h-9 w-9 rounded-full object-cover ring-1 ring-slate-200 shrink-0"
+                    className="h-9 w-9 rounded-full object-cover ring-1 ring-[#c5a46d]/60 shrink-0"
                   />
                 ) : (
                   <div className="h-9 w-9 rounded-xl bg-[#101f32] text-[#c5a46d] flex items-center justify-center font-serif font-bold text-sm shrink-0">
@@ -509,9 +644,9 @@ export default function StudentPortalShell({
               </div>
               <button
                 type="button"
-                onClick={() => setDrawerOpen(false)}
+                onClick={closeDrawer}
                 aria-label="Close navigation menu"
-                className="flex items-center justify-center h-10 w-10 rounded-xl text-slate-500 hover:bg-slate-100 active:bg-slate-200 transition shrink-0"
+                className="flex items-center justify-center h-10 w-10 rounded-xl text-slate-500 hover:bg-slate-100 active:scale-90 active:bg-slate-200 transition-all shrink-0 cursor-pointer"
               >
                 <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -520,24 +655,26 @@ export default function StudentPortalShell({
             </div>
 
             {/* Student Card */}
-            <div className="p-3 border-b border-slate-100">{renderStudentMiniCard()}</div>
+            <div className="p-3 border-b border-slate-100">{renderStudentMiniCard(false)}</div>
 
             {/* Links */}
-            <nav className="flex-1 overflow-y-auto px-3 py-3">{renderSidebarLinks(true)}</nav>
+            <nav className="flex-1 overflow-y-auto px-3 py-3 no-scrollbar">
+              {renderSidebarLinks(true, false)}
+            </nav>
 
             {/* Drawer Footer */}
             <div className="p-3 border-t border-slate-100 bg-slate-50 flex items-center gap-2">
               <Link
                 href="/"
                 target="_blank"
-                className="flex-1 inline-flex items-center justify-center gap-1 h-11 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 active:scale-95 transition"
+                className="flex-1 inline-flex items-center justify-center gap-1 h-11 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 active:scale-95 transition-all"
               >
                 Website ↗
               </Link>
               <form action={logoutAction} className="flex-1">
                 <button
                   type="submit"
-                  className="w-full h-11 rounded-xl border border-rose-200 bg-rose-50 text-xs font-bold text-rose-700 active:scale-95 transition"
+                  className="w-full h-11 rounded-xl border border-rose-200 bg-rose-50 text-xs font-bold text-rose-700 active:scale-95 transition-all cursor-pointer"
                 >
                   Sign Out
                 </button>
@@ -549,7 +686,7 @@ export default function StudentPortalShell({
 
       {/* ── iOS & ANDROID NATIVE-STYLE BOTTOM TAB BAR (< 1024px) ── */}
       <nav
-        className="fixed bottom-0 left-0 right-0 z-40 lg:hidden border-t border-slate-200/90 bg-white/95 backdrop-blur-lg shadow-[0_-4px_20px_rgba(15,23,42,0.06)] pb-safe-nav pt-1.5 px-1.5"
+        className="fixed bottom-0 left-0 right-0 z-40 lg:hidden border-t border-slate-200/90 bg-white/95 backdrop-blur-md shadow-[0_-4px_20px_rgba(15,23,42,0.06)] pb-safe-nav pt-1.5 px-1.5"
         aria-label="Student Mobile Bottom Navigation"
       >
         <div className="grid grid-cols-5 gap-1 max-w-lg mx-auto">
@@ -583,15 +720,25 @@ export default function StudentPortalShell({
               key={tab.href}
               href={tab.href}
               prefetch={false}
-              className={`flex flex-col items-center justify-center min-h-[48px] rounded-xl px-1 py-1 transition-all active:scale-95 ${
+              onClick={() => handleNavClick(tab.href)}
+              className={`relative flex flex-col items-center justify-center min-h-[48px] rounded-xl px-1 py-1 transition-all duration-200 active:scale-90 ${
                 tab.active
                   ? "text-[#101f32] bg-blue-50/90 font-extrabold"
                   : "text-slate-500 hover:text-slate-800 font-semibold"
               }`}
             >
+              {/* Active top gold indicator pill */}
+              <span
+                aria-hidden="true"
+                className={`absolute top-0 left-1/2 -translate-x-1/2 h-0.5 rounded-full bg-[#c5a46d] transition-all duration-250 ${
+                  tab.active ? "w-6 opacity-100" : "w-0 opacity-0"
+                }`}
+              />
               <StudentNavIcon
                 href={tab.iconHref}
-                className={`h-5 w-5 mb-0.5 ${tab.active ? "text-blue-700" : "text-slate-400"}`}
+                className={`h-5 w-5 mb-0.5 transition-transform duration-200 ${
+                  tab.active ? "text-blue-700 -translate-y-0.5 scale-105" : "text-slate-400"
+                }`}
               />
               <span className="text-[10px] leading-tight truncate max-w-full">{tab.label}</span>
             </Link>
@@ -599,9 +746,9 @@ export default function StudentPortalShell({
 
           <button
             type="button"
-            onClick={() => setDrawerOpen(true)}
-            className={`flex flex-col items-center justify-center min-h-[48px] rounded-xl px-1 py-1 transition-all active:scale-95 ${
-              drawerOpen
+            onClick={openDrawer}
+            className={`relative flex flex-col items-center justify-center min-h-[48px] rounded-xl px-1 py-1 transition-all duration-200 active:scale-90 cursor-pointer ${
+              drawerVisible
                 ? "text-[#101f32] bg-blue-50/90 font-extrabold"
                 : "text-slate-500 hover:text-slate-800 font-semibold"
             }`}

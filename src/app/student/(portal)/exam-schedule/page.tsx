@@ -57,6 +57,20 @@ export default async function ExamSchedulePage() {
         })
       : "—";
 
+  const getCountdown = (raw?: string) => {
+    if (!raw) return null;
+    const target = new Date(raw);
+    if (Number.isNaN(target.getTime())) return null;
+    const now = new Date();
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const targetStart = new Date(target.getFullYear(), target.getMonth(), target.getDate()).getTime();
+    const diff = Math.round((targetStart - todayStart) / (1000 * 60 * 60 * 24));
+    if (diff === 0) return { text: "Today", style: "bg-rose-100 text-rose-800 border-rose-200" };
+    if (diff === 1) return { text: "Tomorrow", style: "bg-amber-100 text-amber-800 border-amber-200" };
+    if (diff > 1) return { text: `In ${diff}d`, style: "bg-indigo-50 text-indigo-800 border-indigo-200" };
+    return { text: "Past", style: "bg-slate-100 text-slate-600 border-slate-200" };
+  };
+
   return (
     <div className="space-y-5 sm:space-y-6 w-full max-w-4xl">
       {/* Header */}
@@ -89,12 +103,13 @@ export default async function ExamSchedulePage() {
         </div>
       ) : (
         <div className="space-y-6">
-          {Array.from(byExam.entries()).map(([examName, records]) => (
+          {Array.from(byExam.entries()).map(([examName, records], groupIdx) => (
             <div
               key={examName}
-              className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs"
+              style={{ animationDelay: `${groupIdx * 80}ms` }}
+              className="sp-enter sp-card-interactive rounded-2xl border border-slate-200/90 bg-white overflow-hidden shadow-xs"
             >
-              <div className="bg-gradient-to-r from-[#101f32] to-indigo-800 px-4 sm:px-5 py-3.5 flex items-center justify-between gap-2">
+              <div className="profile-hero-sheen bg-gradient-to-r from-[#101f32] via-[#1b365d] to-indigo-800 px-4 sm:px-5 py-3.5 flex items-center justify-between gap-2">
                 <h3 className="text-sm font-extrabold text-white truncate">{examName}</h3>
                 <span className="shrink-0 rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-bold text-blue-100">
                   {records.length} Paper{records.length === 1 ? "" : "s"}
@@ -103,29 +118,39 @@ export default async function ExamSchedulePage() {
 
               {/* Native Mobile Cards (< sm) */}
               <div className="block sm:hidden divide-y divide-slate-100">
-                {records.map((r: any, i: number) => (
-                  <div key={r.id || i} className="p-4 space-y-2">
-                    <div className="flex items-start justify-between gap-2">
-                      <h4 className="text-sm font-extrabold text-slate-900 leading-snug">
-                        {r.subject}
-                      </h4>
-                      <span className="shrink-0 rounded-lg bg-indigo-50 border border-indigo-200 px-2 py-0.5 font-mono text-[11px] font-bold text-indigo-800">
-                        {formatDate(r.exam_date)}
-                      </span>
+                {records.map((r: any, i: number) => {
+                  const badge = getCountdown(r.exam_date);
+                  return (
+                    <div key={r.id || i} className="p-4 space-y-2 hover:bg-slate-50/50 transition-colors">
+                      <div className="flex items-start justify-between gap-2">
+                        <h4 className="text-sm font-extrabold text-slate-900 leading-snug">
+                          {r.subject}
+                        </h4>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {badge && (
+                            <span className={`rounded-lg border px-2 py-0.5 text-[10px] font-extrabold ${badge.style}`}>
+                              {badge.text}
+                            </span>
+                          )}
+                          <span className="rounded-lg bg-slate-100 border border-slate-200 px-2 py-0.5 font-mono text-[10px] font-bold text-slate-700">
+                            {formatDate(r.exam_date)}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600 font-medium">
+                        <span className="font-mono">
+                          ⏰ {r.start_time?.slice(0, 5)} – {r.end_time?.slice(0, 5)}
+                        </span>
+                        {r.room && <span>🏫 Room {r.room}</span>}
+                      </div>
+                      {r.instructions && (
+                        <p className="text-xs text-slate-500 bg-slate-50 rounded-lg px-2.5 py-1.5 border border-slate-100">
+                          ℹ️ {r.instructions}
+                        </p>
+                      )}
                     </div>
-                    <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600 font-medium">
-                      <span className="font-mono">
-                        ⏰ {r.start_time?.slice(0, 5)} – {r.end_time?.slice(0, 5)}
-                      </span>
-                      {r.room && <span>🏫 Room {r.room}</span>}
-                    </div>
-                    {r.instructions && (
-                      <p className="text-xs text-slate-500 bg-slate-50 rounded-lg px-2.5 py-1.5 border border-slate-100">
-                        ℹ️ {r.instructions}
-                      </p>
-                    )}
-                  </div>
-                ))}
+                  );
+                })}
               </div>
 
               {/* Desktop / Tablet Table (>= sm) */}

@@ -295,7 +295,7 @@ export default function UnifiedRoutineTable({
         {mobileViewMode === "cards" && (
           <div className="space-y-3">
             {/* Horizontal Day Selector Pills */}
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
               {collegeDays.map((d) => {
                 const isSelected = d === mobileDay;
                 const isToday = d === todayName;
@@ -305,9 +305,9 @@ export default function UnifiedRoutineTable({
                     key={d}
                     type="button"
                     onClick={() => setMobileDay(d)}
-                    className={`shrink-0 flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-bold transition-all ${
+                    className={`shrink-0 flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-bold transition-all duration-200 active:scale-95 ${
                       isSelected
-                        ? "bg-blue-700 text-white shadow-sm ring-2 ring-blue-700 ring-offset-1"
+                        ? "bg-[#101f32] text-white shadow-sm ring-2 ring-[#101f32]/20"
                         : "bg-white text-gray-700 border border-gray-200 hover:bg-gray-50"
                     }`}
                   >
@@ -327,7 +327,10 @@ export default function UnifiedRoutineTable({
             </div>
 
             {/* Active Day Header */}
-            <div className="bg-white rounded-xl border border-gray-200 p-3 shadow-xs flex items-center justify-between">
+            <div
+              key={mobileDay}
+              className="profile-panel-switch bg-white rounded-xl border border-gray-200 p-3 shadow-xs flex items-center justify-between"
+            >
               <div>
                 <span className="text-xs font-bold text-gray-500 uppercase tracking-wider block">
                   Selected Day Schedule

@@ -1373,15 +1373,168 @@ footer.site-footer {
   animation: profileToastPop 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+/* ─── HRMDC STUDENT PORTAL MOTION SYSTEM (60FPS GPU TRANSFORM/OPACITY) ─── */
+@keyframes spShimmer {
+  0% {
+    transform: translate3d(-100%, 0, 0);
+  }
+  100% {
+    transform: translate3d(100%, 0, 0);
+  }
+}
+
+@keyframes spModalIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes spBackdropIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes spSidebarIn {
+  from {
+    opacity: 0;
+    transform: translate3d(-14px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes spProgressIndeterminate {
+  0% {
+    transform: translateX(-100%) scaleX(0.35);
+  }
+  50% {
+    transform: translateX(40%) scaleX(0.65);
+  }
+  100% {
+    transform: translateX(210%) scaleX(0.35);
+  }
+}
+
+.sp-enter {
+  animation: profileFadeUp 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.sp-sidebar-enter {
+  animation: spSidebarIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.sp-modal-in {
+  animation: spModalIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.sp-backdrop-in {
+  animation: spBackdropIn 0.22s ease-out both;
+}
+
+.sp-shimmer {
+  position: relative;
+  overflow: hidden;
+  background-color: #e2e8f0;
+}
+
+.sp-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.65) 50%,
+    transparent 100%
+  );
+  animation: spShimmer 1.45s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.sp-top-loader {
+  animation: spProgressIndeterminate 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  transform-origin: left;
+}
+
+/* Smooth GPU card lift on desktop hover, clean tactile press on touchscreens */
+.sp-card-interactive {
+  transition:
+    transform 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.22s ease,
+    background-color 0.22s ease;
+}
+
+@media (hover: hover) {
+  .sp-card-interactive:hover {
+    transform: translate3d(0, -3px, 0);
+    box-shadow: 0 14px 32px -14px rgba(16, 31, 50, 0.16);
+    border-color: rgba(59, 130, 246, 0.42);
+  }
+}
+
+.sp-card-interactive:active {
+  transform: scale(0.985);
+}
+
+/* Smooth accordion submenu reveal */
+.sp-accordion {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.22s ease;
+}
+
+.sp-accordion[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.sp-accordion > div {
+  overflow: hidden;
+}
+
+/* Lightweight mobile performance tuning: reduce heavy ambient blurs on small/touch screens */
+@media (max-width: 767px) {
+  .profile-orb-float {
+    animation: none;
+    filter: blur(20px);
+    opacity: 0.7;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .profile-fade-up,
   .profile-panel-switch,
   .profile-orb-float,
   .profile-toast-pop,
-  .profile-hero-sheen::after {
+  .profile-hero-sheen::after,
+  .sp-enter,
+  .sp-sidebar-enter,
+  .sp-modal-in,
+  .sp-backdrop-in,
+  .sp-shimmer::after,
+  .sp-top-loader {
     animation: none !important;
   }
-  .profile-card-smooth:hover {
+  .profile-card-smooth:hover,
+  .sp-card-interactive:hover,
+  .sp-card-interactive:active {
     transform: none !important;
+  }
+  .sp-accordion {
+    transition: none !important;
   }
 }
