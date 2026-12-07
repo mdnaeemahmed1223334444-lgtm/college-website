@@ -307,8 +307,9 @@ export default function StudentProfileView({ profile }: { profile: StudentProfil
               <input
                 name="currentPassword"
                 type="password"
+                autoComplete="current-password"
                 required
-                className="mt-1 w-full rounded border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-blue-500 focus:outline-none"
+                className="mt-1 w-full h-11 rounded-xl border border-gray-300 px-3.5 text-base sm:text-sm shadow-2xs focus:border-blue-500 focus:outline-none"
               />
             </div>
 
@@ -317,9 +318,10 @@ export default function StudentProfileView({ profile }: { profile: StudentProfil
               <input
                 name="newPassword"
                 type="password"
+                autoComplete="new-password"
                 minLength={6}
                 required
-                className="mt-1 w-full rounded border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-blue-500 focus:outline-none"
+                className="mt-1 w-full h-11 rounded-xl border border-gray-300 px-3.5 text-base sm:text-sm shadow-2xs focus:border-blue-500 focus:outline-none"
               />
               <p className="mt-1 text-[11px] text-gray-400">Must be at least 6 characters.</p>
             </div>
@@ -329,9 +331,10 @@ export default function StudentProfileView({ profile }: { profile: StudentProfil
               <input
                 name="confirmPassword"
                 type="password"
+                autoComplete="new-password"
                 minLength={6}
                 required
-                className="mt-1 w-full rounded border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-blue-500 focus:outline-none"
+                className="mt-1 w-full h-11 rounded-xl border border-gray-300 px-3.5 text-base sm:text-sm shadow-2xs focus:border-blue-500 focus:outline-none"
               />
             </div>
 

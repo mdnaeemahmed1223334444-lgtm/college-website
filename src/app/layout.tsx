@@ -6,7 +6,11 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,
-  themeColor: "#101f32",
+  viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#101f32" },
+    { media: "(prefers-color-scheme: dark)", color: "#101f32" },
+  ],
 };
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -39,6 +43,16 @@ export async function generateMetadata(): Promise<Metadata> {
     description,
     keywords: seo.keywords || undefined,
     icons: Object.keys(icons).length > 0 ? icons : undefined,
+    appleWebApp: {
+      capable: true,
+      statusBarStyle: "default",
+      title: shortName ? `${shortName} Portal` : "Student Portal",
+    },
+    formatDetection: {
+      telephone: true,
+      email: true,
+      address: false,
+    },
     openGraph: {
       title,
       description,

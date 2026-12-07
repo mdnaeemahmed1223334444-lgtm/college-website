@@ -8,25 +8,41 @@ export const metadata = {
   description: "View academic status, identity details, and personal information.",
 };
 
-function InfoRow({ label, value }: { label: string; value?: string | number | null }) {
+function InfoRow({
+  label,
+  value,
+  href,
+}: {
+  label: string;
+  value?: string | number | null;
+  href?: string;
+}) {
   if (!value) return null;
   return (
-    <div className="flex flex-col sm:flex-row sm:items-center gap-1 py-3 border-b border-gray-100 last:border-0">
-      <dt className="text-xs font-bold uppercase tracking-wider text-gray-500 sm:w-44 flex-shrink-0">
+    <div className="flex flex-col sm:flex-row sm:items-center gap-0.5 sm:gap-2 py-3 border-b border-slate-100 last:border-0">
+      <dt className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-slate-500 sm:w-44 shrink-0">
         {label}
       </dt>
-      <dd className="text-sm text-gray-900 font-medium">{value}</dd>
+      <dd className="text-sm text-slate-900 font-semibold break-words min-w-0">
+        {href ? (
+          <a href={href} className="text-blue-700 hover:underline">
+            {value}
+          </a>
+        ) : (
+          value
+        )}
+      </dd>
     </div>
   );
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-xl border border-gray-200 bg-white overflow-hidden shadow-sm">
-      <div className="bg-gray-50 border-b border-gray-200 px-5 py-3">
-        <h2 className="text-xs font-bold uppercase tracking-wider text-gray-600">{title}</h2>
+    <div className="rounded-2xl border border-slate-200/90 bg-white overflow-hidden shadow-2xs">
+      <div className="bg-slate-50 border-b border-slate-200/80 px-4 sm:px-5 py-3">
+        <h2 className="text-xs font-extrabold uppercase tracking-wider text-slate-600">{title}</h2>
       </div>
-      <dl className="px-5 py-1">{children}</dl>
+      <dl className="px-4 sm:px-5 py-1">{children}</dl>
     </div>
   );
 }
@@ -185,8 +201,10 @@ export default async function StudentProfilePage() {
         <InfoRow label="Date of Birth" value={student.date_of_birth ? new Date(student.date_of_birth).toLocaleDateString("en-GB") : undefined} />
         <InfoRow label="Blood Group" value={student.blood_group} />
         <InfoRow label="Religion" value={student.religion} />
-        <InfoRow label="Phone" value={student.phone} />
-        <InfoRow label="Email" value={student.email} />
+        <InfoRow label="Phone" value={student.phone} href={student.phone ? `tel:${student.phone}` : undefined} />
+        <InfoRow label="Email" value={student.email} href={student.email ? `mailto:${student.email}` : undefined} />
+        <InfoRow label="Notification WhatsApp" value={student.notification_whatsapp} href={student.notification_whatsapp ? `tel:${student.notification_whatsapp}` : undefined} />
+        <InfoRow label="Notification Email" value={student.notification_email} href={student.notification_email ? `mailto:${student.notification_email}` : undefined} />
         <InfoRow label="Present Address" value={student.address} />
         <InfoRow label="Permanent Address" value={student.permanent_address} />
       </Section>
@@ -194,11 +212,11 @@ export default async function StudentProfilePage() {
       {/* Guardian Info */}
       <Section title="Family & Guardian">
         <InfoRow label="Father's Name" value={student.father_name} />
-        <InfoRow label="Father's Phone" value={student.father_phone} />
+        <InfoRow label="Father's Phone" value={student.father_phone} href={student.father_phone ? `tel:${student.father_phone}` : undefined} />
         <InfoRow label="Mother's Name" value={student.mother_name} />
-        <InfoRow label="Mother's Phone" value={student.mother_phone} />
+        <InfoRow label="Mother's Phone" value={student.mother_phone} href={student.mother_phone ? `tel:${student.mother_phone}` : undefined} />
         <InfoRow label="Guardian Name" value={student.guardian_name} />
-        <InfoRow label="Guardian Phone" value={student.guardian_phone} />
+        <InfoRow label="Guardian Phone" value={student.guardian_phone} href={student.guardian_phone ? `tel:${student.guardian_phone}` : undefined} />
         <InfoRow label="Guardian Relation" value={student.guardian_relation} />
       </Section>
     </div>

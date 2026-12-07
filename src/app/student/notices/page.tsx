@@ -26,20 +26,20 @@ export default async function StudentNoticesPage() {
   const notices = await getNotices({ status: "published", limit: 50 });
 
   return (
-    <div className="space-y-6 max-w-3xl">
+    <div className="space-y-5 sm:space-y-6 w-full max-w-4xl">
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-gray-900">
+          <h2 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900">
             Notices &amp; Announcements
-          </h1>
-          <p className="text-sm text-gray-500 mt-1">
+          </h2>
+          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
             Official notices from college administration
           </p>
         </div>
         <Link
           href="/student/dashboard"
-          className="rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-xs font-bold text-gray-700 hover:bg-gray-50 shadow-xs"
+          className="inline-flex items-center justify-center h-10 sm:h-9 rounded-xl border border-slate-300 bg-white px-4 text-xs font-bold text-slate-700 hover:bg-slate-50 shadow-2xs self-start active:scale-95 transition"
         >
           ← Dashboard
         </Link>
@@ -117,7 +117,8 @@ export default async function StudentNoticesPage() {
                     href={notice.attachment_url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-blue-50 border border-blue-200 px-3 py-1.5 text-xs font-bold text-blue-700 hover:bg-blue-100 transition"
+                    download
+                    className="mt-3.5 inline-flex items-center justify-center gap-1.5 min-h-[42px] sm:min-h-[36px] rounded-xl bg-blue-50 border border-blue-200 px-4 py-2 text-xs font-bold text-blue-700 hover:bg-blue-100 active:scale-95 transition"
                   >
                     📎 Download Attachment
                   </a>

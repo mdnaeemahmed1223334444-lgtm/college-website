@@ -1228,3 +1228,41 @@ footer.site-footer {
 .animate-moveBackground {
   animation: moveBackground 80s linear infinite;
 }
+
+/* ─── CROSS-DEVICE MOBILE (iOS / ANDROID) & SAFE-AREA UTILITIES ─── */
+.student-portal-root {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  -webkit-text-size-adjust: 100%;
+}
+
+.pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.pb-safe-nav {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0px));
+}
+
+.pb-portal-main {
+  padding-bottom: calc(5.25rem + env(safe-area-inset-bottom, 0px));
+}
+
+@media (min-width: 1024px) {
+  .pb-portal-main {
+    padding-bottom: 2.5rem;
+  }
+}
+
+/* Hide scrollbars cleanly for horizontal pill strips & mobile carousels */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}

@@ -89,6 +89,24 @@ export default async function StudentAttendancePage() {
             </div>
           </div>
 
+          {/* Progress Bar */}
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">
+            <div className="flex items-center justify-between text-xs font-bold mb-2">
+              <span className="text-slate-700">Attendance Rate vs. 75% Exam Requirement</span>
+              <span className={attendance.percentage >= 75 ? "text-emerald-700" : "text-rose-700"}>
+                {attendance.percentage}% {attendance.percentage >= 75 ? "• Eligible" : "• Low"}
+              </span>
+            </div>
+            <div className="h-2.5 w-full rounded-full bg-slate-100 overflow-hidden">
+              <div
+                className={`h-full rounded-full ${
+                  attendance.percentage >= 75 ? "bg-emerald-500" : "bg-rose-500"
+                }`}
+                style={{ width: `${Math.min(100, Math.max(0, attendance.percentage))}%` }}
+              />
+            </div>
+          </div>
+
           {/* Gate Attendance Info Banner */}
           <div className="rounded-xl border border-indigo-100 bg-indigo-50 p-4 text-xs text-indigo-900 flex items-start gap-3">
             <span className="text-xl">🪪</span>

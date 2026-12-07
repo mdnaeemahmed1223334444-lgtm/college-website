@@ -15,11 +15,18 @@ export default async function ExamSchedulePage() {
   const supabase = privateAdmin();
   if (supabase) {
     try {
-      const { data } = await supabase
+      let query = supabase
         .from("exam_routines")
         .select("*")
-        .eq("is_published", true)
-        .or(`batch_id.is.null,batch_id.eq.${student.batch_id}`)
+        .eq("is_published", true);
+
+      if (student.batch_id) {
+        query = query.or(`batch_id.is.null,batch_id.eq.${student.batch_id}`);
+      } else {
+        query = query.is("batch_id", null);
+      }
+
+      const { data } = await query
         .order("exam_date", { ascending: true })
         .order("start_time", { ascending: true });
 
@@ -33,50 +40,98 @@ export default async function ExamSchedulePage() {
     }
   }
 
-  // Group by exam_name
   const byExam = new Map<string, any[]>();
   for (const r of exams) {
-    const key = r.exam_name || "General";
+    const key = r.exam_name || "General Examination";
     if (!byExam.has(key)) byExam.set(key, []);
     byExam.get(key)!.push(r);
   }
 
+  const formatDate = (raw?: string) =>
+    raw
+      ? new Date(raw).toLocaleDateString("en-GB", {
+          weekday: "short",
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+        })
+      : "—";
+
   return (
-    <div className="space-y-6 max-w-4xl">
+    <div className="space-y-5 sm:space-y-6 w-full max-w-4xl">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-gray-900">Exam Schedule</h1>
-          <p className="text-sm text-gray-500 mt-1">
+          <h2 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900">
+            Exam Schedule
+          </h2>
+          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
             Upcoming examinations for <strong>{student.batch_name}</strong>
           </p>
         </div>
         <Link
           href="/student/dashboard"
-          className="rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-xs font-bold text-gray-700 hover:bg-gray-50 shadow-xs"
+          className="inline-flex items-center justify-center h-10 sm:h-9 rounded-xl border border-slate-300 bg-white px-4 text-xs font-bold text-slate-700 hover:bg-slate-50 shadow-2xs self-start active:scale-95 transition"
         >
-          ← Dashboard
+          ← Back to Dashboard
         </Link>
       </div>
 
       {exams.length === 0 ? (
-        <div className="rounded-xl border border-gray-200 bg-white p-10 text-center">
-          <p className="text-5xl mb-4">📝</p>
-          <p className="text-lg font-bold text-gray-900">No Exam Schedule Published</p>
-          <p className="text-sm text-gray-500 mt-2">
-            Exam schedules will appear here once published by the administration.
+        <div className="rounded-2xl border border-slate-200 bg-white p-8 sm:p-12 text-center shadow-2xs">
+          <p className="text-5xl mb-3">📝</p>
+          <p className="text-base sm:text-lg font-extrabold text-slate-900">
+            No Exam Schedule Published
+          </p>
+          <p className="text-xs sm:text-sm text-slate-500 mt-1.5 max-w-md mx-auto">
+            Exam schedules will appear here automatically once published by the examination office.
           </p>
         </div>
       ) : (
         <div className="space-y-6">
           {Array.from(byExam.entries()).map(([examName, records]) => (
-            <div key={examName} className="rounded-xl border border-gray-200 bg-white overflow-hidden shadow-sm">
-              <div className="bg-indigo-700 px-5 py-3">
-                <h2 className="text-sm font-bold text-white">{examName}</h2>
+            <div
+              key={examName}
+              className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs"
+            >
+              <div className="bg-gradient-to-r from-[#101f32] to-indigo-800 px-4 sm:px-5 py-3.5 flex items-center justify-between gap-2">
+                <h3 className="text-sm font-extrabold text-white truncate">{examName}</h3>
+                <span className="shrink-0 rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-bold text-blue-100">
+                  {records.length} Paper{records.length === 1 ? "" : "s"}
+                </span>
               </div>
-              <div className="overflow-x-auto">
+
+              {/* Native Mobile Cards (< sm) */}
+              <div className="block sm:hidden divide-y divide-slate-100">
+                {records.map((r: any, i: number) => (
+                  <div key={r.id || i} className="p-4 space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <h4 className="text-sm font-extrabold text-slate-900 leading-snug">
+                        {r.subject}
+                      </h4>
+                      <span className="shrink-0 rounded-lg bg-indigo-50 border border-indigo-200 px-2 py-0.5 font-mono text-[11px] font-bold text-indigo-800">
+                        {formatDate(r.exam_date)}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600 font-medium">
+                      <span className="font-mono">
+                        ⏰ {r.start_time?.slice(0, 5)} – {r.end_time?.slice(0, 5)}
+                      </span>
+                      {r.room && <span>🏫 Room {r.room}</span>}
+                    </div>
+                    {r.instructions && (
+                      <p className="text-xs text-slate-500 bg-slate-50 rounded-lg px-2.5 py-1.5 border border-slate-100">
+                        ℹ️ {r.instructions}
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              {/* Desktop / Tablet Table (>= sm) */}
+              <div className="hidden sm:block overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-gray-50 border-b border-gray-200 text-gray-500 uppercase tracking-wider font-bold">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase tracking-wider font-bold">
                     <tr>
                       <th className="px-4 py-3">Date</th>
                       <th className="px-4 py-3">Subject</th>
@@ -85,25 +140,18 @@ export default async function ExamSchedulePage() {
                       <th className="px-4 py-3">Instructions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-gray-100">
+                  <tbody className="divide-y divide-slate-100">
                     {records.map((r: any, i: number) => (
-                      <tr key={i} className="hover:bg-gray-50/50">
-                        <td className="px-4 py-3 font-mono font-bold text-gray-900 whitespace-nowrap">
-                          {r.exam_date
-                            ? new Date(r.exam_date).toLocaleDateString("en-GB", {
-                                weekday: "short",
-                                day: "2-digit",
-                                month: "short",
-                                year: "numeric",
-                              })
-                            : "—"}
+                      <tr key={r.id || i} className="hover:bg-slate-50/70">
+                        <td className="px-4 py-3 font-mono font-bold text-slate-900 whitespace-nowrap">
+                          {formatDate(r.exam_date)}
                         </td>
-                        <td className="px-4 py-3 font-semibold text-gray-900">{r.subject}</td>
-                        <td className="px-4 py-3 font-mono text-gray-700 whitespace-nowrap">
+                        <td className="px-4 py-3 font-bold text-slate-900">{r.subject}</td>
+                        <td className="px-4 py-3 font-mono text-slate-700 whitespace-nowrap">
                           {r.start_time?.slice(0, 5)} – {r.end_time?.slice(0, 5)}
                         </td>
-                        <td className="px-4 py-3 text-gray-500">{r.room || "—"}</td>
-                        <td className="px-4 py-3 text-gray-500 max-w-xs truncate">
+                        <td className="px-4 py-3 text-slate-600">{r.room || "—"}</td>
+                        <td className="px-4 py-3 text-slate-500 max-w-xs">
                           {r.instructions || "—"}
                         </td>
                       </tr>
