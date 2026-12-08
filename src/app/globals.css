@@ -1506,6 +1506,25 @@ footer.site-footer {
   overflow: hidden;
 }
 
+/* Dark-navy sidebar glass input override */
+input.admin-dark-input {
+  color-scheme: dark !important;
+  background-color: rgba(255, 255, 255, 0.09) !important;
+  color: #ffffff !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
+}
+
+input.admin-dark-input::placeholder {
+  color: rgba(203, 213, 225, 0.72) !important;
+}
+
+input.admin-dark-input:focus {
+  background-color: rgba(255, 255, 255, 0.14) !important;
+  color: #ffffff !important;
+  border-color: #c5a46d !important;
+  box-shadow: 0 0 0 2px rgba(197, 164, 109, 0.3) !important;
+}
+
 /* Lightweight mobile performance tuning: reduce heavy ambient blurs on small/touch screens */
 @media (max-width: 767px) {
   .profile-orb-float {
