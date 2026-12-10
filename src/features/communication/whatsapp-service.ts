@@ -1480,6 +1480,120 @@ export async function getWhatsAppSessionQrAction(
 }
 
 /**
+ * Requests an 8-character WhatsApp "Link with Phone Number" pairing code so teachers or admins
+ * who only have ONE phone can log into WhatsApp without scanning a QR code!
+ */
+export async function requestWhatsAppPairingCodeAction(
+  sessionId: string,
+  phoneNumber: string,
+  meta?: {
+    owner_type?: "college" | "teacher";
+    teacher_id?: string;
+    teacher_name?: string;
+  }
+): Promise<{
+  success: boolean;
+  session_id: string;
+  connected: boolean;
+  status: string;
+  pairing_code?: string | null;
+  raw_code?: string | null;
+  phone?: string | null;
+  auth_storage?: string | null;
+  error?: string;
+}> {
+  const cleanSession = (sessionId || DEFAULT_COLLEGE_SESSION_ID).trim();
+  const normalizedPhone = normalizeWhatsAppNumber(phoneNumber);
+
+  if (!normalizedPhone || normalizedPhone.length < 10) {
+    return {
+      success: false,
+      session_id: cleanSession,
+      connected: false,
+      status: "INVALID_PHONE",
+      error: "Please enter a valid WhatsApp phone number (e.g. 01712345678 or 8801712345678).",
+    };
+  }
+
+  try {
+    await requireRole(["admin", "teacher"]);
+    const settings = await getWhatsAppSettings();
+    if (!settings.service_url) {
+      return {
+        success: false,
+        session_id: cleanSession,
+        connected: false,
+        status: "NOT_CONFIGURED",
+        error: "Render WhatsApp service URL is not configured yet. Ask the admin to set it in WhatsApp Settings.",
+      };
+    }
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 22000);
+    const res = await fetch(`${settings.service_url}/pair-code`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": settings.api_key,
+      },
+      body: JSON.stringify({
+        session_id: cleanSession,
+        phone: normalizedPhone,
+      }),
+      signal: controller.signal,
+      cache: "no-store",
+    });
+    clearTimeout(timeout);
+
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+      return {
+        success: false,
+        session_id: cleanSession,
+        connected: false,
+        status: `HTTP_${res.status}`,
+        error:
+          data?.error ||
+          `WhatsApp server returned HTTP ${res.status}. Make sure the latest Render WhatsApp server is deployed.`,
+      };
+    }
+
+    await upsertWhatsAppSessionRegistryRecord({
+      session_id: data?.session_id || cleanSession,
+      owner_type:
+        meta?.owner_type || (cleanSession === DEFAULT_COLLEGE_SESSION_ID ? "college" : "teacher"),
+      teacher_id: meta?.teacher_id,
+      teacher_name: meta?.teacher_name,
+      phone: data?.phone || null,
+      connected: Boolean(data?.connected),
+      status: data?.status || (data?.pairing_code ? "pairing_code_ready" : "idle"),
+      last_synced_at: new Date().toISOString(),
+    });
+
+    return {
+      success: true,
+      session_id: data?.session_id || cleanSession,
+      connected: Boolean(data?.connected),
+      status: data?.status || "pairing code ready",
+      pairing_code: data?.pairing_code || null,
+      raw_code: data?.raw_code || null,
+      phone: data?.phone || null,
+      auth_storage: data?.auth_storage || null,
+    };
+  } catch (err: any) {
+    return {
+      success: false,
+      session_id: cleanSession,
+      connected: false,
+      status: "OFFLINE",
+      error:
+        err.message ||
+        "Could not reach WhatsApp server (Render may be waking up — please retry in a few seconds).",
+    };
+  }
+}
+
+/**
  * Logs out a specific WhatsApp session (Main College or a Guide Teacher) and clears its Supabase session.
  */
 export async function logoutWhatsAppSessionAction(sessionId: string): Promise<{

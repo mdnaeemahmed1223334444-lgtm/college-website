@@ -173,11 +173,12 @@ export default function TeacherWhatsAppClient({
         )}
       </div>
 
-      {/* 1. In-Website QR Scanner Card */}
+      {/* 1. In-Website QR & Single-Phone Pairing Code Card */}
       <WhatsAppQrScannerCard
         sessionId={sessionId}
         title={`Link WhatsApp for ${activeTeacher.full_name}`}
-        subtitle="Scan directly inside this page — your session ID is stored securely in Supabase so you stay logged in."
+        subtitle="Use the 8-character Phone Code (works on a single phone!) or scan the QR code — your session is saved securely in Supabase."
+        defaultPhone={activeTeacher.phone || ""}
         ownerMeta={{
           owner_type: "teacher",
           teacher_id: activeTeacher.id,

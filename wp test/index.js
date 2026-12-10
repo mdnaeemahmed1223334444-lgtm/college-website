@@ -13,7 +13,7 @@ import {
   getDefaultSessionId,
 } from './supabase-auth.js';
 
-const { useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion } = baileys;
+const { useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, Browsers } = baileys;
 const makeWASocket =
   typeof baileys.default === 'function'
     ? baileys.default
@@ -75,6 +75,8 @@ function getOrCreateSession(rawSessionId) {
       sessionId,
       sock: null,
       qr: null,
+      pairingCode: null,
+      pairingPhone: null,
       connected: false,
       info: 'idle',
       isConnecting: false,
@@ -97,16 +99,15 @@ function getSessionSummary(s) {
     phone: s.sock?.user?.id ? s.sock.user.id.split(':')[0] : null,
     name: s.sock?.user?.name || null,
     has_qr: Boolean(s.qr),
+    pairing_code: !s.connected ? s.pairingCode || null : null,
   };
 }
 
 /**
- * Normalizes phone numbers for WhatsApp.
- * - Strips non-digits (+, spaces, hyphens).
- * - Converts Bangladesh 11-digit numbers starting with 0 (e.g. 01712345678) to 8801712345678.
- * - Formats to WhatsApp JID (@s.whatsapp.net).
+ * Normalizes a phone number into pure international digits (no +, no spaces, no @s.whatsapp.net).
+ * Converts Bangladesh local 11-digit numbers (01XXXXXXXXX) to 8801XXXXXXXXX.
  */
-function normalizeToWhatsAppJid(raw) {
+function normalizeToDigits(raw) {
   if (!raw) return null;
   let digits = String(raw).replace(/\D/g, '');
   if (!digits) return null;
@@ -117,7 +118,27 @@ function normalizeToWhatsAppJid(raw) {
     digits = '880' + digits;
   }
 
+  return digits;
+}
+
+/**
+ * Normalizes phone numbers for WhatsApp.
+ * - Strips non-digits (+, spaces, hyphens).
+ * - Converts Bangladesh 11-digit numbers starting with 0 (e.g. 01712345678) to 8801712345678.
+ * - Formats to WhatsApp JID (@s.whatsapp.net).
+ */
+function normalizeToWhatsAppJid(raw) {
+  const digits = normalizeToDigits(raw);
+  if (!digits) return null;
   return `${digits}@s.whatsapp.net`;
+}
+
+function formatPairingCode(code) {
+  const clean = String(code || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+  if (clean.length === 8) {
+    return `${clean.slice(0, 4)}-${clean.slice(4)}`;
+  }
+  return clean;
 }
 
 function scheduleSessionReconnect(session, delayMs = 3000) {
@@ -179,13 +200,11 @@ async function connectSession(rawSessionId) {
       auth: state,
       version,
       logger: pino({ level: 'silent' }),
-      browser: [
-        session.sessionId === DEFAULT_SESSION_ID
-          ? 'College Attendance & Notification System'
-          : `College Guide Teacher (${session.sessionId})`,
-        'Chrome',
-        '1.0.0',
-      ],
+      // Standard browser signature required so BOTH QR Code AND 8-digit Phone Pairing Code work reliably
+      browser:
+        typeof Browsers?.ubuntu === 'function'
+          ? Browsers.ubuntu('Chrome')
+          : ['Ubuntu', 'Chrome', '20.0.04'],
       syncFullHistory: false,
     });
 
@@ -197,7 +216,7 @@ async function connectSession(rawSessionId) {
 
       if (newQr) {
         session.qr = newQr;
-        session.info = 'qr ready';
+        session.info = session.pairingCode ? 'pairing code ready' : 'qr ready';
         session.isConnecting = false;
         console.log(`[${session.sessionId}] WhatsApp QR Code ready for scanning`);
       }
@@ -205,6 +224,8 @@ async function connectSession(rawSessionId) {
       if (connection === 'open') {
         session.connected = true;
         session.qr = null;
+        session.pairingCode = null;
+        session.pairingPhone = null;
         session.info = 'connected';
         session.isConnecting = false;
         session.hadSavedCreds = true;
@@ -223,6 +244,8 @@ async function connectSession(rawSessionId) {
         if (code === DisconnectReason.loggedOut) {
           console.log(`[${session.sessionId}] Logged out from phone, clearing stored credentials...`);
           session.qr = null;
+          session.pairingCode = null;
+          session.pairingPhone = null;
           session.hadSavedCreds = false;
           await session.clearSessionFn().catch(() => {});
           // Keep default session ready to show QR; teacher sessions stay idle until requested again
@@ -231,12 +254,13 @@ async function connectSession(rawSessionId) {
           }
         } else {
           await session.flushSessionFn().catch(() => {});
-          // Auto-reconnect if it's default session OR had saved credentials (or restartRequired after QR scan)
+          // Auto-reconnect if it's default session OR had saved credentials (or restartRequired after QR/pairing code)
           if (
             session.sessionId === DEFAULT_SESSION_ID ||
             session.hadSavedCreds ||
             code === DisconnectReason.restartRequired ||
-            session.qr
+            session.qr ||
+            session.pairingCode
           ) {
             scheduleSessionReconnect(
               session,
@@ -617,6 +641,111 @@ app.get('/qr-data', async (req, res) => {
   });
 });
 
+/**
+ * POST /pair-code  (and GET /pair-code?session=<id>&phone=<number>)
+ * Generates an 8-character WhatsApp "Link with phone number" Pairing Code so teachers/admins
+ * who only have ONE phone can log in without scanning a QR code!
+ */
+async function handlePairCode(req, res) {
+  try {
+    const rawSession = req.body?.session_id || req.query.session || DEFAULT_SESSION_ID;
+    const rawPhone = req.body?.phone || req.body?.number || req.query.phone || '';
+    const phoneDigits = normalizeToDigits(rawPhone);
+
+    if (!phoneDigits || phoneDigits.length < 10) {
+      return res.status(400).json({
+        success: false,
+        error: 'Please enter a valid WhatsApp phone number (e.g. 01712345678 or 8801712345678).',
+      });
+    }
+
+    const session = getOrCreateSession(String(rawSession));
+
+    if (session.connected) {
+      return res.json({
+        success: true,
+        ...getSessionSummary(session),
+        pairing_code: null,
+        message: 'WhatsApp is already connected for this session.',
+      });
+    }
+
+    // Ensure a fresh unregistered socket is open and ready for pairing code request
+    if (session.reconnectTimer) {
+      clearTimeout(session.reconnectTimer);
+      session.reconnectTimer = null;
+    }
+
+    // If socket doesn't exist, already closed, or hasn't started connecting, connect fresh
+    if (
+      !session.sock ||
+      session.info.startsWith('closed') ||
+      session.info.startsWith('error') ||
+      (!session.qr && !session.isConnecting)
+    ) {
+      session.qr = null;
+      session.pairingCode = null;
+      await connectSession(session.sessionId);
+    }
+
+    // Wait up to 10 seconds for Baileys noise handshake to emit QR / be ready for requestPairingCode
+    const start = Date.now();
+    while (!session.connected && !session.qr && Date.now() - start < 10000) {
+      await new Promise((r) => setTimeout(r, 350));
+    }
+
+    if (session.connected) {
+      return res.json({
+        success: true,
+        ...getSessionSummary(session),
+        pairing_code: null,
+        message: 'WhatsApp reconnected automatically from saved session.',
+      });
+    }
+
+    if (!session.sock || typeof session.sock.requestPairingCode !== 'function') {
+      return res.status(503).json({
+        success: false,
+        session_id: session.sessionId,
+        error: 'WhatsApp socket is still initializing. Please try again in 3 seconds.',
+      });
+    }
+
+    if (session.sock.authState?.creds?.registered) {
+      return res.status(409).json({
+        success: false,
+        session_id: session.sessionId,
+        error: 'This session has saved credentials. Click Logout / Switch Number first to pair a new phone.',
+      });
+    }
+
+    const rawCode = await session.sock.requestPairingCode(phoneDigits);
+    const formatted = formatPairingCode(rawCode);
+    session.pairingCode = formatted;
+    session.pairingPhone = phoneDigits;
+    session.info = 'pairing code ready';
+
+    console.log(`[${session.sessionId}] Generated WhatsApp pairing code for +${phoneDigits}`);
+
+    return res.json({
+      success: true,
+      ...getSessionSummary(session),
+      pairing_code: formatted,
+      raw_code: String(rawCode || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase(),
+      requested_phone: phoneDigits,
+    });
+  } catch (err) {
+    console.error('Pairing code error:', err);
+    return res.status(500).json({
+      success: false,
+      error: err?.message || 'Failed to generate WhatsApp pairing code. Please try again.',
+    });
+  }
+}
+
+app.post('/pair-code', handlePairCode);
+app.get('/pair-code', handlePairCode);
+
 // Interactive HTML QR page (supports ?session=<id>)
 app.get('/qr', async (req, res) => {
   const keyParam = encodeURIComponent(
@@ -740,6 +869,8 @@ async function handleLogout(req, res) {
     session.sock = null;
     session.connected = false;
     session.qr = null;
+    session.pairingCode = null;
+    session.pairingPhone = null;
     session.isConnecting = false;
     session.hadSavedCreds = false;
     session.info = 'logged out';

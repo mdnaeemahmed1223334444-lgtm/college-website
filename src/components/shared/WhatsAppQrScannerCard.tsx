@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import {
   getWhatsAppSessionQrAction,
+  requestWhatsAppPairingCodeAction,
   logoutWhatsAppSessionAction,
 } from "@/features/communication/whatsapp-service";
 
@@ -10,6 +11,7 @@ interface Props {
   sessionId: string;
   title: string;
   subtitle?: string;
+  defaultPhone?: string | null;
   ownerMeta?: {
     owner_type: "college" | "teacher";
     teacher_id?: string;
@@ -26,10 +28,13 @@ interface Props {
   }) => void;
 }
 
+type LinkMethod = "code" | "qr";
+
 export default function WhatsAppQrScannerCard({
   sessionId,
   title,
   subtitle,
+  defaultPhone = "",
   ownerMeta,
   initialConnected = false,
   initialPhone = null,
@@ -40,67 +45,140 @@ export default function WhatsAppQrScannerCard({
   const [phone, setPhone] = useState<string | null>(initialPhone);
   const [statusText, setStatusText] = useState<string>(initialConnected ? "connected" : "idle");
   const [authStorage, setAuthStorage] = useState<string | null>(null);
+
+  // Link method toggle: "code" (1-phone friendly 8-digit pairing code) or "qr" (QR camera scan)
+  const [linkMethod, setLinkMethod] = useState<LinkMethod>("code");
+
+  // QR state
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+
+  // Pairing code state
+  const [phoneInput, setPhoneInput] = useState<string>(defaultPhone || "");
+  const [pairingCode, setPairingCode] = useState<string | null>(null);
+  const [isGeneratingCode, setIsGeneratingCode] = useState(false);
+  const [copiedCode, setCopiedCode] = useState(false);
+
+  // Shared polling & logout state
   const [isPolling, setIsPolling] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const fetchQrOrStatus = useCallback(async (silent = false) => {
-    if (!silent) setIsLoading(true);
-    setErrorMsg(null);
-    try {
-      const res = await getWhatsAppSessionQrAction(sessionId, ownerMeta);
-      if (!res.success && res.error) {
-        setErrorMsg(res.error);
-        setConnected(false);
-      } else {
-        setConnected(res.connected);
-        setPhone(res.phone || null);
-        setStatusText(res.status || "idle");
-        setAuthStorage(res.auth_storage || null);
-        setQrDataUrl(res.qr_data_url || null);
-        if (res.connected) {
-          setIsPolling(false);
+  const fetchQrOrStatus = useCallback(
+    async (silent = false) => {
+      if (!silent) setIsLoading(true);
+      setErrorMsg(null);
+      try {
+        const res = await getWhatsAppSessionQrAction(sessionId, ownerMeta);
+        if (!res.success && res.error) {
+          setErrorMsg(res.error);
+          setConnected(false);
+        } else {
+          setConnected(res.connected);
+          setPhone(res.phone || null);
+          setStatusText(res.status || "idle");
+          setAuthStorage(res.auth_storage || null);
+          setQrDataUrl(res.qr_data_url || null);
+          if (res.connected) {
+            setIsPolling(false);
+            setPairingCode(null);
+          }
+          onStatusChange?.({
+            session_id: res.session_id,
+            connected: res.connected,
+            phone: res.phone,
+            status: res.status,
+          });
         }
-        onStatusChange?.({
-          session_id: res.session_id,
-          connected: res.connected,
-          phone: res.phone,
-          status: res.status,
-        });
+      } catch (err: any) {
+        setErrorMsg(err.message || "Failed to connect to WhatsApp server.");
+      } finally {
+        if (!silent) setIsLoading(false);
       }
-    } catch (err: any) {
-      setErrorMsg(err.message || "Failed to connect to WhatsApp server.");
-    } finally {
-      if (!silent) setIsLoading(false);
-    }
-  }, [sessionId, ownerMeta, onStatusChange]);
+    },
+    [sessionId, ownerMeta, onStatusChange]
+  );
 
   // Reset when switching selected teacher/session
   useEffect(() => {
     setConnected(initialConnected);
     setPhone(initialPhone);
+    setPhoneInput(defaultPhone || "");
     setQrDataUrl(null);
+    setPairingCode(null);
+    setCopiedCode(false);
     setErrorMsg(null);
     setIsPolling(false);
     if (autoFetchOnMount) {
       fetchQrOrStatus(false);
     }
-  }, [sessionId, initialConnected, initialPhone, autoFetchOnMount, fetchQrOrStatus]);
+  }, [sessionId, initialConnected, initialPhone, defaultPhone, autoFetchOnMount, fetchQrOrStatus]);
 
-  // Poll every 4.5s while QR is open until connected
+  // Poll every 4s while QR or Pairing Code is active until connected
   useEffect(() => {
     if (!isPolling || connected) return;
     const timer = setInterval(() => {
       fetchQrOrStatus(true);
-    }, 4500);
+    }, 4000);
     return () => clearInterval(timer);
   }, [isPolling, connected, fetchQrOrStatus]);
 
   const handleStartQrScan = async () => {
+    setLinkMethod("qr");
     setIsPolling(true);
     await fetchQrOrStatus(false);
+  };
+
+  const handleGeneratePairingCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!phoneInput.trim()) {
+      setErrorMsg("Please enter your WhatsApp phone number first (e.g. 01712345678).");
+      return;
+    }
+
+    setIsGeneratingCode(true);
+    setErrorMsg(null);
+    setCopiedCode(false);
+    try {
+      const res = await requestWhatsAppPairingCodeAction(sessionId, phoneInput, ownerMeta);
+      if (!res.success) {
+        setErrorMsg(res.error || "Failed to generate pairing code.");
+      } else if (res.connected) {
+        setConnected(true);
+        setPhone(res.phone || null);
+        setPairingCode(null);
+        setIsPolling(false);
+        onStatusChange?.({
+          session_id: res.session_id,
+          connected: true,
+          phone: res.phone,
+          status: res.status,
+        });
+      } else if (res.pairing_code) {
+        setPairingCode(res.pairing_code);
+        setStatusText(res.status || "pairing code ready");
+        setAuthStorage(res.auth_storage || null);
+        setIsPolling(true); // Auto-poll until user enters the code inside WhatsApp
+      } else {
+        setErrorMsg("Server did not return a pairing code. Please try again.");
+      }
+    } catch (err: any) {
+      setErrorMsg(err.message || "Error generating pairing code.");
+    } finally {
+      setIsGeneratingCode(false);
+    }
+  };
+
+  const handleCopyCode = async () => {
+    if (!pairingCode) return;
+    const clean = pairingCode.replace(/-/g, "");
+    try {
+      await navigator.clipboard.writeText(clean);
+      setCopiedCode(true);
+      setTimeout(() => setCopiedCode(false), 2500);
+    } catch {
+      // ignore clipboard errors
+    }
   };
 
   const handleLogout = async () => {
@@ -119,6 +197,8 @@ export default function WhatsAppQrScannerCard({
         setConnected(false);
         setPhone(null);
         setQrDataUrl(null);
+        setPairingCode(null);
+        setIsPolling(false);
         setStatusText("logged_out");
         onStatusChange?.({
           session_id: sessionId,
@@ -136,25 +216,29 @@ export default function WhatsAppQrScannerCard({
     }
   };
 
+  const codeParts = pairingCode ? pairingCode.split("-") : [];
+
   return (
-    <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-xs space-y-4">
+    <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-xs space-y-4">
+      {/* Top Header */}
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h3 className="text-sm font-extrabold text-gray-900 flex items-center gap-2">
-            <span>📱</span> {title}
+        <div className="min-w-0">
+          <h3 className="text-sm sm:text-base font-extrabold text-slate-900 flex items-center gap-2">
+            <span>📱</span>
+            <span className="truncate">{title}</span>
           </h3>
-          {subtitle && <p className="text-xs text-gray-500 mt-0.5">{subtitle}</p>}
-          <div className="mt-2 flex flex-wrap items-center gap-2">
+          {subtitle && <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">{subtitle}</p>}
+          <div className="mt-2.5 flex flex-wrap items-center gap-2">
             <span
               className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
                 connected
                   ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                  : "bg-gray-100 text-gray-600 border-gray-200"
+                  : "bg-slate-100 text-slate-600 border-slate-200"
               }`}
             >
               <span
                 className={`h-2 w-2 rounded-full ${
-                  connected ? "bg-emerald-500 animate-pulse" : "bg-gray-400"
+                  connected ? "bg-emerald-500 animate-pulse" : "bg-slate-400"
                 }`}
               />
               {connected
@@ -167,7 +251,7 @@ export default function WhatsAppQrScannerCard({
             </span>
 
             {authStorage && (
-              <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 text-[10px] font-semibold">
+              <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-semibold">
                 {authStorage === "supabase" ? "Saved in Supabase" : "Local Disk"}
               </span>
             )}
@@ -177,24 +261,18 @@ export default function WhatsAppQrScannerCard({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={handleStartQrScan}
+            onClick={() => fetchQrOrStatus(false)}
             disabled={isLoading}
-            className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold shadow-xs transition cursor-pointer"
+            className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 disabled:opacity-50 text-slate-800 text-xs font-bold transition active:scale-95 cursor-pointer"
           >
-            {isLoading
-              ? "⏳ Loading..."
-              : connected
-              ? "🔄 Refresh Status"
-              : qrDataUrl
-              ? "🔄 Refresh QR"
-              : "📷 Show QR Code"}
+            {isLoading ? "⏳ Checking..." : "🔄 Refresh Status"}
           </button>
 
           <button
             type="button"
             onClick={handleLogout}
             disabled={isLoggingOut}
-            className="px-3 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-bold transition cursor-pointer disabled:opacity-50"
+            className="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition active:scale-95 cursor-pointer disabled:opacity-50"
           >
             {isLoggingOut ? "⏳ Logging out..." : "🔄 Logout / Switch Number"}
           </button>
@@ -202,60 +280,245 @@ export default function WhatsAppQrScannerCard({
       </div>
 
       {errorMsg && (
-        <div className="rounded-xl bg-red-50 border border-red-200 px-3.5 py-2.5 text-xs text-red-700 font-semibold">
+        <div className="rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs text-rose-700 font-semibold">
           ⚠️ {errorMsg}
         </div>
       )}
 
+      {/* Connected State */}
       {connected && (
-        <div className="rounded-xl bg-emerald-50/80 border border-emerald-200 p-4 flex items-center gap-3">
+        <div className="rounded-2xl bg-emerald-50/80 border border-emerald-200 p-4 flex items-center gap-3">
           <span className="text-2xl">✅</span>
-          <div className="text-xs text-emerald-900">
+          <div className="text-xs text-emerald-950">
             <div className="font-extrabold">WhatsApp Linked &amp; Saved in Supabase</div>
-            <div className="text-emerald-700 mt-0.5">
-              Connected as <span className="font-mono font-bold">+{phone || "Active Device"}</span>. Session credentials are safely synced in Supabase Storage and will restore automatically.
+            <div className="text-emerald-700 mt-0.5 leading-relaxed">
+              Connected as <span className="font-mono font-bold">+{phone || "Active Device"}</span>.
+              Session credentials are safely synced in Supabase Storage and restore automatically.
             </div>
           </div>
         </div>
       )}
 
-      {!connected && qrDataUrl && (
-        <div className="rounded-2xl border-2 border-dashed border-emerald-300 bg-emerald-50/30 p-5 flex flex-col sm:flex-row items-center gap-5">
-          <div className="bg-white p-3 rounded-xl border border-gray-200 shadow-sm shrink-0">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={qrDataUrl}
-              alt="WhatsApp Login QR Code"
-              className="w-52 h-52 object-contain"
-            />
-          </div>
-          <div className="space-y-2 text-xs text-gray-700">
-            <h4 className="font-extrabold text-sm text-gray-900">
-              Scan this QR Code directly with WhatsApp
-            </h4>
-            <ol className="list-decimal pl-5 space-y-1.5 leading-relaxed">
-              <li>
-                Open <strong>WhatsApp</strong> on your phone.
-              </li>
-              <li>
-                Tap <strong>Settings / Menu (⋮)</strong> → <strong>Linked Devices</strong>.
-              </li>
-              <li>
-                Tap <strong>Link a Device</strong> and point your phone camera at this QR code.
-              </li>
-            </ol>
-            <p className="text-[11px] text-emerald-700 font-semibold pt-1">
-              {isPolling
-                ? "🟢 Auto-checking every 4.5s — this page will update automatically as soon as you scan!"
-                : "Click Refresh QR if the code expires."}
-            </p>
-          </div>
-        </div>
-      )}
+      {/* Disconnected State: 2-Tab Login Switcher (Phone Code OR QR Scan) */}
+      {!connected && (
+        <div className="space-y-4">
+          {/* Mode Tabs */}
+          <div
+            className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-1.5 rounded-2xl bg-slate-100 border border-slate-200/80"
+            role="tablist"
+            aria-label="WhatsApp Login Method"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={linkMethod === "code"}
+              onClick={() => {
+                setLinkMethod("code");
+                setErrorMsg(null);
+              }}
+              className={`flex items-center justify-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-extrabold transition-all active:scale-[0.98] cursor-pointer ${
+                linkMethod === "code"
+                  ? "bg-white text-emerald-800 shadow-sm ring-1 ring-emerald-200"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <span>🔢</span>
+              <span>Link with Phone Code</span>
+              <span className="rounded-full bg-emerald-100 text-emerald-800 px-2 py-0.5 text-[9px] font-black uppercase">
+                1-Phone Easy
+              </span>
+            </button>
 
-      {!connected && !qrDataUrl && isPolling && !isLoading && (
-        <div className="rounded-xl bg-gray-50 border border-gray-200 p-4 text-center text-xs text-gray-600">
-          ⏳ Waiting for WhatsApp engine to generate QR code for <code>{sessionId}</code>... (auto-refreshing)
+            <button
+              type="button"
+              role="tab"
+              aria-selected={linkMethod === "qr"}
+              onClick={handleStartQrScan}
+              className={`flex items-center justify-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-extrabold transition-all active:scale-[0.98] cursor-pointer ${
+                linkMethod === "qr"
+                  ? "bg-white text-slate-900 shadow-sm ring-1 ring-slate-200"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <span>📷</span>
+              <span>Scan QR Code</span>
+              <span className="rounded-full bg-slate-200/80 text-slate-600 px-2 py-0.5 text-[9px] font-bold uppercase">
+                PC + Phone
+              </span>
+            </button>
+          </div>
+
+          {/* ── MODE 1: LINK WITH 8-DIGIT WHATSAPP PAIRING CODE (SINGLE PHONE FRIENDLY!) ── */}
+          {linkMethod === "code" && (
+            <div className="profile-panel-switch rounded-2xl border-2 border-emerald-200/90 bg-gradient-to-br from-emerald-50/50 via-white to-teal-50/30 p-4 sm:p-5 space-y-4">
+              <div>
+                <h4 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                  <span>📲</span> Login on a Single Phone — No Camera / QR Needed!
+                </h4>
+                <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                  Enter your WhatsApp phone number below to get an official <strong>8-character login code</strong>.
+                  Copy the code, open WhatsApp on this same phone, and paste it to connect instantly.
+                </p>
+              </div>
+
+              <form
+                onSubmit={handleGeneratePairingCode}
+                className="flex flex-col sm:flex-row gap-2.5"
+              >
+                <div className="flex-1">
+                  <label htmlFor={`wa-phone-${sessionId}`} className="sr-only">
+                    WhatsApp Phone Number
+                  </label>
+                  <input
+                    id={`wa-phone-${sessionId}`}
+                    type="tel"
+                    inputMode="tel"
+                    value={phoneInput}
+                    onChange={(e) => setPhoneInput(e.target.value)}
+                    placeholder="Enter WhatsApp number (e.g. 01712345678)"
+                    required
+                    className="w-full h-11 rounded-xl border border-slate-300 bg-white px-3.5 text-base sm:text-sm font-mono font-semibold text-slate-900 placeholder-slate-400 transition"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={isGeneratingCode}
+                  className="h-11 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs sm:text-sm font-extrabold shadow-sm active:scale-95 transition-all whitespace-nowrap cursor-pointer"
+                >
+                  {isGeneratingCode
+                    ? "⏳ Generating Code..."
+                    : pairingCode
+                    ? "🔄 Get New Code"
+                    : "✨ Get Login Code"}
+                </button>
+              </form>
+
+              {pairingCode && (
+                <div className="profile-fade-up rounded-2xl border border-emerald-300 bg-white p-4 sm:p-5 shadow-sm space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <span className="text-[10px] font-extrabold uppercase tracking-widest text-emerald-700 block mb-1.5">
+                        Your 8-Character WhatsApp Login Code
+                      </span>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        {(codeParts.length === 2 ? codeParts : [pairingCode]).map((part, pIdx) => (
+                          <div key={pIdx} className="flex items-center gap-1.5">
+                            {pIdx > 0 && (
+                              <span className="text-xl font-black text-slate-300 mx-0.5">–</span>
+                            )}
+                            {part.split("").map((ch, cIdx) => (
+                              <span
+                                key={`${pIdx}-${cIdx}`}
+                                className="inline-flex h-11 w-9 sm:h-12 sm:w-10 items-center justify-center rounded-xl border-2 border-emerald-200 bg-emerald-50/70 font-mono text-lg sm:text-xl font-black text-slate-900 shadow-2xs"
+                              >
+                                {ch}
+                              </span>
+                            ))}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleCopyCode}
+                      className={`h-11 px-4 rounded-xl text-xs font-extrabold shadow-xs active:scale-95 transition-all cursor-pointer shrink-0 ${
+                        copiedCode
+                          ? "bg-emerald-600 text-white"
+                          : "bg-slate-900 hover:bg-slate-800 text-white"
+                      }`}
+                    >
+                      {copiedCode ? "✓ Code Copied!" : "📋 Copy Code"}
+                    </button>
+                  </div>
+
+                  <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3.5 text-xs text-slate-700 space-y-1.5">
+                    <p className="font-extrabold text-slate-900">
+                      How to enter this code on your phone:
+                    </p>
+                    <ol className="list-decimal pl-5 space-y-1 leading-relaxed">
+                      <li>
+                        Tap <strong>Copy Code</strong> above, then open the <strong>WhatsApp</strong> app on your phone.
+                      </li>
+                      <li>
+                        Tap <strong>Menu (⋮) / Settings</strong> → <strong>Linked Devices</strong> →{" "}
+                        <strong>Link a Device</strong>.
+                      </li>
+                      <li>
+                        At the bottom of the camera screen, tap{" "}
+                        <strong className="text-emerald-800">“Link with phone number instead”</strong>.
+                      </li>
+                      <li>
+                        Enter or paste the 8-character code above — WhatsApp will connect automatically!
+                      </li>
+                    </ol>
+                  </div>
+
+                  <p className="text-[11px] text-emerald-700 font-semibold flex items-center gap-1.5">
+                    <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                    <span>
+                      Auto-checking every 4s — this page will turn green automatically once linked!
+                    </span>
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* ── MODE 2: SCAN QR CODE ── */}
+          {linkMethod === "qr" && (
+            <div className="profile-panel-switch">
+              {qrDataUrl ? (
+                <div className="rounded-2xl border-2 border-dashed border-emerald-300 bg-emerald-50/30 p-5 flex flex-col sm:flex-row items-center gap-5">
+                  <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-sm shrink-0">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={qrDataUrl}
+                      alt="WhatsApp Login QR Code"
+                      className="w-52 h-52 object-contain"
+                    />
+                  </div>
+                  <div className="space-y-2 text-xs text-slate-700">
+                    <h4 className="font-extrabold text-sm text-slate-900">
+                      Scan this QR Code directly with WhatsApp
+                    </h4>
+                    <ol className="list-decimal pl-5 space-y-1.5 leading-relaxed">
+                      <li>
+                        Open <strong>WhatsApp</strong> on your phone.
+                      </li>
+                      <li>
+                        Tap <strong>Settings / Menu (⋮)</strong> → <strong>Linked Devices</strong>.
+                      </li>
+                      <li>
+                        Tap <strong>Link a Device</strong> and point your phone camera at this QR code.
+                      </li>
+                    </ol>
+                    <p className="text-[11px] text-emerald-700 font-semibold pt-1">
+                      {isPolling
+                        ? "🟢 Auto-checking every 4s — this page will update automatically as soon as you scan!"
+                        : "Click Refresh Status if the QR code expires."}
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <div className="rounded-2xl bg-slate-50 border border-slate-200 p-5 text-center space-y-3">
+                  <p className="text-xs text-slate-600">
+                    {isLoading || isPolling
+                      ? `⏳ Waiting for WhatsApp engine to generate QR code for ${sessionId}...`
+                      : "Click below to load the QR code for camera scanning."}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleStartQrScan}
+                    disabled={isLoading}
+                    className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs active:scale-95 transition cursor-pointer disabled:opacity-50"
+                  >
+                    {isLoading ? "⏳ Loading QR..." : "📷 Load QR Code"}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
     </div>
