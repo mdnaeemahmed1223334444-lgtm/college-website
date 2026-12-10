@@ -8,6 +8,7 @@ import type {
   WhatsAppBroadcastLog,
   GuideTeacherAssignment,
   WhatsAppSessionRecord,
+  WhatsAppSafetyStats,
 } from "@/features/communication/whatsapp-types";
 import {
   defaultWhatsAppTemplates,
@@ -84,10 +85,12 @@ export default function WhatsAppManager({
     status: string;
     auth_storage?: string | null;
     phone?: string | null;
+    safety?: WhatsAppSafetyStats | null;
   }>({
     connected: Boolean(initialCollegeSession?.connected),
     status: initialCollegeSession?.status || "UNKNOWN",
     phone: initialCollegeSession?.phone || null,
+    safety: null,
   });
 
   const formatPhone = (p?: string | null) => {
@@ -456,6 +459,56 @@ export default function WhatsAppManager({
         </div>
       </div>
 
+      {/* Anti-Ban Safety Shield Strip */}
+      <div
+        className={`rounded-2xl border px-4 py-3 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${
+          statusInfo.safety?.cooldown_active
+            ? "bg-amber-50 border-amber-300 text-amber-950"
+            : "bg-emerald-50/60 border-emerald-200/90 text-emerald-950"
+        }`}
+      >
+        <div className="space-y-0.5">
+          <div className="font-extrabold flex flex-wrap items-center gap-2">
+            <span>{statusInfo.safety?.cooldown_active ? "⏸️ Anti-Ban Cooldown Active" : "🛡️ Anti-Ban Protection Active"}</span>
+            <span className="rounded-full bg-white/90 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+              {statusInfo.safety?.pacing_seconds || "5-12s"} Random Jitter
+            </span>
+            <span className="rounded-full bg-white/90 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+              Typing Simulation
+            </span>
+            <span className="rounded-full bg-white/90 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+              WA Number Verify
+            </span>
+            <span className="rounded-full bg-white/90 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+              Rest Every {statusInfo.safety?.batch_rest_every || 15} Msgs
+            </span>
+          </div>
+          <p className="text-[11px] opacity-85">
+            {statusInfo.safety?.cooldown_active
+              ? `Safety circuit breaker paused Main WhatsApp for ${Math.ceil(
+                  statusInfo.safety.cooldown_remaining_sec / 60
+                )} min (${statusInfo.safety.cooldown_reason || "rate limit"}) to protect your number.`
+              : "Per-number caps (40/hr • 180/day), 30-min duplicate shield, unique official Ref footers, and priority RFID queuing are active on every WhatsApp session."}
+          </p>
+        </div>
+
+        {statusInfo.safety && (
+          <div className="flex flex-wrap items-center gap-2 shrink-0 text-[11px] font-mono font-bold">
+            <span className="rounded-lg bg-white border border-emerald-200 px-2.5 py-1 text-emerald-900">
+              Hr: {statusInfo.safety.sent_last_hour}/{statusInfo.safety.hourly_limit}
+            </span>
+            <span className="rounded-lg bg-white border border-emerald-200 px-2.5 py-1 text-emerald-900">
+              Day: {statusInfo.safety.sent_today}/{statusInfo.safety.daily_limit}
+            </span>
+            {statusInfo.safety.queue_length > 0 && (
+              <span className="rounded-lg bg-indigo-50 border border-indigo-200 px-2.5 py-1 text-indigo-800">
+                Queue: {statusInfo.safety.queue_length}
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+
       {/* Tabs */}
       <div className="flex flex-wrap border-b border-gray-200 gap-6 text-sm font-bold">
         <button
@@ -558,6 +611,11 @@ export default function WhatsAppManager({
                     ? "All selected recipients will receive the broadcast from this teacher's linked WhatsApp."
                     : "All messages will be delivered from the single main College Official WhatsApp number."}
                 </p>
+                {senderMode !== "auto_guide" && activeRecipientsCount > 35 && (
+                  <p className="text-[10px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
+                    🛡️ Tip for lowest ban risk: Sending {activeRecipientsCount} messages from 1 number will be paced across batches (40/hr safe cap). Switch to <strong>Auto-Route via Guide Teacher</strong> to split load across multiple numbers!
+                  </p>
+                )}
               </div>
 
               {/* Section 1: Target Audience */}

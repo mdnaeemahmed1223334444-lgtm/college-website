@@ -104,6 +104,22 @@ export interface GuideTeacherAssignment {
   updated_at: string;
 }
 
+export interface WhatsAppSafetyStats {
+  sent_today: number;
+  daily_limit: number;
+  sent_last_hour: number;
+  hourly_limit: number;
+  queue_length: number;
+  cooldown_active: boolean;
+  cooldown_remaining_sec: number;
+  cooldown_reason?: string | null;
+  skipped_invalid_numbers: number;
+  skipped_duplicates: number;
+  skipped_quota: number;
+  pacing_seconds?: string;
+  batch_rest_every?: number;
+}
+
 export interface WhatsAppSessionRecord {
   session_id: string;
   owner_type: "college" | "teacher";

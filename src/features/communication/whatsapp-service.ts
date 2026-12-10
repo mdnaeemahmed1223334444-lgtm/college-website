@@ -22,6 +22,7 @@ import {
   type WhatsAppBroadcastLog,
   type GuideTeacherAssignment,
   type WhatsAppSessionRecord,
+  type WhatsAppSafetyStats,
   DEFAULT_COLLEGE_SESSION_ID,
   makeTeacherSessionId,
   defaultWhatsAppSettings,
@@ -117,6 +118,7 @@ export async function checkWhatsAppConnectionStatusAction(): Promise<{
   auth_storage?: string | null;
   phone?: string | null;
   name?: string | null;
+  safety?: WhatsAppSafetyStats | null;
   error?: string;
 }> {
   try {
@@ -161,6 +163,7 @@ export async function checkWhatsAppConnectionStatusAction(): Promise<{
       auth_storage: data.auth_storage || null,
       phone: data.phone || null,
       name: data.name || null,
+      safety: data.safety || null,
     };
   } catch (err: any) {
     const isAbort = err?.name === "AbortError";
@@ -392,6 +395,44 @@ export async function resolveWhatsAppRecipients(
   return recipients;
 }
 
+/**
+ * Ensures bulk WhatsApp broadcasts are never byte-for-byte identical across recipients
+ * (sending identical text to dozens of numbers is a top WhatsApp spam-filter trigger).
+ * If the message doesn't already include the student's code or name, appends a clean official Ref footer.
+ */
+function ensureUniqueBroadcastMessage(
+  renderedText: string,
+  meta: {
+    totalRecipients: number;
+    index: number;
+    name?: string;
+    studentCode?: string;
+    roll?: number | string;
+    dateFormatted: string;
+  }
+): string {
+  if (meta.totalRecipients <= 1) return renderedText;
+  const lower = renderedText.toLowerCase();
+  const hasCode = Boolean(meta.studentCode && lower.includes(meta.studentCode.toLowerCase()));
+  const hasName = Boolean(meta.name && meta.name.length >= 4 && lower.includes(meta.name.toLowerCase()));
+  if (hasCode || hasName) return renderedText;
+
+  const refParts: string[] = [];
+  if (meta.studentCode) refParts.push(meta.studentCode);
+  if (meta.roll !== undefined && meta.roll !== null && String(meta.roll).trim() !== "") {
+    refParts.push(`Roll ${meta.roll}`);
+  }
+  if (refParts.length === 0 && meta.name) {
+    refParts.push(meta.name);
+  }
+  const refLabel =
+    refParts.length > 0
+      ? refParts.join(" • ")
+      : `Notice #${meta.index + 1} (${meta.dateFormatted})`;
+
+  return `${renderedText.trimEnd()}\n\n_Ref: HRMDC • ${refLabel}_`;
+}
+
 // ── SEND BROADCAST ACTION ──
 
 export async function sendWhatsAppBroadcastAction(
@@ -460,7 +501,7 @@ export async function sendWhatsAppBroadcastAction(
     let guideRoutedCount = 0;
     let mainRoutedCount = 0;
 
-    const personalizedMessages = recipients.map((r) => {
+    const personalizedMessages = recipients.map((r, idx) => {
       let chosenSessionId = DEFAULT_COLLEGE_SESSION_ID;
       let isStrictSession = false;
 
@@ -482,12 +523,21 @@ export async function sendWhatsAppBroadcastAction(
         mainRoutedCount++;
       }
 
-      const finalMsg = replaceWhatsAppVariables(message, {
+      const rawRendered = replaceWhatsAppVariables(message, {
         student_name: r.name,
         roll: r.roll,
         student_code: r.studentCode,
         date: todayFormatted,
         college_name: "Hedayet Rashida Memorial Degree College (HRMDC)",
+      });
+
+      const finalMsg = ensureUniqueBroadcastMessage(rawRendered, {
+        totalRecipients: recipients.length,
+        index: idx,
+        name: r.name,
+        studentCode: r.studentCode,
+        roll: r.roll,
+        dateFormatted: todayFormatted,
       });
 
       return {
@@ -566,7 +616,8 @@ export async function sendWhatsAppBroadcastAction(
 export async function sendInstantWhatsAppNotification(
   phone: string,
   message: string,
-  sessionId?: string
+  sessionId?: string,
+  studentName?: string
 ): Promise<{ success: boolean; used_session_id?: string; error?: string }> {
   try {
     const settings = await getWhatsAppSettings();
@@ -593,6 +644,7 @@ export async function sendInstantWhatsAppNotification(
         message,
         session_id: sessionId || DEFAULT_COLLEGE_SESSION_ID,
         strict_session: false,
+        student_name: studentName,
       }),
       signal: controller.signal,
     });
@@ -749,7 +801,12 @@ export async function sendAttendanceScanNotification(
       }
     }
 
-    const result = await sendInstantWhatsAppNotification(cleanTarget, message, targetSessionId);
+    const result = await sendInstantWhatsAppNotification(
+      cleanTarget,
+      message,
+      targetSessionId,
+      student.full_name
+    );
     if (result.success && event === "checkin" && isLate && student.id) {
       await markDailyAttNotified(getDhakaDate(), [student.id], []);
     }
@@ -1799,27 +1856,38 @@ export async function sendTeacherGuidedWhatsAppAction(input: {
       student_name: string;
     }> = [];
 
-    for (const s of students) {
-      if (!idSet.has(s.id)) continue;
+    const matchedStudents = students.filter((s) => idSet.has(s.id));
+    matchedStudents.forEach((s, idx) => {
       // Strictly send ONLY to Notification Contacts (notification_whatsapp)
       const rawPhone = s.notification_whatsapp?.trim() || null;
       const clean = normalizeWhatsAppNumber(rawPhone);
-      if (!clean) continue;
+      if (!clean) return;
+
+      const rendered = replaceWhatsAppVariables(text, {
+        student_name: s.full_name,
+        roll: s.roll,
+        student_code: s.student_code,
+        date: todayFormatted,
+        college_name: "Hedayet Rashida Memorial Degree College (HRMDC)",
+      });
+
+      const finalMsg = ensureUniqueBroadcastMessage(rendered, {
+        totalRecipients: matchedStudents.length,
+        index: idx,
+        name: s.full_name,
+        studentCode: s.student_code,
+        roll: s.roll,
+        dateFormatted: todayFormatted,
+      });
 
       messagesToSend.push({
         number: clean,
-        message: replaceWhatsAppVariables(text, {
-          student_name: s.full_name,
-          roll: s.roll,
-          student_code: s.student_code,
-          date: todayFormatted,
-          college_name: "Hedayet Rashida Memorial Degree College (HRMDC)",
-        }),
+        message: finalMsg,
         session_id: sessionId,
         strict_session: true,
         student_name: s.full_name,
       });
-    }
+    });
 
     if (messagesToSend.length === 0) {
       return {

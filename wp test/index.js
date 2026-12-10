@@ -35,6 +35,117 @@ const DEFAULT_COLLEGE_SITE_URL = (
 ).replace(/\/+$/, '');
 const DEFAULT_SESSION_ID = getDefaultSessionId();
 
+// ============================================================================
+// ANTI-BAN SAFETY CONFIGURATION (Configurable via Render env vars)
+// ============================================================================
+const SAFE_MIN_DELAY_MS = Math.max(2000, parseInt(process.env.WA_MIN_DELAY_MS || '5000', 10));
+const SAFE_MAX_DELAY_MS = Math.max(SAFE_MIN_DELAY_MS + 1000, parseInt(process.env.WA_MAX_DELAY_MS || '12000', 10));
+const SAFE_URGENT_MIN_DELAY_MS = Math.max(1500, parseInt(process.env.WA_URGENT_MIN_DELAY_MS || '3500', 10));
+const SAFE_URGENT_MAX_DELAY_MS = Math.max(SAFE_URGENT_MIN_DELAY_MS + 1000, parseInt(process.env.WA_URGENT_MAX_DELAY_MS || '7000', 10));
+const SAFE_BATCH_SIZE = Math.max(5, parseInt(process.env.WA_BATCH_SIZE || '15', 10));
+const SAFE_BATCH_PAUSE_MIN_MS = Math.max(15000, parseInt(process.env.WA_BATCH_PAUSE_MIN_MS || '45000', 10));
+const SAFE_BATCH_PAUSE_MAX_MS = Math.max(SAFE_BATCH_PAUSE_MIN_MS + 5000, parseInt(process.env.WA_BATCH_PAUSE_MAX_MS || '90000', 10));
+const SAFE_MAX_PER_HOUR = Math.max(10, parseInt(process.env.WA_MAX_PER_HOUR || '40', 10));
+const SAFE_MAX_PER_DAY = Math.max(20, parseInt(process.env.WA_MAX_PER_DAY || '180', 10));
+const SAFE_DEDUP_WINDOW_MS = Math.max(60000, parseInt(process.env.WA_DEDUP_WINDOW_MS || String(30 * 60 * 1000), 10));
+const SAFE_RECIPIENT_MIN_GAP_MS = Math.max(5000, parseInt(process.env.WA_RECIPIENT_GAP_MS || '25000', 10));
+const SAFE_ERROR_COOLDOWN_MS = Math.max(60000, parseInt(process.env.WA_ERROR_COOLDOWN_MS || String(15 * 60 * 1000), 10));
+const SAFE_VERIFY_ON_WHATSAPP = process.env.WA_SKIP_VERIFY !== 'true';
+const SAFE_TYPING_SIMULATION = process.env.WA_SKIP_TYPING !== 'true';
+
+function randomInt(min, max) {
+  return Math.floor(Math.random() * (max - min + 1)) + min;
+}
+
+function getDhakaDateKey() {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Dhaka',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date());
+  } catch {
+    return new Date().toISOString().slice(0, 10);
+  }
+}
+
+// Per-session anti-ban rate-limit, deduplication, and circuit-breaker state
+const sessionSafetyMap = new Map();
+// Per-session background delivery queues (declared early so safety summaries can inspect queue depth)
+const activeQueues = new Map();
+// 24h cache of WhatsApp number registration checks (digits -> { exists, jid, checkedAt })
+const whatsappExistsCache = new Map();
+
+function getSessionSafety(rawSessionId) {
+  const cleanId = sanitizeSessionId(rawSessionId || DEFAULT_SESSION_ID);
+  const today = getDhakaDateKey();
+  if (!sessionSafetyMap.has(cleanId)) {
+    sessionSafetyMap.set(cleanId, {
+      dhakaDate: today,
+      sentToday: 0,
+      sentTimestamps: [],
+      batchSentSincePause: 0,
+      consecutiveErrors: 0,
+      cooldownUntil: 0,
+      cooldownReason: null,
+      skippedNotOnWhatsApp: 0,
+      skippedDuplicates: 0,
+      skippedQuota: 0,
+      recentMessages: new Map(),
+      recipientLastSent: new Map(),
+    });
+  }
+  const st = sessionSafetyMap.get(cleanId);
+  // Auto-reset daily counters at midnight Asia/Dhaka
+  if (st.dhakaDate !== today) {
+    st.dhakaDate = today;
+    st.sentToday = 0;
+    st.batchSentSincePause = 0;
+    st.skippedNotOnWhatsApp = 0;
+    st.skippedDuplicates = 0;
+    st.skippedQuota = 0;
+  }
+  // Prune rolling 1-hour window
+  const oneHourAgo = Date.now() - 60 * 60 * 1000;
+  if (st.sentTimestamps.length > 0 && st.sentTimestamps[0] < oneHourAgo) {
+    st.sentTimestamps = st.sentTimestamps.filter((ts) => ts >= oneHourAgo);
+  }
+  // Clear expired cooldown
+  if (st.cooldownUntil && Date.now() >= st.cooldownUntil) {
+    st.cooldownUntil = 0;
+    st.cooldownReason = null;
+    st.consecutiveErrors = 0;
+  }
+  return st;
+}
+
+function getSafetySummaryForSession(sessionId) {
+  const cleanId = sanitizeSessionId(sessionId || DEFAULT_SESSION_ID);
+  const st = getSessionSafety(cleanId);
+  const q = activeQueues.get(cleanId);
+  const now = Date.now();
+  const cooldownRemainingSec =
+    st.cooldownUntil && st.cooldownUntil > now
+      ? Math.ceil((st.cooldownUntil - now) / 1000)
+      : 0;
+  return {
+    sent_today: st.sentToday,
+    daily_limit: SAFE_MAX_PER_DAY,
+    sent_last_hour: st.sentTimestamps.length,
+    hourly_limit: SAFE_MAX_PER_HOUR,
+    queue_length: q ? q.items.length : 0,
+    cooldown_active: cooldownRemainingSec > 0,
+    cooldown_remaining_sec: cooldownRemainingSec,
+    cooldown_reason: cooldownRemainingSec > 0 ? st.cooldownReason : null,
+    skipped_invalid_numbers: st.skippedNotOnWhatsApp,
+    skipped_duplicates: st.skippedDuplicates,
+    skipped_quota: st.skippedQuota,
+    pacing_seconds: `${Math.round(SAFE_MIN_DELAY_MS / 1000)}-${Math.round(SAFE_MAX_DELAY_MS / 1000)}s`,
+    batch_rest_every: SAFE_BATCH_SIZE,
+  };
+}
+
 const usingSupabase = isSupabaseAuthEnabled();
 
 // Fallback local base directory if Supabase env vars are not provided
@@ -126,6 +237,7 @@ function getSessionSummary(s) {
     name: s.connected ? s.sock?.user?.name || null : null,
     has_qr: Boolean(s.qr),
     pairing_code: !s.connected ? s.pairingCode || null : null,
+    safety: getSafetySummaryForSession(s.sessionId),
   };
 }
 
@@ -525,18 +637,146 @@ async function resolveSenderSession(requestedSessionId, strict = false) {
 }
 
 /**
- * Per-session background delivery queues so each Guide Teacher's WhatsApp sends
- * independently with a 3-second spacing between messages.
+ * Per-session anti-ban background delivery queues (see `activeQueues` declared above).
+ * Protections enforced on EVERY outgoing WhatsApp message:
+ *  1. Randomized human-like jitter delay (5-12s for broadcasts, 3.5-7s for priority RFID scans)
+ *  2. Natural "typing..." presence simulation before each message
+ *  3. WhatsApp registration verification (`onWhatsApp`) with 24h cache to avoid sending to non-WA numbers
+ *  4. Batch cooldown rest (45-90s after every 15 messages per number)
+ *  5. Per-session hourly (40/hr) and daily (180/day) caps
+ *  6. 30-minute duplicate content shield & per-recipient burst spacing
+ *  7. Automatic circuit-breaker cooldown (15m) on rate-limit errors or consecutive failures
  */
-const activeQueues = new Map();
+
+function makeMessageFingerprint(jid, text) {
+  const norm = String(text || '').trim().replace(/\s+/g, ' ').slice(0, 240);
+  return `${jid}::${norm}`;
+}
+
+function isDuplicateRecentMessage(safety, jid, text) {
+  const now = Date.now();
+  // Periodic pruning of dedup map
+  if (safety.recentMessages.size > 400) {
+    for (const [k, ts] of safety.recentMessages.entries()) {
+      if (now - ts > SAFE_DEDUP_WINDOW_MS) safety.recentMessages.delete(k);
+    }
+  }
+  const key = makeMessageFingerprint(jid, text);
+  const lastTs = safety.recentMessages.get(key);
+  return Boolean(lastTs && now - lastTs < SAFE_DEDUP_WINDOW_MS);
+}
+
+function markMessageSentInSafety(safety, jid, text) {
+  const now = Date.now();
+  safety.sentToday += 1;
+  safety.sentTimestamps.push(now);
+  safety.batchSentSincePause += 1;
+  safety.consecutiveErrors = 0;
+  safety.recentMessages.set(makeMessageFingerprint(jid, text), now);
+  safety.recipientLastSent.set(jid, now);
+  if (safety.recipientLastSent.size > 500) {
+    const cutoff = now - 5 * 60 * 1000;
+    for (const [k, ts] of safety.recipientLastSent.entries()) {
+      if (ts < cutoff) safety.recipientLastSent.delete(k);
+    }
+  }
+}
+
+async function verifyRecipientOnWhatsApp(session, jid) {
+  if (!SAFE_VERIFY_ON_WHATSAPP || !session?.sock || typeof session.sock.onWhatsApp !== 'function') {
+    return { exists: true, targetJid: jid };
+  }
+  const digits = String(jid).split('@')[0];
+  const now = Date.now();
+  const cached = whatsappExistsCache.get(digits);
+  if (cached && now - cached.checkedAt < 24 * 60 * 60 * 1000) {
+    return { exists: cached.exists, targetJid: cached.jid || jid };
+  }
+
+  try {
+    const results = await Promise.race([
+      session.sock.onWhatsApp(digits),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('onWhatsApp timeout')), 4500)),
+    ]);
+    const match = Array.isArray(results) ? results[0] : null;
+    const exists = Boolean(match?.exists);
+    const resolvedJid = match?.jid || jid;
+    if (whatsappExistsCache.size >= 5000) {
+      const oldestKey = whatsappExistsCache.keys().next().value;
+      if (oldestKey) whatsappExistsCache.delete(oldestKey);
+    }
+    whatsappExistsCache.set(digits, { exists, jid: resolvedJid, checkedAt: now });
+    return { exists, targetJid: resolvedJid };
+  } catch {
+    // Fail open on transient lookup timeouts so valid notifications aren't dropped
+    return { exists: true, targetJid: jid };
+  }
+}
+
+async function simulateHumanTyping(session, targetJid, messageText) {
+  if (!SAFE_TYPING_SIMULATION || !session?.sock || typeof session.sock.sendPresenceUpdate !== 'function') {
+    return;
+  }
+  try {
+    await session.sock.sendPresenceUpdate('composing', targetJid);
+    const len = String(messageText || '').length;
+    const typingMs = Math.min(2800, 1100 + Math.floor(len * 3.5) + randomInt(100, 650));
+    await new Promise((r) => setTimeout(r, typingMs));
+    await session.sock.sendPresenceUpdate('paused', targetJid);
+    await new Promise((r) => setTimeout(r, randomInt(200, 450)));
+  } catch {
+    // Non-fatal if presence update fails
+  }
+}
+
+function isRateLimitError(err) {
+  const msg = String(err?.message || err || '').toLowerCase();
+  const status = err?.output?.statusCode;
+  return (
+    status === 429 ||
+    msg.includes('rate-overlimit') ||
+    msg.includes('rate limit') ||
+    msg.includes('too many') ||
+    msg.includes('429') ||
+    msg.includes('spam') ||
+    msg.includes('blocked')
+  );
+}
 
 function enqueueForSession(sessionId, item) {
   const cleanId = sanitizeSessionId(sessionId);
+  const safety = getSessionSafety(cleanId);
+
+  // Guard 1: Skip duplicate identical message already queued or sent within 30 mins
+  if (isDuplicateRecentMessage(safety, item.jid, item.message)) {
+    safety.skippedDuplicates += 1;
+    console.log(`[${cleanId}] Anti-ban duplicate shield skipped repeat message to ${item.label}.`);
+    return { queued: false, reason: 'duplicate' };
+  }
+
   if (!activeQueues.has(cleanId)) {
     activeQueues.set(cleanId, { running: false, items: [] });
   }
   const q = activeQueues.get(cleanId);
-  q.items.push(item);
+
+  // Also avoid duplicate entries sitting in the live queue right now
+  const fp = makeMessageFingerprint(item.jid, item.message);
+  if (q.items.some((existing) => makeMessageFingerprint(existing.jid, existing.message) === fp)) {
+    safety.skippedDuplicates += 1;
+    return { queued: false, reason: 'duplicate_in_queue' };
+  }
+
+  if (item.priority) {
+    // Place urgent single events (RFID check-in/out) ahead of bulk broadcasts while keeping FIFO among urgent items
+    const firstNonPriorityIdx = q.items.findIndex((i) => !i.priority);
+    if (firstNonPriorityIdx === -1) {
+      q.items.push(item);
+    } else {
+      q.items.splice(firstNonPriorityIdx, 0, item);
+    }
+  } else {
+    q.items.push(item);
+  }
 
   if (!q.running) {
     q.running = true;
@@ -548,29 +788,139 @@ function enqueueForSession(sessionId, item) {
         total++;
         try {
           const { session } = await resolveSenderSession(next.sessionId, Boolean(next.strict));
+          const actualSafety = getSessionSafety(session.sessionId);
+
           if (!session.connected || !session.sock) {
             console.error(
-              `[${cleanId}] Skipping delivery to ${next.label}: no connected WhatsApp session.`
+              `[${session.sessionId}] Skipping delivery to ${next.label}: no connected WhatsApp session.`
             );
-          } else {
-            await session.sock.sendMessage(next.jid, { text: next.message });
-            sent++;
+            continue;
+          }
+
+          // Guard 2: Circuit breaker cooldown active
+          if (actualSafety.cooldownUntil && Date.now() < actualSafety.cooldownUntil) {
+            const remSec = Math.ceil((actualSafety.cooldownUntil - Date.now()) / 1000);
+            console.warn(
+              `[${session.sessionId}] Anti-ban cooldown active (${remSec}s left: ${actualSafety.cooldownReason}). Pausing remaining ${q.items.length + 1} queued message(s).`
+            );
+            q.items.length = 0;
+            break;
+          }
+
+          // Guard 3: Daily quota protection per WhatsApp number
+          if (actualSafety.sentToday >= SAFE_MAX_PER_DAY) {
+            actualSafety.skippedQuota += 1;
+            console.warn(
+              `[${session.sessionId}] Daily anti-ban limit (${SAFE_MAX_PER_DAY}/day) reached — skipping ${next.label} to protect this WhatsApp number.`
+            );
+            continue;
+          }
+
+          // Guard 4: Rolling hourly quota pacing (wait cleanly if window is full, max 5 min wait or defer)
+          if (actualSafety.sentTimestamps.length >= SAFE_MAX_PER_HOUR) {
+            const oldestTs = actualSafety.sentTimestamps[0];
+            const waitForSlotMs = Math.max(5000, oldestTs + 60 * 60 * 1000 - Date.now() + 1500);
+            if (waitForSlotMs <= 5 * 60 * 1000) {
+              console.log(
+                `[${session.sessionId}] Hourly safe limit (${SAFE_MAX_PER_HOUR}/hr) reached — resting ${Math.round(waitForSlotMs / 1000)}s before continuing...`
+              );
+              await new Promise((r) => setTimeout(r, waitForSlotMs));
+              getSessionSafety(session.sessionId); // prune expired timestamps
+            } else {
+              actualSafety.skippedQuota += 1;
+              console.warn(
+                `[${session.sessionId}] Hourly safe limit (${SAFE_MAX_PER_HOUR}/hr) reached — skipping ${next.label} to avoid burst ban.`
+              );
+              continue;
+            }
+          }
+
+          // Guard 5: Final duplicate check before sending
+          if (isDuplicateRecentMessage(actualSafety, next.jid, next.message)) {
+            actualSafety.skippedDuplicates += 1;
+            continue;
+          }
+
+          // Guard 6: Per-recipient minimum gap so one contact isn't double-pinged within seconds
+          const lastToRecipient = actualSafety.recipientLastSent.get(next.jid);
+          if (lastToRecipient) {
+            const gap = Date.now() - lastToRecipient;
+            if (gap < SAFE_RECIPIENT_MIN_GAP_MS) {
+              await new Promise((r) => setTimeout(r, SAFE_RECIPIENT_MIN_GAP_MS - gap));
+            }
+          }
+
+          // Guard 7: Verify recipient number actually exists on WhatsApp (prevents invalid-number spam flags)
+          const check = await verifyRecipientOnWhatsApp(session, next.jid);
+          if (!check.exists) {
+            actualSafety.skippedNotOnWhatsApp += 1;
+            console.log(
+              `[${session.sessionId}] Skipping ${next.label} (${next.jid}): number is not registered on WhatsApp.`
+            );
+            continue;
+          }
+
+          // Guard 8: Human-like "typing..." simulation before sending
+          await simulateHumanTyping(session, check.targetJid, next.message);
+
+          await session.sock.sendMessage(check.targetJid, { text: next.message });
+          markMessageSentInSafety(actualSafety, next.jid, next.message);
+          sent++;
+
+          // Guard 9: Batch cooldown break every SAFE_BATCH_SIZE messages + randomized human jitter
+          if (q.items.length > 0) {
+            if (actualSafety.batchSentSincePause >= SAFE_BATCH_SIZE) {
+              actualSafety.batchSentSincePause = 0;
+              const restMs = randomInt(SAFE_BATCH_PAUSE_MIN_MS, SAFE_BATCH_PAUSE_MAX_MS);
+              console.log(
+                `[${session.sessionId}] Anti-ban batch cooldown: resting ${Math.round(restMs / 1000)}s after ${SAFE_BATCH_SIZE} messages...`
+              );
+              await new Promise((r) => setTimeout(r, restMs));
+            } else {
+              const nextIsUrgent = Boolean(q.items[0]?.priority);
+              const delayMs = nextIsUrgent
+                ? randomInt(SAFE_URGENT_MIN_DELAY_MS, SAFE_URGENT_MAX_DELAY_MS)
+                : randomInt(SAFE_MIN_DELAY_MS, SAFE_MAX_DELAY_MS);
+              await new Promise((r) => setTimeout(r, delayMs));
+            }
           }
         } catch (err) {
           console.error(`[${cleanId}] Failed delivery to ${next.label} (${next.jid}):`, err.message);
-        }
-        if (q.items.length > 0) {
-          await new Promise((r) => setTimeout(r, 3000));
+          const errSafety = getSessionSafety(next.sessionId || cleanId);
+          errSafety.consecutiveErrors += 1;
+          if (isRateLimitError(err)) {
+            errSafety.cooldownUntil = Date.now() + SAFE_ERROR_COOLDOWN_MS;
+            errSafety.cooldownReason = `WhatsApp rate-limit signal (${err.message})`;
+            console.error(
+              `[${cleanId}] CIRCUIT BREAKER TRIPPED (15m cooldown) due to rate-limit signal: ${err.message}`
+            );
+            q.items.length = 0;
+            break;
+          } else if (errSafety.consecutiveErrors >= 3) {
+            errSafety.cooldownUntil = Date.now() + 10 * 60 * 1000;
+            errSafety.cooldownReason = '3 consecutive send failures';
+            console.error(
+              `[${cleanId}] CIRCUIT BREAKER TRIPPED (10m cooldown) after 3 consecutive failures.`
+            );
+            q.items.length = 0;
+            break;
+          }
+          // Back off longer after an individual send error
+          if (q.items.length > 0) {
+            await new Promise((r) => setTimeout(r, randomInt(8000, 15000)));
+          }
         }
       }
       q.running = false;
-      console.log(`[${cleanId}] Queue finished: ${sent}/${total} messages delivered.`);
+      console.log(`[${cleanId}] Queue finished: ${sent}/${total} messages delivered safely.`);
     })();
   }
+  return { queued: true };
 }
 
 function dispatchPersonalizedQueue(items) {
   let queuedCount = 0;
+  let duplicateSkipped = 0;
   for (const item of items || []) {
     const jid = normalizeToWhatsAppJid(item.number || item.phone);
     if (!jid || !item.message) continue;
@@ -579,7 +929,7 @@ function dispatchPersonalizedQueue(items) {
     let effectiveSessionId = requestedSessionId;
 
     // Route unassigned students & unlinked guide-teacher fallbacks through the single Main WhatsApp queue
-    // so messages on the Main WhatsApp socket stay cleanly serialized with 3-second spacing.
+    // so messages on the Main WhatsApp socket stay cleanly serialized with anti-ban human pacing.
     if (!isStrict && requestedSessionId !== DEFAULT_SESSION_ID) {
       const teacherSess = sessions.get(requestedSessionId);
       if (!teacherSess || (!teacherSess.connected && !teacherSess.hadSavedCreds)) {
@@ -587,14 +937,16 @@ function dispatchPersonalizedQueue(items) {
       }
     }
 
-    enqueueForSession(effectiveSessionId, {
+    const res = enqueueForSession(effectiveSessionId, {
       sessionId: effectiveSessionId,
       strict: isStrict,
+      priority: Boolean(item.priority),
       jid,
       message: item.message,
       label: item.student_name || item.number || 'recipient',
     });
-    queuedCount++;
+    if (res.queued) queuedCount++;
+    else if (res.reason?.startsWith('duplicate')) duplicateSkipped++;
   }
   return queuedCount;
 }
@@ -748,6 +1100,34 @@ app.get('/status', (req, res) => {
   const sessionId = req.query.session ? String(req.query.session) : DEFAULT_SESSION_ID;
   const session = getOrCreateSession(sessionId);
   res.json(getSessionSummary(session));
+});
+
+// Live Anti-Ban Safety & Rate-Limit Telemetry across all sessions
+app.get('/safety', (_, res) => {
+  const allIds = new Set([DEFAULT_SESSION_ID, ...sessions.keys(), ...sessionSafetyMap.keys()]);
+  const perSession = Array.from(allIds).map((id) => ({
+    session_id: id,
+    is_default: id === DEFAULT_SESSION_ID,
+    connected: Boolean(sessions.get(id)?.connected),
+    ...getSafetySummaryForSession(id),
+  }));
+  res.json({
+    success: true,
+    anti_ban_enabled: true,
+    policy: {
+      min_delay_ms: SAFE_MIN_DELAY_MS,
+      max_delay_ms: SAFE_MAX_DELAY_MS,
+      urgent_delay_ms: [SAFE_URGENT_MIN_DELAY_MS, SAFE_URGENT_MAX_DELAY_MS],
+      batch_size: SAFE_BATCH_SIZE,
+      batch_pause_ms: [SAFE_BATCH_PAUSE_MIN_MS, SAFE_BATCH_PAUSE_MAX_MS],
+      max_per_hour: SAFE_MAX_PER_HOUR,
+      max_per_day: SAFE_MAX_PER_DAY,
+      verify_on_whatsapp: SAFE_VERIFY_ON_WHATSAPP,
+      typing_simulation: SAFE_TYPING_SIMULATION,
+      dedup_window_minutes: Math.round(SAFE_DEDUP_WINDOW_MS / 60000),
+    },
+    sessions: perSession,
+  });
 });
 
 /**
@@ -1139,11 +1519,12 @@ app.post('/logout', handleLogout);
 
 /**
  * POST /send-instant
- * Instant direct delivery for single events (RFID check-in/departure).
- * Supports `session_id` to send from a student's assigned Guide Teacher's WhatsApp!
+ * Priority delivery for single events (RFID check-in/departure).
+ * Routed through the anti-ban priority queue so morning gate rushes never flood WhatsApp
+ * with simultaneous bursts, while still responding immediately so the RFID scanner never lags!
  */
 app.post('/send-instant', async (req, res) => {
-  const { number, phone, message, session_id, strict_session } = req.body || {};
+  const { number, phone, message, session_id, strict_session, student_name } = req.body || {};
   const target = number || phone;
   const jid = normalizeToWhatsAppJid(target);
   if (!jid || !message) {
@@ -1154,24 +1535,44 @@ app.post('/send-instant', async (req, res) => {
   if (!session.connected || !session.sock) {
     return res.status(503).json({
       success: false,
-      error: `WhatsApp session (${session.sessionId}) is not connected. Please scan QR code first.`,
+      error: `WhatsApp session (${session.sessionId}) is not connected. Please link WhatsApp first.`,
     });
   }
 
-  try {
-    const result = await session.sock.sendMessage(jid, { text: message });
-    return res.json({
-      success: true,
-      delivered_to: jid,
-      used_session_id: session.sessionId,
-      fallback_used: fallbackUsed,
-      message_id: result?.key?.id || null,
-      timestamp: new Date().toISOString(),
+  const safety = getSessionSafety(session.sessionId);
+  if (safety.cooldownUntil && Date.now() < safety.cooldownUntil) {
+    const remMin = Math.ceil((safety.cooldownUntil - Date.now()) / 60000);
+    return res.status(429).json({
+      success: false,
+      error: `Anti-ban safety cooldown active on ${session.sessionId} (${remMin}m remaining: ${safety.cooldownReason}).`,
     });
-  } catch (err) {
-    console.error(`[${session.sessionId}] Instant send failed for:`, target, err.message);
-    return res.status(500).json({ success: false, error: err.message });
   }
+  if (safety.sentToday >= SAFE_MAX_PER_DAY) {
+    return res.status(429).json({
+      success: false,
+      error: `Daily safe WhatsApp limit (${SAFE_MAX_PER_DAY}/day) reached on ${session.sessionId}.`,
+    });
+  }
+
+  const enqueueRes = enqueueForSession(session.sessionId, {
+    sessionId: session.sessionId,
+    strict: true,
+    priority: true,
+    jid,
+    message,
+    label: student_name || target,
+  });
+
+  return res.json({
+    success: true,
+    queued: enqueueRes.queued,
+    duplicate_skipped: !enqueueRes.queued,
+    delivered_to: jid,
+    used_session_id: session.sessionId,
+    fallback_used: fallbackUsed,
+    safety: getSafetySummaryForSession(session.sessionId),
+    timestamp: new Date().toISOString(),
+  });
 });
 
 /**
