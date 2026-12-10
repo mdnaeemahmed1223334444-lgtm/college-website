@@ -8,6 +8,15 @@ import {
   CircularProgressRing,
   StaggerReveal,
 } from "@/components/student/motion/MotionPrimitives";
+import {
+  AuroraBackground,
+  BlurText,
+  DecryptedText,
+  Magnet,
+  ShinyText,
+  SpotlightCard,
+  StarBorder,
+} from "@/components/ui/reactbits";
 
 export interface DashboardStudentInfo {
   fullName: string;
@@ -167,51 +176,51 @@ export default function StudentDashboardClient({
 
   return (
     <div className="space-y-5 sm:space-y-7 w-full max-w-full">
-      {/* ── ANIMATED WELCOME HEADER ── */}
+      {/* ── ANIMATED WELCOME HEADER (BLURTEXT + STARBORDER CTA) ── */}
       <StaggerReveal delayMs={0} className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2">
         <div>
-          <p className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-bold uppercase tracking-wider text-blue-700">
+          <p className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-bold uppercase tracking-wider text-indigo-700">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
             <span>
               {todayDay} • {todayLabel}
             </span>
           </p>
-          <h2 className="text-xl sm:text-2xl lg:text-3xl font-black tracking-tight text-slate-900 mt-0.5">
-            Welcome back, {firstName}!
-          </h2>
+          <BlurText
+            as="h2"
+            text={`Welcome back, ${firstName}!`}
+            className="text-xl sm:text-2xl lg:text-3xl font-black tracking-tight text-slate-900 mt-0.5"
+          />
         </div>
 
-        <div className="hidden sm:flex items-center gap-2">
-          <Link
-            href="/student/id-card"
-            prefetch={false}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 hover:border-slate-300 shadow-2xs active:scale-95 transition-all"
-          >
-            🪪 Digital ID Card
-          </Link>
-          <Link
-            href="/student/profile"
-            prefetch={false}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#101f32] to-[#1a3354] px-3.5 py-2 text-xs font-bold text-white hover:brightness-110 shadow-sm active:scale-95 transition-all"
-          >
-            👤 My Profile
-          </Link>
+        <div className="hidden sm:flex items-center gap-2.5">
+          <Magnet>
+            <Link
+              href="/student/id-card"
+              prefetch={false}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white/90 backdrop-blur-xs px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-white hover:border-indigo-300 shadow-2xs active:scale-95 transition-all"
+            >
+              🪪 Digital ID Card
+            </Link>
+          </Magnet>
+          <StarBorder glowColor="#c5a46d" radiusClass="rounded-xl">
+            <Link
+              href="/student/profile"
+              prefetch={false}
+              className="inline-flex items-center gap-1.5 rounded-[10.5px] bg-[#0f172a] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#1e293b] active:scale-95 transition-all"
+            >
+              <span>👤</span>
+              <ShinyText text="My Profile" tone="gold" className="font-extrabold" />
+            </Link>
+          </StarBorder>
         </div>
       </StaggerReveal>
 
-      {/* ── HERO IDENTITY BANNER (GLASS DEPTH + SUBTLE SHEEN) ── */}
+      {/* ── AURORA MESH HERO IDENTITY BANNER ── */}
       <StaggerReveal delayMs={60}>
-        <div className="profile-hero-sheen relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0e1c30] via-[#173052] to-[#1d4ed8] p-4 sm:p-6 text-white shadow-xl shadow-blue-950/15 border border-white/10">
-          <div
-            aria-hidden="true"
-            className="profile-orb-float pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-[#c5a46d]/20 blur-2xl"
-          />
-          <div
-            aria-hidden="true"
-            className="profile-orb-float pointer-events-none absolute -left-14 -bottom-16 h-40 w-40 rounded-full bg-sky-400/20 blur-2xl"
-            style={{ animationDelay: "3.5s" }}
-          />
-
+        <AuroraBackground
+          variant="aurora"
+          className="rounded-3xl p-4 sm:p-6 text-white shadow-xl shadow-indigo-950/15 border border-white/15"
+        >
           <div className="relative z-10 flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-5">
             {/* Avatar + Name row on mobile */}
             <div className="flex items-center gap-3.5 sm:block shrink-0">
@@ -227,10 +236,10 @@ export default function StudentDashboardClient({
                     src={student.photoUrl}
                     alt={student.fullName}
                     loading="lazy"
-                    className="h-16 w-16 sm:h-20 sm:w-20 rounded-2xl object-cover ring-2 ring-[#c5a46d]/80 group-hover:ring-[#f0d9ad] shadow-lg bg-white/10 transition-transform duration-300 group-hover:scale-105 shrink-0"
+                    className="h-16 w-16 sm:h-20 sm:w-20 rounded-2xl object-cover ring-2 ring-[#c5a46d]/85 group-hover:ring-[#fff2cc] shadow-lg bg-white/10 transition-transform duration-300 group-hover:scale-105 shrink-0"
                   />
                 ) : (
-                  <div className="h-16 w-16 sm:h-20 sm:w-20 rounded-2xl bg-white/15 ring-2 ring-[#c5a46d]/80 group-hover:ring-[#f0d9ad] flex items-center justify-center shadow-lg transition-transform duration-300 group-hover:scale-105 shrink-0">
+                  <div className="h-16 w-16 sm:h-20 sm:w-20 rounded-2xl bg-white/15 ring-2 ring-[#c5a46d]/85 group-hover:ring-[#fff2cc] flex items-center justify-center shadow-lg transition-transform duration-300 group-hover:scale-105 shrink-0">
                     <span className="text-2xl sm:text-3xl font-black text-[#dfc89f]">
                       {student.fullName.charAt(0).toUpperCase()}
                     </span>
@@ -243,44 +252,52 @@ export default function StudentDashboardClient({
                   {student.fullName}
                 </h3>
                 {student.banglaName && (
-                  <p className="text-blue-200 text-xs truncate mt-0.5">{student.banglaName}</p>
+                  <p className="text-sky-200 text-xs truncate mt-0.5">{student.banglaName}</p>
                 )}
-                <span className="inline-block mt-1.5 rounded-full bg-[#c5a46d]/25 border border-[#c5a46d]/40 px-2.5 py-0.5 text-[10px] font-mono font-bold text-[#dfc89f]">
-                  {student.studentCode}
+                <span className="inline-block mt-1.5 rounded-full bg-[#c5a46d]/25 border border-[#c5a46d]/40 px-2.5 py-0.5 text-[10px] font-mono font-bold text-[#f3dfb6]">
+                  <DecryptedText text={student.studentCode} />
                 </span>
               </div>
             </div>
 
             {/* Info & Badges */}
             <div className="flex-1 min-w-0">
+              <div className="hidden sm:flex items-center gap-2 mb-1">
+                <ShinyText
+                  text="HRMDC VERIFIED STUDENT"
+                  tone="gold"
+                  className="text-[10px] font-black tracking-[0.2em] uppercase"
+                />
+              </div>
               <div className="hidden sm:block">
                 <h3 className="text-xl font-black text-white truncate">{student.fullName}</h3>
                 {student.banglaName && (
-                  <p className="text-blue-200 text-sm">{student.banglaName}</p>
+                  <p className="text-sky-200/90 text-sm">{student.banglaName}</p>
                 )}
               </div>
 
               <div className="sm:mt-3 flex flex-wrap gap-2 text-[11px] sm:text-xs font-bold">
-                <span className="hidden sm:inline-flex items-center bg-white/15 backdrop-blur-xs rounded-full px-3 py-1 font-mono ring-1 ring-white/15">
-                  🪪 {student.studentCode}
+                <span className="hidden sm:inline-flex items-center gap-1.5 bg-white/12 backdrop-blur-xs rounded-full px-3 py-1 font-mono ring-1 ring-white/15">
+                  <span>🪪</span>
+                  <DecryptedText text={student.studentCode} />
                 </span>
                 {student.batchName && (
-                  <span className="inline-flex items-center bg-white/15 backdrop-blur-xs rounded-full px-2.5 sm:px-3 py-1 ring-1 ring-white/10">
+                  <span className="inline-flex items-center bg-white/12 backdrop-blur-xs rounded-full px-2.5 sm:px-3 py-1 ring-1 ring-white/10">
                     📚 {student.batchName}
                   </span>
                 )}
                 {student.studyGroup && (
-                  <span className="inline-flex items-center bg-white/15 backdrop-blur-xs rounded-full px-2.5 sm:px-3 py-1 ring-1 ring-white/10">
+                  <span className="inline-flex items-center bg-white/12 backdrop-blur-xs rounded-full px-2.5 sm:px-3 py-1 ring-1 ring-white/10">
                     🔬 {studyGroupLabel[student.studyGroup] || student.studyGroup}
                   </span>
                 )}
                 {student.roll != null && (
-                  <span className="inline-flex items-center bg-white/15 backdrop-blur-xs rounded-full px-2.5 sm:px-3 py-1 ring-1 ring-white/10">
+                  <span className="inline-flex items-center bg-white/12 backdrop-blur-xs rounded-full px-2.5 sm:px-3 py-1 ring-1 ring-white/10">
                     Roll #{student.roll}
                   </span>
                 )}
                 {student.section && (
-                  <span className="inline-flex items-center bg-white/15 backdrop-blur-xs rounded-full px-2.5 sm:px-3 py-1 ring-1 ring-white/10">
+                  <span className="inline-flex items-center bg-white/12 backdrop-blur-xs rounded-full px-2.5 sm:px-3 py-1 ring-1 ring-white/10">
                     Sec {student.section}
                   </span>
                 )}
@@ -298,14 +315,14 @@ export default function StudentDashboardClient({
                 <Link
                   href="/student/profile"
                   prefetch={false}
-                  className="flex items-center justify-center gap-1.5 h-10 rounded-xl bg-[#c5a46d] text-[#101f32] text-xs font-extrabold active:scale-95 transition-all"
+                  className="flex items-center justify-center gap-1.5 h-10 rounded-xl bg-[#c5a46d] text-[#0f172a] text-xs font-extrabold active:scale-95 transition-all"
                 >
                   👤 My Profile
                 </Link>
               </div>
             </div>
           </div>
-        </div>
+        </AuroraBackground>
       </StaggerReveal>
 
       {/* ── ATTENDANCE & ACADEMIC STATS WITH ANIMATED COUNTERS + CIRCULAR RING ── */}
@@ -332,34 +349,41 @@ export default function StudentDashboardClient({
                 value: attendance.presentDays,
                 unit: "Days",
                 icon: "✅",
-                color: "border-emerald-200/80 bg-gradient-to-br from-emerald-50 to-white text-emerald-950",
+                spotlight: "rgba(16, 185, 129, 0.2)",
+                color: "border-emerald-200/80 bg-white/95 text-emerald-950",
               },
               {
                 label: "Late",
                 value: attendance.lateDays,
                 unit: "Days",
                 icon: "⏰",
-                color: "border-amber-200/80 bg-gradient-to-br from-amber-50 to-white text-amber-950",
+                spotlight: "rgba(245, 158, 11, 0.2)",
+                color: "border-amber-200/80 bg-white/95 text-amber-950",
               },
               {
                 label: "Absent",
                 value: attendance.absentDays,
                 unit: "Days",
                 icon: "❌",
-                color: "border-rose-200/80 bg-gradient-to-br from-rose-50 to-white text-rose-950",
+                spotlight: "rgba(244, 63, 94, 0.18)",
+                color: "border-rose-200/80 bg-white/95 text-rose-950",
               },
               {
                 label: "Attendance Rate",
                 value: attendance.percentage,
                 unit: "%",
                 icon: isEligible ? "📊" : "⚠️",
+                spotlight: isEligible ? "rgba(59, 130, 246, 0.2)" : "rgba(239, 68, 68, 0.2)",
                 color: isEligible
-                  ? "border-blue-200/80 bg-gradient-to-br from-blue-50 to-white text-blue-950"
-                  : "border-red-200 bg-gradient-to-br from-red-50 to-white text-red-950",
+                  ? "border-blue-200/80 bg-white/95 text-blue-950"
+                  : "border-red-200 bg-white/95 text-red-950",
               },
             ].map((stat, idx) => (
               <StaggerReveal key={stat.label} delayMs={140 + idx * 60}>
-                <div className={`sp-card-interactive rounded-2xl border p-3.5 sm:p-5 shadow-2xs ${stat.color}`}>
+                <SpotlightCard
+                  spotlightColor={stat.spotlight}
+                  className={`sp-card-interactive rounded-2xl border p-3.5 sm:p-5 shadow-2xs ${stat.color}`}
+                >
                   <div className="flex items-center justify-between gap-1 mb-2 sm:mb-3">
                     <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider opacity-75 truncate">
                       {stat.label}
@@ -373,7 +397,7 @@ export default function StudentDashboardClient({
                     />
                     <span className="text-xs sm:text-sm font-bold opacity-70">{stat.unit}</span>
                   </div>
-                </div>
+                </SpotlightCard>
               </StaggerReveal>
             ))}
           </div>
@@ -742,25 +766,30 @@ export default function StudentDashboardClient({
         <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5 sm:grid-cols-3">
           {QUICK_LINKS.map((q, idx) => (
             <StaggerReveal key={q.href} delayMs={520 + idx * 45}>
-              <Link
-                href={q.href}
-                prefetch={false}
-                className="sp-card-interactive group flex flex-col sm:flex-row sm:items-start gap-2.5 sm:gap-3.5 h-full rounded-2xl border border-slate-200/90 bg-white p-3.5 sm:p-4 shadow-2xs"
+              <SpotlightCard
+                spotlightColor="rgba(79, 70, 229, 0.14)"
+                className="sp-card-interactive rounded-2xl border border-slate-200/90 bg-white/95 shadow-2xs h-full"
               >
-                <span
-                  className={`flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-xl text-xl ring-1 transition-transform duration-250 group-hover:scale-110 group-hover:-rotate-3 ${q.accent}`}
+                <Link
+                  href={q.href}
+                  prefetch={false}
+                  className="group flex flex-col sm:flex-row sm:items-start gap-2.5 sm:gap-3.5 h-full p-3.5 sm:p-4"
                 >
-                  {q.icon}
-                </span>
-                <div className="min-w-0">
-                  <p className="text-xs sm:text-sm font-extrabold text-slate-900 group-hover:text-blue-700 transition-colors leading-snug">
-                    {q.label}
-                  </p>
-                  <p className="text-[11px] sm:text-xs text-slate-500 mt-0.5 line-clamp-2 leading-relaxed">
-                    {q.description}
-                  </p>
-                </div>
-              </Link>
+                  <span
+                    className={`flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-xl text-xl ring-1 transition-transform duration-250 group-hover:scale-110 group-hover:-rotate-3 ${q.accent}`}
+                  >
+                    {q.icon}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs sm:text-sm font-extrabold text-slate-900 group-hover:text-indigo-700 transition-colors leading-snug">
+                      {q.label}
+                    </p>
+                    <p className="text-[11px] sm:text-xs text-slate-500 mt-0.5 line-clamp-2 leading-relaxed">
+                      {q.description}
+                    </p>
+                  </div>
+                </Link>
+              </SpotlightCard>
             </StaggerReveal>
           ))}
         </div>

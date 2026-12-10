@@ -381,7 +381,7 @@ export default function StudentPortalShell({
   );
 
   return (
-    <div className="student-portal-root flex min-h-[100dvh] w-full max-w-full bg-gradient-to-br from-slate-50 via-slate-50 to-blue-50/30 text-slate-900 overflow-x-clip">
+    <div className="student-portal-root rb-dot-grid flex min-h-[100dvh] w-full max-w-full bg-slate-50 text-slate-900 overflow-x-clip">
       {/* Subtle Top Route Transition Progress Bar */}
       {isNavigating && (
         <div

@@ -9,6 +9,15 @@ import {
   CircularProgressRing,
   StaggerReveal,
 } from "@/components/student/motion/MotionPrimitives";
+import {
+  AuroraBackground,
+  BlurText,
+  DecryptedText,
+  Magnet,
+  ShinyText,
+  SpotlightCard,
+  StarBorder,
+} from "@/components/ui/reactbits";
 
 export interface AdminDashboardProps {
   collegeName: string;
@@ -189,71 +198,78 @@ export default function AdminDashboardClient({
 
   return (
     <div className="space-y-5 sm:space-y-7 w-full max-w-full">
-      {/* ── EXECUTIVE HERO BANNER ── */}
+      {/* ── OBSIDIAN AURORA EXECUTIVE COMMAND HERO ── */}
       <StaggerReveal delayMs={0}>
-        <div className="profile-hero-sheen relative overflow-hidden rounded-3xl border border-[#1d3557] bg-gradient-to-br from-[#0b1626] via-[#132946] to-[#1e3a5f] p-5 sm:p-7 text-white shadow-xl shadow-slate-950/15">
-          <div
-            aria-hidden="true"
-            className="profile-orb-float pointer-events-none absolute -top-14 -right-10 h-52 w-52 rounded-full bg-[#c5a46d]/20 blur-2xl"
-          />
-          <div
-            aria-hidden="true"
-            className="profile-orb-float pointer-events-none absolute -bottom-16 -left-10 h-44 w-44 rounded-full bg-sky-400/15 blur-2xl"
-            style={{ animationDelay: "3s" }}
-          />
-
+        <AuroraBackground
+          variant="obsidian"
+          className="rounded-3xl border border-[#c5a46d]/30 p-5 sm:p-7 text-white shadow-2xl shadow-slate-950/20"
+        >
           <div className="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
             <div className="space-y-2 max-w-2xl">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-400/20 border border-emerald-300/35 px-2.5 py-0.5 text-[10px] sm:text-[11px] font-extrabold text-emerald-200 uppercase tracking-wider">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-400/15 border border-emerald-300/35 px-2.5 py-0.5 text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider">
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-300 animate-pulse" />
-                  System Online
+                  <ShinyText text="LIVE TELEMETRY" tone="emerald" />
                 </span>
-                <span className="rounded-full bg-white/10 border border-white/15 px-2.5 py-0.5 text-[10px] sm:text-[11px] font-bold text-blue-100">
+                <span className="rounded-full bg-white/10 border border-white/15 px-2.5 py-0.5 text-[10px] sm:text-[11px] font-bold text-slate-200">
                   {todayDay} • {todayLabel}
                 </span>
               </div>
 
-              <h1 className="text-xl sm:text-2xl lg:text-3xl font-black tracking-tight text-white leading-tight">
-                {shortName} Administration Command Center
-              </h1>
-              <p className="text-xs sm:text-sm text-blue-100/85 leading-relaxed">
-                {collegeName} • EIIN: <strong className="text-[#f0d9ad]">{eiin}</strong> • Code:{" "}
-                <strong className="text-[#f0d9ad]">{collegeCode}</strong>
+              <BlurText
+                as="h1"
+                text={`${shortName} Administration Command Center`}
+                className="text-xl sm:text-2xl lg:text-3xl font-black tracking-tight text-white leading-tight"
+              />
+              <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                {collegeName} • EIIN:{" "}
+                <strong className="font-mono text-[#f0d9ad]">
+                  <DecryptedText text={eiin} />
+                </strong>{" "}
+                • Code:{" "}
+                <strong className="font-mono text-[#f0d9ad]">
+                  <DecryptedText text={collegeCode} />
+                </strong>
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <Link
-                href="/admin/students/add"
-                prefetch={false}
-                className="inline-flex items-center gap-1.5 h-10 px-4 rounded-xl bg-[#c5a46d] hover:bg-[#d8ba84] text-[#0b1626] text-xs font-extrabold shadow-sm active:scale-95 transition-all"
-              >
-                <span>➕</span>
-                <span>Enroll Student</span>
-              </Link>
-              <Link
-                href="/admin/communication/whatsapp"
-                prefetch={false}
-                className="inline-flex items-center gap-1.5 h-10 px-4 rounded-xl bg-white/12 hover:bg-white/20 border border-white/20 text-white text-xs font-bold active:scale-95 transition-all"
-              >
-                <span>💬</span>
-                <span>WhatsApp Center</span>
-              </Link>
-              <Link
-                href="/admin/communication/email"
-                prefetch={false}
-                className="inline-flex items-center gap-1.5 h-10 px-4 rounded-xl bg-white/12 hover:bg-white/20 border border-white/20 text-white text-xs font-bold active:scale-95 transition-all"
-              >
-                <span>✉️</span>
-                <span>Email Broadcast</span>
-              </Link>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <StarBorder glowColor="#c5a46d" radiusClass="rounded-xl">
+                <Link
+                  href="/admin/students/add"
+                  prefetch={false}
+                  className="inline-flex items-center gap-1.5 h-10 px-4 rounded-[10.5px] bg-[#c5a46d] hover:bg-[#d8ba84] text-[#090d16] text-xs font-extrabold active:scale-95 transition-all"
+                >
+                  <span>➕</span>
+                  <span>Enroll Student</span>
+                </Link>
+              </StarBorder>
+              <Magnet>
+                <Link
+                  href="/admin/communication/whatsapp"
+                  prefetch={false}
+                  className="inline-flex items-center gap-1.5 h-10 px-4 rounded-xl bg-white/10 hover:bg-white/18 border border-white/20 text-white text-xs font-bold active:scale-95 transition-all"
+                >
+                  <span>💬</span>
+                  <span>WhatsApp Center</span>
+                </Link>
+              </Magnet>
+              <Magnet>
+                <Link
+                  href="/admin/communication/email"
+                  prefetch={false}
+                  className="inline-flex items-center gap-1.5 h-10 px-4 rounded-xl bg-white/10 hover:bg-white/18 border border-white/20 text-white text-xs font-bold active:scale-95 transition-all"
+                >
+                  <span>✉️</span>
+                  <span>Email Broadcast</span>
+                </Link>
+              </Magnet>
             </div>
           </div>
-        </div>
+        </AuroraBackground>
       </StaggerReveal>
 
-      {/* ── 4 ANIMATED EXECUTIVE KPI CARDS ── */}
+      {/* ── 4 SPOTLIGHT BENTO KPI CARDS ── */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         {[
           {
@@ -262,9 +278,9 @@ export default function AdminDashboardClient({
             sub: `${studentStats.activeStudents} active • ${runningBatches.length} running batches`,
             href: "/admin/students/list",
             icon: "🎓",
-            badge: "Students",
-            color: "border-blue-200/80 bg-gradient-to-br from-blue-50/90 to-white text-blue-950",
-            iconBg: "bg-blue-100/90 text-blue-700",
+            spotlight: "rgba(59, 130, 246, 0.2)",
+            color: "border-slate-200/90 bg-white/95 text-slate-950",
+            iconBg: "bg-blue-50 text-blue-700 ring-1 ring-blue-200/70",
           },
           {
             label: "Teachers & Staff",
@@ -272,9 +288,9 @@ export default function AdminDashboardClient({
             sub: `${staffStats.totalTeachers} faculty • ${staffStats.departmentCount} departments`,
             href: "/admin/staff/list",
             icon: "👩‍🏫",
-            badge: "Faculty",
-            color: "border-indigo-200/80 bg-gradient-to-br from-indigo-50/90 to-white text-indigo-950",
-            iconBg: "bg-indigo-100/90 text-indigo-700",
+            spotlight: "rgba(99, 102, 241, 0.2)",
+            color: "border-slate-200/90 bg-white/95 text-slate-950",
+            iconBg: "bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200/70",
           },
           {
             label: "Today's Attendance",
@@ -283,9 +299,9 @@ export default function AdminDashboardClient({
             sub: `${attendanceStats.presentCount} present • ${attendanceStats.lateCount} late`,
             href: "/admin/attendance",
             icon: "🪪",
-            badge: "Live Gate",
-            color: "border-emerald-200/80 bg-gradient-to-br from-emerald-50/90 to-white text-emerald-950",
-            iconBg: "bg-emerald-100/90 text-emerald-700",
+            spotlight: "rgba(16, 185, 129, 0.2)",
+            color: "border-slate-200/90 bg-white/95 text-slate-950",
+            iconBg: "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70",
           },
           {
             label: "Published Notices",
@@ -293,34 +309,41 @@ export default function AdminDashboardClient({
             sub: `${contentStats.urgentNotices} urgent • ${contentStats.totalDocuments} docs`,
             href: "/admin/content/notices",
             icon: "📢",
-            badge: "CMS",
-            color: "border-amber-200/80 bg-gradient-to-br from-amber-50/90 to-white text-amber-950",
-            iconBg: "bg-amber-100/90 text-amber-700",
+            spotlight: "rgba(197, 164, 109, 0.28)",
+            color: "border-slate-200/90 bg-white/95 text-slate-950",
+            iconBg: "bg-amber-50 text-amber-700 ring-1 ring-amber-200/70",
           },
         ].map((kpi, idx) => (
           <StaggerReveal key={kpi.label} delayMs={60 + idx * 55}>
-            <Link
-              href={kpi.href}
-              prefetch={false}
-              className={`sp-card-interactive group flex flex-col justify-between h-full rounded-2xl border p-4 sm:p-5 shadow-2xs ${kpi.color}`}
+            <SpotlightCard
+              spotlightColor={kpi.spotlight}
+              className={`sp-card-interactive h-full rounded-2xl border shadow-2xs ${kpi.color}`}
             >
-              <div className="flex items-center justify-between gap-2 mb-3">
-                <span className="text-[10px] sm:text-xs font-extrabold uppercase tracking-wider opacity-75 truncate">
-                  {kpi.label}
-                </span>
-                <span
-                  className={`flex h-9 w-9 items-center justify-center rounded-xl text-lg shrink-0 transition-transform duration-200 group-hover:scale-110 ${kpi.iconBg}`}
-                >
-                  {kpi.icon}
-                </span>
-              </div>
-              <div>
-                <div className="text-2xl sm:text-3xl font-black tracking-tight">
-                  <AnimatedCounter value={kpi.value} suffix={kpi.suffix || ""} />
+              <Link
+                href={kpi.href}
+                prefetch={false}
+                className="group flex flex-col justify-between h-full p-4 sm:p-5"
+              >
+                <div className="flex items-center justify-between gap-2 mb-3">
+                  <span className="text-[10px] sm:text-xs font-extrabold uppercase tracking-wider text-slate-500 truncate">
+                    {kpi.label}
+                  </span>
+                  <span
+                    className={`flex h-9 w-9 items-center justify-center rounded-xl text-lg shrink-0 transition-transform duration-200 group-hover:scale-110 ${kpi.iconBg}`}
+                  >
+                    {kpi.icon}
+                  </span>
                 </div>
-                <p className="text-[11px] font-semibold opacity-70 mt-1 line-clamp-1">{kpi.sub}</p>
-              </div>
-            </Link>
+                <div>
+                  <div className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900">
+                    <AnimatedCounter value={kpi.value} suffix={kpi.suffix || ""} />
+                  </div>
+                  <p className="text-[11px] font-semibold text-slate-500 mt-1 line-clamp-1">
+                    {kpi.sub}
+                  </p>
+                </div>
+              </Link>
+            </SpotlightCard>
           </StaggerReveal>
         ))}
       </div>
@@ -695,51 +718,56 @@ export default function AdminDashboardClient({
             const firstChildren = (mod.children || []).slice(0, 3);
             return (
               <StaggerReveal key={mod.href} delayMs={Math.min(idx, 9) * 35}>
-                <div className="sp-card-interactive h-full rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs flex flex-col justify-between gap-3">
-                  <div className="flex items-start justify-between gap-3">
-                    <Link
-                      href={mod.href}
-                      prefetch={false}
-                      className="flex items-center gap-3 min-w-0 group"
-                    >
-                      <span
-                        className={`flex h-10 w-10 items-center justify-center rounded-xl border text-lg shrink-0 transition-transform duration-200 group-hover:scale-110 ${meta.accent}`}
+                <SpotlightCard
+                  spotlightColor="rgba(197, 164, 109, 0.2)"
+                  className="sp-card-interactive h-full rounded-2xl border border-slate-200/90 bg-white/95 p-4 shadow-2xs"
+                >
+                  <div className="h-full flex flex-col justify-between gap-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <Link
+                        href={mod.href}
+                        prefetch={false}
+                        className="flex items-center gap-3 min-w-0 group"
                       >
-                        {meta.emoji}
-                      </span>
-                      <div className="min-w-0">
-                        <h3 className="text-sm font-extrabold text-slate-900 group-hover:text-blue-700 transition-colors truncate">
-                          {mod.title}
-                        </h3>
-                        <p className="text-[11px] text-slate-400 font-semibold">
-                          {mod.children?.length || 0} tools available
-                        </p>
-                      </div>
-                    </Link>
-                    <Link
-                      href={mod.href}
-                      prefetch={false}
-                      className="text-xs font-bold text-slate-400 hover:text-blue-700 shrink-0"
-                    >
-                      →
-                    </Link>
-                  </div>
-
-                  {firstChildren.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5 pt-2 border-t border-slate-100">
-                      {firstChildren.map((child) => (
-                        <Link
-                          key={child.href}
-                          href={child.href}
-                          prefetch={false}
-                          className="rounded-lg bg-slate-50 hover:bg-blue-50 hover:text-blue-800 border border-slate-200/70 px-2 py-1 text-[11px] font-semibold text-slate-600 transition-colors truncate max-w-full"
+                        <span
+                          className={`flex h-10 w-10 items-center justify-center rounded-xl border text-lg shrink-0 transition-transform duration-200 group-hover:scale-110 ${meta.accent}`}
                         >
-                          {child.title}
-                        </Link>
-                      ))}
+                          {meta.emoji}
+                        </span>
+                        <div className="min-w-0">
+                          <h3 className="text-sm font-extrabold text-slate-900 group-hover:text-blue-700 transition-colors truncate">
+                            {mod.title}
+                          </h3>
+                          <p className="text-[11px] text-slate-400 font-semibold">
+                            {mod.children?.length || 0} tools available
+                          </p>
+                        </div>
+                      </Link>
+                      <Link
+                        href={mod.href}
+                        prefetch={false}
+                        className="text-xs font-bold text-slate-400 hover:text-blue-700 shrink-0"
+                      >
+                        →
+                      </Link>
                     </div>
-                  )}
-                </div>
+
+                    {firstChildren.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 pt-2 border-t border-slate-100">
+                        {firstChildren.map((child) => (
+                          <Link
+                            key={child.href}
+                            href={child.href}
+                            prefetch={false}
+                            className="rounded-lg bg-slate-50 hover:bg-blue-50 hover:text-blue-800 border border-slate-200/70 px-2 py-1 text-[11px] font-semibold text-slate-600 transition-colors truncate max-w-full"
+                          >
+                            {child.title}
+                          </Link>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </SpotlightCard>
               </StaggerReveal>
             );
           })}

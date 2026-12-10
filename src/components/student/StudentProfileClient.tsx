@@ -4,6 +4,12 @@ import { useActionState, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { studentChangePasswordAction } from "@/features/students/auth-actions";
 import type { StudentAuthFeedback } from "@/features/students/auth-actions";
+import {
+  AuroraBackground,
+  BlurText,
+  DecryptedText,
+  SpotlightCard,
+} from "@/components/ui/reactbits";
 
 export interface StudentProfileData {
   id: string;
@@ -522,18 +528,11 @@ export default function StudentProfileClient({
 
   return (
     <div className="space-y-5 sm:space-y-6 max-w-4xl w-full">
-      {/* ── HERO IDENTITY CARD WITH AMBIENT SMOOTH EFFECTS ── */}
-      <div className="profile-fade-up profile-hero-sheen relative rounded-3xl border border-[#1d365c] bg-gradient-to-br from-[#0d1b2e] via-[#152d4f] to-[#1d4ed8] p-5 sm:p-7 text-white shadow-xl shadow-slate-900/15">
-        {/* Soft Floating Ambient Orbs */}
-        <div
-          aria-hidden="true"
-          className="profile-orb-float pointer-events-none absolute -top-12 -right-12 h-44 w-44 rounded-full bg-[#c5a46d]/20 blur-2xl"
-        />
-        <div
-          aria-hidden="true"
-          className="profile-orb-float pointer-events-none absolute -bottom-16 -left-10 h-44 w-44 rounded-full bg-sky-400/20 blur-2xl"
-          style={{ animationDelay: "3s" }}
-        />
+      {/* ── HERO IDENTITY CARD WITH AURORA MESH & DECRYPTED ID ── */}
+      <AuroraBackground
+        variant="aurora"
+        className="profile-fade-up rounded-3xl border border-white/15 p-5 sm:p-7 text-white shadow-xl shadow-indigo-950/15"
+      >
 
         <div className="relative z-10 flex flex-col sm:flex-row gap-5 sm:items-center">
           {/* Interactive Avatar */}
@@ -590,11 +589,13 @@ export default function StudentProfileClient({
               )}
             </div>
 
-            <h1 className="mt-2 text-xl sm:text-2xl font-black tracking-tight text-white leading-tight truncate">
-              {student.full_name}
-            </h1>
+            <BlurText
+              as="h1"
+              text={student.full_name}
+              className="mt-2 text-xl sm:text-2xl font-black tracking-tight text-white leading-tight"
+            />
             {student.bangla_name && (
-              <p className="text-sm text-blue-100/90 mt-0.5 truncate">{student.bangla_name}</p>
+              <p className="text-sm text-sky-100/90 mt-0.5 truncate">{student.bangla_name}</p>
             )}
 
             {/* Quick Interactive Chips */}
@@ -606,7 +607,7 @@ export default function StudentProfileClient({
                 title="Tap to copy Student ID"
               >
                 <span>🪪</span>
-                <span className="font-mono">{student.student_code}</span>
+                <DecryptedText text={student.student_code} className="font-mono" />
                 <span className="text-[10px] text-[#dfc89f]">Copy</span>
               </button>
 
@@ -666,7 +667,7 @@ export default function StudentProfileClient({
             </Link>
           </div>
         </div>
-      </div>
+      </AuroraBackground>
 
       {/* ── SMOOTH HORIZONTAL PILL TABS ── */}
       <div
@@ -734,8 +735,9 @@ export default function StudentProfileClient({
                   accent: "from-amber-50 to-yellow-50 border-amber-200/70 text-amber-900",
                 },
               ].map((stat, i) => (
-                <div
+                <SpotlightCard
                   key={stat.label}
+                  spotlightColor="rgba(59, 130, 246, 0.16)"
                   style={{ animationDelay: `${i * 55}ms` }}
                   className={`profile-fade-up profile-card-smooth rounded-2xl border bg-gradient-to-br ${stat.accent} p-3.5 sm:p-4`}
                 >
@@ -745,7 +747,7 @@ export default function StudentProfileClient({
                   <p className="mt-1 text-lg sm:text-xl font-black tracking-tight truncate">
                     {stat.value}
                   </p>
-                </div>
+                </SpotlightCard>
               ))}
             </div>
 

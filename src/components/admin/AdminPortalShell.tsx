@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { NavNode } from "@/types/navigation";
 import { logoutAction } from "@/features/auth/actions";
+import { ShinyText } from "@/components/ui/reactbits";
 
 interface AdminPortalShellProps {
   nav: NavNode[];
@@ -450,7 +451,7 @@ export default function AdminPortalShell({
   };
 
   return (
-    <div className="student-portal-root flex min-h-[100dvh] w-full max-w-full bg-gradient-to-br from-slate-50 via-slate-50 to-indigo-50/25 text-slate-900 overflow-x-clip">
+    <div className="student-portal-root rb-arch-grid flex min-h-[100dvh] w-full max-w-full bg-slate-50 text-slate-900 overflow-x-clip">
       {/* Top Route Transition Progress Bar */}
       {isNavigating && (
         <div
@@ -494,8 +495,8 @@ export default function AdminPortalShell({
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
                 <p className="text-xs font-extrabold text-white truncate">{shortName} Admin</p>
-                <span className="rounded bg-[#c5a46d]/20 border border-[#c5a46d]/40 px-1.5 py-0.2 text-[9px] font-black uppercase text-[#dfc89f]">
-                  PRO
+                <span className="rounded bg-[#c5a46d]/20 border border-[#c5a46d]/40 px-1.5 py-0.2">
+                  <ShinyText text="PRO" tone="gold" className="text-[9px] font-black uppercase" />
                 </span>
               </div>
               <p className="text-[10px] text-slate-400 truncate mt-0.5">{collegeName}</p>

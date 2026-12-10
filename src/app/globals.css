@@ -1525,7 +1525,129 @@ input.admin-dark-input:focus {
   box-shadow: 0 0 0 2px rgba(197, 164, 109, 0.3) !important;
 }
 
+/* ─── REACTBITS-INSPIRED PORTAL PRIMITIVES (ISOLATED FROM HOMEPAGE) ─── */
+@keyframes rbAuroraDrift1 {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(6%, -8%, 0) scale(1.12);
+  }
+}
+
+@keyframes rbAuroraDrift2 {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1.05);
+  }
+  50% {
+    transform: translate3d(-7%, 7%, 0) scale(0.96);
+  }
+}
+
+@keyframes rbShinySweep {
+  0% {
+    background-position: 180% 50%;
+  }
+  100% {
+    background-position: -80% 50%;
+  }
+}
+
+@keyframes rbBlurWordIn {
+  from {
+    opacity: 0;
+    filter: blur(8px);
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0px);
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes rbStarSpin {
+  0% {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  100% {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+.rb-aurora-blob-1 {
+  animation: rbAuroraDrift1 14s ease-in-out infinite;
+  will-change: transform;
+}
+
+.rb-aurora-blob-2 {
+  animation: rbAuroraDrift2 18s ease-in-out infinite;
+  will-change: transform;
+}
+
+.rb-shiny-text {
+  background-size: 240% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: rbShinySweep 4.5s linear infinite;
+}
+
+.rb-blur-word {
+  display: inline-block;
+  animation: rbBlurWordIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity, filter;
+}
+
+.rb-star-border-beam {
+  animation: rbStarSpin 5.5s linear infinite;
+  will-change: transform;
+}
+
+/* Architectural subtle portal background textures (portals only) */
+.rb-dot-grid {
+  background-image: radial-gradient(rgba(15, 23, 42, 0.08) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+.rb-arch-grid {
+  background-image:
+    linear-gradient(to right, rgba(15, 23, 42, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(15, 23, 42, 0.04) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+.rb-emerald-dots {
+  background-image: radial-gradient(rgba(6, 78, 59, 0.085) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
 /* Lightweight mobile performance tuning: reduce heavy ambient blurs on small/touch screens */
+@media (max-width: 767px) {
+  .rb-aurora-blob-1,
+  .rb-aurora-blob-2 {
+    animation: none;
+    opacity: 0.55;
+  }
+  .rb-star-border-beam {
+    animation-duration: 9s;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rb-aurora-blob-1,
+  .rb-aurora-blob-2,
+  .rb-shiny-text,
+  .rb-blur-word,
+  .rb-star-border-beam {
+    animation: none !important;
+  }
+  .rb-blur-word {
+    opacity: 1 !important;
+    filter: none !important;
+    transform: none !important;
+  }
+}
 @media (max-width: 767px) {
   .profile-orb-float {
     animation: none;
