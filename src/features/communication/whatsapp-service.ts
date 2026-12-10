@@ -1625,7 +1625,7 @@ export async function requestWhatsAppPairingCodeAction(
     }
 
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 22000);
+    const timeout = setTimeout(() => controller.abort(), 32000);
     const res = await fetch(`${settings.service_url}/pair-code`, {
       method: "POST",
       headers: {

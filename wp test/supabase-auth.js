@@ -133,7 +133,8 @@ export async function deleteSupabaseSessionFile(sessionId) {
  * Custom multi-session Baileys Authentication State backed by a private Supabase Storage bucket.
  * Each session (main college OR guide teacher) is isolated at `${sessionId}/auth-state.json`.
  */
-export async function useSupabaseAuthState(sessionId) {
+export async function useSupabaseAuthState(sessionId, options = {}) {
+  const { forceFresh = false } = options;
   const cleanId = sanitizeSessionId(sessionId);
   const supabase = getSupabaseClient();
   await ensurePrivateBucket(supabase);
@@ -146,32 +147,36 @@ export async function useSupabaseAuthState(sessionId) {
   };
   let hasExistingSession = false;
 
-  try {
-    const { data: blob, error: dlErr } = await supabase.storage
-      .from(DEFAULT_BUCKET)
-      .download(filePath);
+  if (!forceFresh) {
+    try {
+      const { data: blob, error: dlErr } = await supabase.storage
+        .from(DEFAULT_BUCKET)
+        .download(filePath);
 
-    if (!dlErr && blob) {
-      const rawText = await blob.text();
-      if (rawText && rawText.trim()) {
-        const parsed = JSON.parse(rawText, BufferJSON.reviver);
-        if (parsed && typeof parsed === 'object') {
-          const isValidRegistered = Boolean(
-            parsed.creds?.registered && parsed.creds?.me?.id && parsed.creds?.account
-          );
-          if (isValidRegistered) {
-            store.creds = parsed.creds;
-            store.keys = parsed.keys && typeof parsed.keys === 'object' ? parsed.keys : {};
-            hasExistingSession = true;
-            console.log(`[${cleanId}] Loaded registered WhatsApp session from Supabase Storage.`);
-          } else {
-            console.log(`[${cleanId}] Ignoring incomplete/unregistered Supabase auth state; starting fresh.`);
+      if (!dlErr && blob) {
+        const rawText = await blob.text();
+        if (rawText && rawText.trim()) {
+          const parsed = JSON.parse(rawText, BufferJSON.reviver);
+          if (parsed && typeof parsed === 'object') {
+            const isValidRegistered = Boolean(
+              parsed.creds?.registered && parsed.creds?.me?.id && parsed.creds?.account
+            );
+            if (isValidRegistered) {
+              store.creds = parsed.creds;
+              store.keys = parsed.keys && typeof parsed.keys === 'object' ? parsed.keys : {};
+              hasExistingSession = true;
+              console.log(`[${cleanId}] Loaded registered WhatsApp session from Supabase Storage.`);
+            } else {
+              console.log(`[${cleanId}] Ignoring incomplete/unregistered Supabase auth state; starting fresh.`);
+            }
           }
         }
       }
+    } catch (err) {
+      console.log(`[${cleanId}] No previous Supabase session found, starting fresh:`, err.message);
     }
-  } catch (err) {
-    console.log(`[${cleanId}] No previous Supabase session found, starting fresh:`, err.message);
+  } else {
+    console.log(`[${cleanId}] Starting clean unregistered auth state for fresh pairing.`);
   }
 
   const creds = store.creds || initAuthCreds();
@@ -269,48 +274,50 @@ export async function useSupabaseAuthState(sessionId) {
     }
   }
 
+  const stateObj = {
+    creds,
+    keys: {
+      get: async (type, ids) => {
+        const data = {};
+        const categoryMap = store.keys[type] || {};
+        for (const id of ids) {
+          let value = categoryMap[id] ?? null;
+          if (type === 'app-state-sync-key' && value) {
+            value = proto.Message.AppStateSyncKeyData.fromObject(value);
+          }
+          data[id] = value;
+        }
+        return data;
+      },
+      set: async (data) => {
+        let changed = false;
+        for (const category in data) {
+          if (!store.keys[category]) {
+            store.keys[category] = {};
+          }
+          for (const id in data[category]) {
+            const value = data[category][id];
+            if (value) {
+              store.keys[category][id] = value;
+            } else {
+              delete store.keys[category][id];
+            }
+            changed = true;
+          }
+        }
+        if (changed) {
+          scheduleFlush(400);
+        }
+      },
+    },
+  };
+
   return {
     sessionId: cleanId,
     hasExistingSession,
-    state: {
-      creds,
-      keys: {
-        get: async (type, ids) => {
-          const data = {};
-          const categoryMap = store.keys[type] || {};
-          for (const id of ids) {
-            let value = categoryMap[id] ?? null;
-            if (type === 'app-state-sync-key' && value) {
-              value = proto.Message.AppStateSyncKeyData.fromObject(value);
-            }
-            data[id] = value;
-          }
-          return data;
-        },
-        set: async (data) => {
-          let changed = false;
-          for (const category in data) {
-            if (!store.keys[category]) {
-              store.keys[category] = {};
-            }
-            for (const id in data[category]) {
-              const value = data[category][id];
-              if (value) {
-                store.keys[category][id] = value;
-              } else {
-                delete store.keys[category][id];
-              }
-              changed = true;
-            }
-          }
-          if (changed) {
-            scheduleFlush(400);
-          }
-        },
-      },
-    },
+    state: stateObj,
     saveCreds: async () => {
-      store.creds = creds;
+      store.creds = stateObj.creds;
       scheduleFlush(150);
     },
     flushAuthState,

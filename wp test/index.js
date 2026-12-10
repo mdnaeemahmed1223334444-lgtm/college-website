@@ -19,7 +19,7 @@ const {
   fetchLatestBaileysVersion,
   fetchLatestWaWebVersion,
   Browsers,
-  initAuthCreds,
+  makeCacheableSignalKeyStore,
 } = baileys;
 const makeWASocket =
   typeof baileys.default === 'function'
@@ -52,28 +52,31 @@ if (!usingSupabase) {
 let cachedWaVersion = null;
 let cachedWaVersionAt = 0;
 
-async function getBaileysVersion() {
-  if (cachedWaVersion && Date.now() - cachedWaVersionAt < 6 * 60 * 60 * 1000) {
+async function getBaileysVersion(forceRefresh = false, preferFallback = false) {
+  if (!forceRefresh && cachedWaVersion && Date.now() - cachedWaVersionAt < 6 * 60 * 60 * 1000) {
     return cachedWaVersion;
   }
-  try {
-    if (typeof fetchLatestWaWebVersion === 'function') {
-      const res = await fetchLatestWaWebVersion({});
-      if (res?.version && Array.isArray(res.version)) {
-        cachedWaVersion = res.version;
-        cachedWaVersionAt = Date.now();
-        return res.version;
+  if (!preferFallback) {
+    try {
+      if (typeof fetchLatestWaWebVersion === 'function') {
+        const res = await fetchLatestWaWebVersion({});
+        if (res?.version && Array.isArray(res.version)) {
+          cachedWaVersion = res.version;
+          cachedWaVersionAt = Date.now();
+          return res.version;
+        }
       }
-    }
-  } catch {}
+    } catch {}
+  }
   try {
     const { version } = await fetchLatestBaileysVersion();
-    cachedWaVersion = version;
-    cachedWaVersionAt = Date.now();
-    return version;
-  } catch {
-    return cachedWaVersion || undefined;
-  }
+    if (Array.isArray(version)) {
+      cachedWaVersion = version;
+      cachedWaVersionAt = Date.now();
+      return version;
+    }
+  } catch {}
+  return cachedWaVersion || undefined;
 }
 
 /**
@@ -169,7 +172,13 @@ function scheduleSessionReconnect(session, delayMs = 3000, opts = {}) {
 }
 
 async function connectSession(rawSessionId, options = {}) {
-  const { reuseMemoryAuth = false, freshUnregistered = false } = options;
+  const {
+    reuseMemoryAuth = false,
+    freshUnregistered = false,
+    preferFallbackVersion = false,
+    onHandshakeReady = null,
+    onHandshakeClosed = null,
+  } = options;
   const session = getOrCreateSession(rawSessionId);
 
   // If caller explicitly wants a fresh socket for Pairing Code, cleanly close any old unregistered socket first
@@ -209,12 +218,11 @@ async function connectSession(rawSessionId, options = {}) {
       state = session.authBundle.state;
       saveCreds = session.authBundle.saveCreds;
     } else if (usingSupabase) {
-      const supaAuth = await useSupabaseAuthState(session.sessionId);
+      const supaAuth = await useSupabaseAuthState(session.sessionId, {
+        forceFresh: freshUnregistered,
+      });
       state = supaAuth.state;
       saveCreds = supaAuth.saveCreds;
-      if (freshUnregistered && !state?.creds?.registered) {
-        state.creds = initAuthCreds();
-      }
       session.hadSavedCreds = supaAuth.hasExistingSession;
       session.flushSessionFn = supaAuth.flushAuthState;
       session.clearSessionFn = supaAuth.clearAuthState;
@@ -224,6 +232,9 @@ async function connectSession(rawSessionId, options = {}) {
         session.sessionId === DEFAULT_SESSION_ID
           ? AUTH_DIR
           : path.join(AUTH_DIR, session.sessionId);
+      if (freshUnregistered) {
+        fs.rmSync(sessionDir, { recursive: true, force: true });
+      }
       fs.mkdirSync(sessionDir, { recursive: true });
       const localAuth = await useMultiFileAuthState(sessionDir);
       state = localAuth.state;
@@ -237,7 +248,7 @@ async function connectSession(rawSessionId, options = {}) {
       session.authBundle = { state, saveCreds };
     }
 
-    const version = await getBaileysVersion();
+    const version = await getBaileysVersion(freshUnregistered && preferFallbackVersion, preferFallbackVersion);
 
     if (session.sock) {
       try {
@@ -246,10 +257,19 @@ async function connectSession(rawSessionId, options = {}) {
       } catch {}
     }
 
+    const silentLogger = pino({ level: 'silent' });
+    const authForSocket =
+      typeof makeCacheableSignalKeyStore === 'function'
+        ? {
+            creds: state.creds,
+            keys: makeCacheableSignalKeyStore(state.keys, silentLogger),
+          }
+        : state;
+
     const sock = makeWASocket({
-      auth: state,
+      auth: authForSocket,
       version,
-      logger: pino({ level: 'silent' }),
+      logger: silentLogger,
       printQRInTerminal: false,
       mobile: false,
       // Standard Chrome/macOS browser signature required by WhatsApp for 8-digit Pairing Code linking
@@ -265,6 +285,8 @@ async function connectSession(rawSessionId, options = {}) {
     session.sock = sock;
     sock.ev.on('creds.update', saveCreds);
 
+    let handshakeNotified = false;
+
     sock.ev.on('connection.update', async ({ connection, lastDisconnect, qr: newQr }) => {
       if (session.sock !== sock) return; // Ignore stale socket events
 
@@ -273,6 +295,10 @@ async function connectSession(rawSessionId, options = {}) {
         session.info = session.pairingCode ? 'pairing code ready' : 'qr ready';
         session.isConnecting = false;
         console.log(`[${session.sessionId}] WhatsApp handshake ready (QR / Pairing)`);
+        if (!handshakeNotified && typeof onHandshakeReady === 'function') {
+          handshakeNotified = true;
+          onHandshakeReady({ sock, qr: newQr });
+        }
       }
 
       if (connection === 'open') {
@@ -286,6 +312,10 @@ async function connectSession(rawSessionId, options = {}) {
         session.hadSavedCreds = true;
         const userPhone = sock?.user?.id?.split(':')[0] || 'Unknown';
         console.log(`[${session.sessionId}] WhatsApp Connected! Account Phone: +${userPhone}`);
+        if (!handshakeNotified && typeof onHandshakeReady === 'function') {
+          handshakeNotified = true;
+          onHandshakeReady({ sock, connected: true });
+        }
         await saveCreds().catch(() => {});
         await session.flushSessionFn().catch(() => {});
       }
@@ -294,8 +324,14 @@ async function connectSession(rawSessionId, options = {}) {
         session.connected = false;
         session.isConnecting = false;
         const code = lastDisconnect?.error?.output?.statusCode;
-        session.info = `closed (code ${code})`;
-        console.log(`[${session.sessionId}] ${session.info}`, lastDisconnect?.error?.message || '');
+        const reasonMsg = lastDisconnect?.error?.message || 'Connection Closed';
+        session.info = `closed (code ${code || 'unknown'})`;
+        console.log(`[${session.sessionId}] ${session.info}`, reasonMsg);
+
+        if (!handshakeNotified && typeof onHandshakeClosed === 'function') {
+          handshakeNotified = true;
+          onHandshakeClosed({ code, reason: reasonMsg });
+        }
 
         if (code === DisconnectReason.loggedOut) {
           console.log(`[${session.sessionId}] Logged out from phone, clearing stored credentials...`);
@@ -336,6 +372,9 @@ async function connectSession(rawSessionId, options = {}) {
     session.isConnecting = false;
     session.info = 'error: ' + e.message;
     console.error(`[${session.sessionId}] Connection error:`, e);
+    if (typeof onHandshakeClosed === 'function') {
+      onHandshakeClosed({ code: 'init_error', reason: e.message });
+    }
     if (session.sessionId === DEFAULT_SESSION_ID || session.hadSavedCreds) {
       scheduleSessionReconnect(session, 5000);
     }
@@ -717,6 +756,58 @@ app.get('/qr-data', async (req, res) => {
  * Generates an 8-character WhatsApp "Link with phone number" Pairing Code so teachers/admins
  * who only have ONE phone can log in without scanning a QR code!
  */
+/**
+ * Attempts to open a brand-new unregistered socket and immediately request an 8-digit
+ * WhatsApp pairing code the instant Baileys finishes its Noise handshake (qr event).
+ */
+async function requestFreshPairingCode(session, phoneDigits, preferFallbackVersion = false) {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const timeout = setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        reject(new Error('Timed out waiting for WhatsApp server handshake (14s).'));
+      }
+    }, 14000);
+
+    const finishOk = (val) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeout);
+      resolve(val);
+    };
+
+    const finishErr = (err) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeout);
+      reject(err);
+    };
+
+    connectSession(session.sessionId, {
+      freshUnregistered: true,
+      preferFallbackVersion,
+      onHandshakeReady: async ({ sock, connected }) => {
+        if (connected) {
+          return finishOk({ alreadyConnected: true });
+        }
+        try {
+          if (!sock || typeof sock.requestPairingCode !== 'function') {
+            return finishErr(new Error('WhatsApp pairing API unavailable on socket.'));
+          }
+          const rawCode = await sock.requestPairingCode(phoneDigits);
+          finishOk({ alreadyConnected: false, rawCode });
+        } catch (err) {
+          finishErr(err);
+        }
+      },
+      onHandshakeClosed: ({ code, reason }) => {
+        finishErr(new Error(`WhatsApp socket closed before pairing (code ${code || 'unknown'}: ${reason})`));
+      },
+    }).catch(finishErr);
+  });
+}
+
 async function handlePairCode(req, res) {
   try {
     const rawSession = req.body?.session_id || req.query.session || DEFAULT_SESSION_ID;
@@ -741,17 +832,18 @@ async function handlePairCode(req, res) {
       });
     }
 
-    // Always start a brand-new, clean unregistered socket for Pairing Code
-    // so the user gets a full 60-second window and never hits a stale QR timeout!
-    await connectSession(session.sessionId, { freshUnregistered: true });
-
-    // Wait up to 12 seconds for Baileys noise handshake to emit initial QR (proof that socket is ready for pairing!)
-    const start = Date.now();
-    while (!session.connected && !session.qr && Date.now() - start < 12000) {
-      await new Promise((r) => setTimeout(r, 300));
+    let result;
+    try {
+      result = await requestFreshPairingCode(session, phoneDigits, false);
+    } catch (firstErr) {
+      console.warn(
+        `[${session.sessionId}] Pairing attempt 1 failed (${firstErr.message}); retrying with fallback WA version...`
+      );
+      await new Promise((r) => setTimeout(r, 800));
+      result = await requestFreshPairingCode(session, phoneDigits, true);
     }
 
-    if (session.connected) {
+    if (result.alreadyConnected || session.connected) {
       return res.json({
         success: true,
         ...getSessionSummary(session),
@@ -760,26 +852,7 @@ async function handlePairCode(req, res) {
       });
     }
 
-    if (!session.sock || typeof session.sock.requestPairingCode !== 'function') {
-      return res.status(503).json({
-        success: false,
-        session_id: session.sessionId,
-        error: 'WhatsApp socket is still initializing. Please try again in 3 seconds.',
-      });
-    }
-
-    if (session.sock.authState?.creds?.registered) {
-      return res.status(409).json({
-        success: false,
-        session_id: session.sessionId,
-        error: 'This session has saved credentials. Click Logout / Switch Number first to pair a new phone.',
-      });
-    }
-
-    // Small settle delay after WS handshake ensures companion_hello IQ is accepted cleanly
-    await new Promise((r) => setTimeout(r, 500));
-
-    const rawCode = await session.sock.requestPairingCode(phoneDigits);
+    const rawCode = result.rawCode;
     const formatted = formatPairingCode(rawCode);
     session.pairingCode = formatted;
     session.pairingPhone = phoneDigits;
