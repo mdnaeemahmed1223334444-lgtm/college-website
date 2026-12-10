@@ -156,10 +156,17 @@ export async function useSupabaseAuthState(sessionId) {
       if (rawText && rawText.trim()) {
         const parsed = JSON.parse(rawText, BufferJSON.reviver);
         if (parsed && typeof parsed === 'object') {
-          store.creds = parsed.creds || null;
-          store.keys = parsed.keys && typeof parsed.keys === 'object' ? parsed.keys : {};
-          hasExistingSession = Boolean(store.creds?.me?.id);
-          console.log(`[${cleanId}] Loaded existing WhatsApp session from Supabase Storage.`);
+          const isValidRegistered = Boolean(
+            parsed.creds?.registered && parsed.creds?.me?.id && parsed.creds?.account
+          );
+          if (isValidRegistered) {
+            store.creds = parsed.creds;
+            store.keys = parsed.keys && typeof parsed.keys === 'object' ? parsed.keys : {};
+            hasExistingSession = true;
+            console.log(`[${cleanId}] Loaded registered WhatsApp session from Supabase Storage.`);
+          } else {
+            console.log(`[${cleanId}] Ignoring incomplete/unregistered Supabase auth state; starting fresh.`);
+          }
         }
       }
     }
@@ -175,6 +182,12 @@ export async function useSupabaseAuthState(sessionId) {
   let activeUploadPromise = null;
 
   async function uploadNow() {
+    // Only persist to Supabase once WhatsApp actually confirmed pairing (registered / account present)
+    // so aborted or expired pairing codes never poison future logins.
+    if (!store.creds?.registered && !store.creds?.account) {
+      return;
+    }
+
     const payload = JSON.stringify(
       {
         session_id: cleanId,

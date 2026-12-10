@@ -1386,6 +1386,102 @@ export async function syncAllWhatsAppSessionsAction(): Promise<{
 }
 
 /**
+ * Read-only session status check (`GET /status?session=<id>`).
+ * Safe to poll while Pairing Code is waiting — never restarts or disturbs the Baileys socket!
+ */
+export async function checkWhatsAppSessionStatusAction(
+  sessionId: string,
+  meta?: {
+    owner_type?: "college" | "teacher";
+    teacher_id?: string;
+    teacher_name?: string;
+  }
+): Promise<{
+  success: boolean;
+  session_id: string;
+  connected: boolean;
+  status: string;
+  phone?: string | null;
+  name?: string | null;
+  pairing_code?: string | null;
+  auth_storage?: string | null;
+  error?: string;
+}> {
+  const cleanSession = (sessionId || DEFAULT_COLLEGE_SESSION_ID).trim();
+  try {
+    await requireRole(["admin", "teacher"]);
+    const settings = await getWhatsAppSettings();
+    if (!settings.service_url) {
+      return {
+        success: false,
+        session_id: cleanSession,
+        connected: false,
+        status: "NOT_CONFIGURED",
+        error: "Render WhatsApp service URL is not configured yet.",
+      };
+    }
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10000);
+    const res = await fetch(
+      `${settings.service_url}/status?session=${encodeURIComponent(cleanSession)}`,
+      {
+        method: "GET",
+        headers: { "x-api-key": settings.api_key },
+        signal: controller.signal,
+        cache: "no-store",
+      }
+    );
+    clearTimeout(timeout);
+
+    if (!res.ok) {
+      return {
+        success: false,
+        session_id: cleanSession,
+        connected: false,
+        status: `HTTP_${res.status}`,
+        error: `WhatsApp server returned HTTP ${res.status}`,
+      };
+    }
+
+    const data = await res.json();
+
+    if (data.connected) {
+      await upsertWhatsAppSessionRegistryRecord({
+        session_id: data.session_id || cleanSession,
+        owner_type:
+          meta?.owner_type || (cleanSession === DEFAULT_COLLEGE_SESSION_ID ? "college" : "teacher"),
+        teacher_id: meta?.teacher_id,
+        teacher_name: meta?.teacher_name,
+        phone: data.phone || null,
+        connected: true,
+        status: data.status || "connected",
+        last_synced_at: new Date().toISOString(),
+      });
+    }
+
+    return {
+      success: true,
+      session_id: data.session_id || cleanSession,
+      connected: Boolean(data.connected),
+      status: data.status || "idle",
+      phone: data.phone || null,
+      name: data.name || null,
+      pairing_code: data.pairing_code || null,
+      auth_storage: data.auth_storage || null,
+    };
+  } catch (err: any) {
+    return {
+      success: false,
+      session_id: cleanSession,
+      connected: false,
+      status: "OFFLINE",
+      error: err.message || "Could not reach WhatsApp server.",
+    };
+  }
+}
+
+/**
  * Fetches live QR code Data URL or connected status for a specific session (College or Guide Teacher).
  * Called directly from the Website UI (Teacher Portal & Admin Panel) so users scan QR in-site!
  */

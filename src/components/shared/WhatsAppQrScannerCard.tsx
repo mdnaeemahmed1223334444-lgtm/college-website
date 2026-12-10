@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import {
+  checkWhatsAppSessionStatusAction,
   getWhatsAppSessionQrAction,
   requestWhatsAppPairingCodeAction,
   logoutWhatsAppSessionAction,
@@ -64,6 +65,41 @@ export default function WhatsAppQrScannerCard({
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  // Lightweight read-only status check — NEVER restarts or interferes with an active pairing socket
+  const checkStatusOnly = useCallback(
+    async (silent = false) => {
+      if (!silent) setIsLoading(true);
+      if (!silent) setErrorMsg(null);
+      try {
+        const res = await checkWhatsAppSessionStatusAction(sessionId, ownerMeta);
+        if (!res.success && res.error) {
+          if (!silent) setErrorMsg(res.error);
+        } else {
+          setConnected(res.connected);
+          setPhone(res.phone || null);
+          setStatusText(res.status || "idle");
+          setAuthStorage(res.auth_storage || null);
+          if (res.connected) {
+            setIsPolling(false);
+            setPairingCode(null);
+            setQrDataUrl(null);
+          }
+          onStatusChange?.({
+            session_id: res.session_id,
+            connected: res.connected,
+            phone: res.phone,
+            status: res.status,
+          });
+        }
+      } catch (err: any) {
+        if (!silent) setErrorMsg(err.message || "Failed to reach WhatsApp server.");
+      } finally {
+        if (!silent) setIsLoading(false);
+      }
+    },
+    [sessionId, ownerMeta, onStatusChange]
+  );
+
   const fetchQrOrStatus = useCallback(
     async (silent = false) => {
       if (!silent) setIsLoading(true);
@@ -99,7 +135,7 @@ export default function WhatsAppQrScannerCard({
     [sessionId, ownerMeta, onStatusChange]
   );
 
-  // Reset when switching selected teacher/session
+  // Reset when switching selected teacher/session — check status read-only (don't start QR socket!)
   useEffect(() => {
     setConnected(initialConnected);
     setPhone(initialPhone);
@@ -110,18 +146,22 @@ export default function WhatsAppQrScannerCard({
     setErrorMsg(null);
     setIsPolling(false);
     if (autoFetchOnMount) {
-      fetchQrOrStatus(false);
+      checkStatusOnly(false);
     }
-  }, [sessionId, initialConnected, initialPhone, defaultPhone, autoFetchOnMount, fetchQrOrStatus]);
+  }, [sessionId, initialConnected, initialPhone, defaultPhone, autoFetchOnMount, checkStatusOnly]);
 
-  // Poll every 4s while QR or Pairing Code is active until connected
+  // Poll every 3.5s: use read-only /status during Phone Code mode, or /qr-data during QR Scan mode
   useEffect(() => {
     if (!isPolling || connected) return;
     const timer = setInterval(() => {
-      fetchQrOrStatus(true);
-    }, 4000);
+      if (linkMethod === "code") {
+        checkStatusOnly(true);
+      } else {
+        fetchQrOrStatus(true);
+      }
+    }, 3500);
     return () => clearInterval(timer);
-  }, [isPolling, connected, fetchQrOrStatus]);
+  }, [isPolling, connected, linkMethod, checkStatusOnly, fetchQrOrStatus]);
 
   const handleStartQrScan = async () => {
     setLinkMethod("qr");
@@ -261,7 +301,7 @@ export default function WhatsAppQrScannerCard({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => fetchQrOrStatus(false)}
+            onClick={() => (linkMethod === "qr" && !connected ? fetchQrOrStatus(false) : checkStatusOnly(false))}
             disabled={isLoading}
             className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 disabled:opacity-50 text-slate-800 text-xs font-bold transition active:scale-95 cursor-pointer"
           >

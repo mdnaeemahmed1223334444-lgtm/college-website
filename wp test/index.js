@@ -13,7 +13,14 @@ import {
   getDefaultSessionId,
 } from './supabase-auth.js';
 
-const { useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion, Browsers } = baileys;
+const {
+  useMultiFileAuthState,
+  DisconnectReason,
+  fetchLatestBaileysVersion,
+  fetchLatestWaWebVersion,
+  Browsers,
+  initAuthCreds,
+} = baileys;
 const makeWASocket =
   typeof baileys.default === 'function'
     ? baileys.default
@@ -50,6 +57,16 @@ async function getBaileysVersion() {
     return cachedWaVersion;
   }
   try {
+    if (typeof fetchLatestWaWebVersion === 'function') {
+      const res = await fetchLatestWaWebVersion({});
+      if (res?.version && Array.isArray(res.version)) {
+        cachedWaVersion = res.version;
+        cachedWaVersionAt = Date.now();
+        return res.version;
+      }
+    }
+  } catch {}
+  try {
     const { version } = await fetchLatestBaileysVersion();
     cachedWaVersion = version;
     cachedWaVersionAt = Date.now();
@@ -74,9 +91,11 @@ function getOrCreateSession(rawSessionId) {
     sessions.set(sessionId, {
       sessionId,
       sock: null,
+      authBundle: null,
       qr: null,
       pairingCode: null,
       pairingPhone: null,
+      pairingRequestedAt: 0,
       connected: false,
       info: 'idle',
       isConnecting: false,
@@ -141,16 +160,37 @@ function formatPairingCode(code) {
   return clean;
 }
 
-function scheduleSessionReconnect(session, delayMs = 3000) {
+function scheduleSessionReconnect(session, delayMs = 3000, opts = {}) {
   if (session.reconnectTimer) return;
   session.reconnectTimer = setTimeout(() => {
     session.reconnectTimer = null;
-    connectSession(session.sessionId);
+    connectSession(session.sessionId, opts);
   }, delayMs);
 }
 
-async function connectSession(rawSessionId) {
+async function connectSession(rawSessionId, options = {}) {
+  const { reuseMemoryAuth = false, freshUnregistered = false } = options;
   const session = getOrCreateSession(rawSessionId);
+
+  // If caller explicitly wants a fresh socket for Pairing Code, cleanly close any old unregistered socket first
+  if (freshUnregistered && !session.connected) {
+    if (session.reconnectTimer) {
+      clearTimeout(session.reconnectTimer);
+      session.reconnectTimer = null;
+    }
+    if (session.sock) {
+      try {
+        session.sock.ev.removeAllListeners();
+        session.sock.end(undefined);
+      } catch {}
+      session.sock = null;
+    }
+    session.isConnecting = false;
+    session.qr = null;
+    session.pairingCode = null;
+    session.authBundle = null;
+  }
+
   if (session.isConnecting || session.connected) return session;
   session.isConnecting = true;
   session.info = 'connecting...';
@@ -163,13 +203,22 @@ async function connectSession(rawSessionId) {
   try {
     let state, saveCreds;
 
-    if (usingSupabase) {
+    if (reuseMemoryAuth && session.authBundle?.state) {
+      // CRITICAL: On 515 restartRequired right after entering Pairing Code / scanning QR,
+      // reuse the exact in-memory auth state so freshly negotiated Signal/Noise keys are NEVER lost!
+      state = session.authBundle.state;
+      saveCreds = session.authBundle.saveCreds;
+    } else if (usingSupabase) {
       const supaAuth = await useSupabaseAuthState(session.sessionId);
       state = supaAuth.state;
       saveCreds = supaAuth.saveCreds;
+      if (freshUnregistered && !state?.creds?.registered) {
+        state.creds = initAuthCreds();
+      }
       session.hadSavedCreds = supaAuth.hasExistingSession;
       session.flushSessionFn = supaAuth.flushAuthState;
       session.clearSessionFn = supaAuth.clearAuthState;
+      session.authBundle = { state, saveCreds };
     } else {
       const sessionDir =
         session.sessionId === DEFAULT_SESSION_ID
@@ -179,12 +228,13 @@ async function connectSession(rawSessionId) {
       const localAuth = await useMultiFileAuthState(sessionDir);
       state = localAuth.state;
       saveCreds = localAuth.saveCreds;
-      session.hadSavedCreds = Boolean(state?.creds?.me?.id);
+      session.hadSavedCreds = Boolean(state?.creds?.registered && state?.creds?.me?.id);
       session.flushSessionFn = async () => {};
       session.clearSessionFn = async () => {
         fs.rmSync(sessionDir, { recursive: true, force: true });
         fs.mkdirSync(sessionDir, { recursive: true });
       };
+      session.authBundle = { state, saveCreds };
     }
 
     const version = await getBaileysVersion();
@@ -200,12 +250,16 @@ async function connectSession(rawSessionId) {
       auth: state,
       version,
       logger: pino({ level: 'silent' }),
-      // Standard browser signature required so BOTH QR Code AND 8-digit Phone Pairing Code work reliably
+      printQRInTerminal: false,
+      mobile: false,
+      // Standard Chrome/macOS browser signature required by WhatsApp for 8-digit Pairing Code linking
       browser:
-        typeof Browsers?.ubuntu === 'function'
-          ? Browsers.ubuntu('Chrome')
-          : ['Ubuntu', 'Chrome', '20.0.04'],
+        typeof Browsers?.macOS === 'function'
+          ? Browsers.macOS('Chrome')
+          : ['Mac OS', 'Chrome', '14.4.1'],
       syncFullHistory: false,
+      markOnlineOnConnect: false,
+      connectTimeoutMs: 60000,
     });
 
     session.sock = sock;
@@ -218,7 +272,7 @@ async function connectSession(rawSessionId) {
         session.qr = newQr;
         session.info = session.pairingCode ? 'pairing code ready' : 'qr ready';
         session.isConnecting = false;
-        console.log(`[${session.sessionId}] WhatsApp QR Code ready for scanning`);
+        console.log(`[${session.sessionId}] WhatsApp handshake ready (QR / Pairing)`);
       }
 
       if (connection === 'open') {
@@ -226,11 +280,13 @@ async function connectSession(rawSessionId) {
         session.qr = null;
         session.pairingCode = null;
         session.pairingPhone = null;
+        session.pairingRequestedAt = 0;
         session.info = 'connected';
         session.isConnecting = false;
         session.hadSavedCreds = true;
         const userPhone = sock?.user?.id?.split(':')[0] || 'Unknown';
         console.log(`[${session.sessionId}] WhatsApp Connected! Account Phone: +${userPhone}`);
+        await saveCreds().catch(() => {});
         await session.flushSessionFn().catch(() => {});
       }
 
@@ -246,26 +302,32 @@ async function connectSession(rawSessionId) {
           session.qr = null;
           session.pairingCode = null;
           session.pairingPhone = null;
+          session.pairingRequestedAt = 0;
+          session.authBundle = null;
           session.hadSavedCreds = false;
           await session.clearSessionFn().catch(() => {});
-          // Keep default session ready to show QR; teacher sessions stay idle until requested again
           if (session.sessionId === DEFAULT_SESSION_ID) {
             scheduleSessionReconnect(session, 3000);
           }
+        } else if (code === DisconnectReason.restartRequired) {
+          // WhatsApp sends 515 restartRequired immediately after QR scan OR Pairing Code confirmation!
+          // Reconnect immediately reusing the exact in-memory authBundle so paired keys are preserved.
+          console.log(`[${session.sessionId}] Restart required after pairing — reconnecting with in-memory credentials...`);
+          session.info = 'completing login...';
+          await saveCreds().catch(() => {});
+          session.flushSessionFn().catch(() => {});
+          scheduleSessionReconnect(session, 400, { reuseMemoryAuth: true });
         } else {
           await session.flushSessionFn().catch(() => {});
-          // Auto-reconnect if it's default session OR had saved credentials (or restartRequired after QR/pairing code)
-          if (
-            session.sessionId === DEFAULT_SESSION_ID ||
-            session.hadSavedCreds ||
-            code === DisconnectReason.restartRequired ||
-            session.qr ||
-            session.pairingCode
-          ) {
-            scheduleSessionReconnect(
-              session,
-              code === DisconnectReason.restartRequired ? 1000 : 3000
-            );
+          const hasPairedMemoryCreds = Boolean(
+            session.authBundle?.state?.creds?.registered || session.authBundle?.state?.creds?.account
+          );
+          if (session.sessionId === DEFAULT_SESSION_ID || session.hadSavedCreds || hasPairedMemoryCreds) {
+            scheduleSessionReconnect(session, 3000, { reuseMemoryAuth: hasPairedMemoryCreds });
+          } else {
+            // Unregistered QR/pairing timed out cleanly — stay idle until user requests again
+            session.qr = null;
+            session.pairingCode = null;
           }
         }
       }
@@ -616,6 +678,15 @@ app.get('/qr-data', async (req, res) => {
     });
   }
 
+  // If pairing code is actively waiting or session is completing a 515 restart, do NOT disturb the socket!
+  if (session.pairingCode || session.info === 'completing login...' || session.reconnectTimer) {
+    return res.json({
+      success: true,
+      ...getSessionSummary(session),
+      qr_data_url: null,
+    });
+  }
+
   // Trigger connection if not already connecting/showing QR
   if (!session.qr && !session.isConnecting) {
     connectSession(session.sessionId);
@@ -670,28 +741,14 @@ async function handlePairCode(req, res) {
       });
     }
 
-    // Ensure a fresh unregistered socket is open and ready for pairing code request
-    if (session.reconnectTimer) {
-      clearTimeout(session.reconnectTimer);
-      session.reconnectTimer = null;
-    }
+    // Always start a brand-new, clean unregistered socket for Pairing Code
+    // so the user gets a full 60-second window and never hits a stale QR timeout!
+    await connectSession(session.sessionId, { freshUnregistered: true });
 
-    // If socket doesn't exist, already closed, or hasn't started connecting, connect fresh
-    if (
-      !session.sock ||
-      session.info.startsWith('closed') ||
-      session.info.startsWith('error') ||
-      (!session.qr && !session.isConnecting)
-    ) {
-      session.qr = null;
-      session.pairingCode = null;
-      await connectSession(session.sessionId);
-    }
-
-    // Wait up to 10 seconds for Baileys noise handshake to emit QR / be ready for requestPairingCode
+    // Wait up to 12 seconds for Baileys noise handshake to emit initial QR (proof that socket is ready for pairing!)
     const start = Date.now();
-    while (!session.connected && !session.qr && Date.now() - start < 10000) {
-      await new Promise((r) => setTimeout(r, 350));
+    while (!session.connected && !session.qr && Date.now() - start < 12000) {
+      await new Promise((r) => setTimeout(r, 300));
     }
 
     if (session.connected) {
@@ -719,13 +776,17 @@ async function handlePairCode(req, res) {
       });
     }
 
+    // Small settle delay after WS handshake ensures companion_hello IQ is accepted cleanly
+    await new Promise((r) => setTimeout(r, 500));
+
     const rawCode = await session.sock.requestPairingCode(phoneDigits);
     const formatted = formatPairingCode(rawCode);
     session.pairingCode = formatted;
     session.pairingPhone = phoneDigits;
+    session.pairingRequestedAt = Date.now();
     session.info = 'pairing code ready';
 
-    console.log(`[${session.sessionId}] Generated WhatsApp pairing code for +${phoneDigits}`);
+    console.log(`[${session.sessionId}] Generated fresh WhatsApp pairing code for +${phoneDigits}`);
 
     return res.json({
       success: true,
@@ -867,10 +928,12 @@ async function handleLogout(req, res) {
     const oldSock = session.sock;
     const wasConnected = session.connected;
     session.sock = null;
+    session.authBundle = null;
     session.connected = false;
     session.qr = null;
     session.pairingCode = null;
     session.pairingPhone = null;
+    session.pairingRequestedAt = 0;
     session.isConnecting = false;
     session.hadSavedCreds = false;
     session.info = 'logged out';

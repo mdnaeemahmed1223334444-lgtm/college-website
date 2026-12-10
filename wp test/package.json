@@ -1,10 +1,12 @@
 {
   "name": "whatsapp-api",
   "type": "module",
-  "scripts": { "start": "node index.js" },
+  "scripts": {
+    "start": "node index.js"
+  },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.1",
-    "@whiskeysockets/baileys": "^6.7.9",
+    "@whiskeysockets/baileys": "^6.7.24",
     "express": "^4.19.2",
     "pino": "^9.0.0",
     "qrcode": "^1.5.3"
