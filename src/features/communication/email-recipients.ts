@@ -87,7 +87,9 @@ export async function resolveBroadcastRecipients(
     const students = await getStudents();
 
     for (const s of students) {
-      if (!s.email || !s.email.includes("@")) continue;
+      // Strictly send ONLY to Notification Contacts (notification_email)
+      const notifEmail = s.notification_email?.trim();
+      if (!notifEmail || !notifEmail.includes("@")) continue;
 
       // Filter by status: unless includeAlumni is true, only include active students
       if (s.status !== "active" && !includeAlumni) {
@@ -126,7 +128,7 @@ export async function resolveBroadcastRecipients(
       }
 
       rawRecipients.push({
-        email: s.email.trim(),
+        email: notifEmail,
         name: s.full_name,
         role: "student",
         batchName: s.batch_name,

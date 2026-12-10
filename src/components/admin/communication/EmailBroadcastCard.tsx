@@ -67,7 +67,10 @@ export default function EmailBroadcastCard({
     return true;
   });
 
-  const selectedCount = filteredStudents.filter((s) => !deselectedIds.has(s.id)).length;
+  const selectedCount = filteredStudents.filter((s) => {
+    const notifEmail = s.notification_email?.trim();
+    return Boolean(notifEmail && notifEmail.includes("@")) && !deselectedIds.has(s.id);
+  }).length;
 
   const toggleStudent = (id: string) => {
     setDeselectedIds((prev) => {
@@ -256,24 +259,33 @@ export default function EmailBroadcastCard({
                     ) : (
                       filteredStudents.map((s) => {
                         const isDeselected = deselectedIds.has(s.id);
+                        const notifEmail = s.notification_email?.trim() || "";
+                        const hasNotifEmail = Boolean(notifEmail && notifEmail.includes("@"));
                         return (
                           <label
                             key={s.id}
-                            className={`flex items-center justify-between p-1 rounded cursor-pointer text-[11px] transition ${
-                              isDeselected ? "bg-gray-50 text-gray-400 line-through" : "hover:bg-purple-50 text-gray-900"
+                            className={`flex items-center justify-between p-1 rounded text-[11px] transition ${
+                              !hasNotifEmail
+                                ? "bg-amber-50/50 text-gray-500 cursor-not-allowed opacity-75"
+                                : isDeselected
+                                ? "bg-gray-50 text-gray-400 line-through cursor-pointer"
+                                : "hover:bg-purple-50 text-gray-900 cursor-pointer"
                             }`}
                           >
                             <div className="flex items-center gap-2">
                               <input
                                 type="checkbox"
-                                checked={!isDeselected}
+                                disabled={!hasNotifEmail}
+                                checked={hasNotifEmail && !isDeselected}
                                 onChange={() => toggleStudent(s.id)}
                                 className="h-3.5 w-3.5 rounded border-gray-300 text-purple-600 focus:ring-purple-500 cursor-pointer"
                               />
                               <span className="font-semibold">{s.full_name}</span>
                               <span className="text-gray-500 font-mono">({s.student_code} • Roll {s.roll})</span>
                             </div>
-                            <span className="text-gray-500">{s.email}</span>
+                            <span className={hasNotifEmail ? "text-gray-500" : "text-amber-700 font-medium"}>
+                              {hasNotifEmail ? notifEmail : "No Notification Email"}
+                            </span>
                           </label>
                         );
                       })

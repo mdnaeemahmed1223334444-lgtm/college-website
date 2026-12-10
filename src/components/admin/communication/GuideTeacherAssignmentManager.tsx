@@ -104,8 +104,7 @@ export default function GuideTeacherAssignmentManager({
           s.full_name.toLowerCase().includes(q) ||
           s.student_code.toLowerCase().includes(q) ||
           String(s.roll).includes(q) ||
-          (s.notification_whatsapp || "").includes(q) ||
-          (s.phone || "").includes(q);
+          (s.notification_whatsapp || "").includes(q);
         if (!match) return false;
       }
       return true;
@@ -449,8 +448,7 @@ export default function GuideTeacherAssignmentManager({
                       const isChecked = draftStudentIds.has(s.id);
                       const owner = studentOwnerMap.get(s.id);
                       const ownedByOther = owner && owner.teacher_id !== selectedTeacher.id;
-                      const phone =
-                        s.notification_whatsapp || s.guardian_phone || s.phone || "No Phone";
+                      const notifPhone = s.notification_whatsapp?.trim() || "";
 
                       return (
                         <label
@@ -489,8 +487,12 @@ export default function GuideTeacherAssignmentManager({
                             </div>
                           </div>
 
-                          <span className="font-mono text-[11px] text-emerald-700 shrink-0">
-                            {phone}
+                          <span
+                            className={`font-mono text-[11px] shrink-0 ${
+                              notifPhone ? "text-emerald-700" : "text-amber-700"
+                            }`}
+                          >
+                            {notifPhone || "No Notification Contact"}
                           </span>
                         </label>
                       );

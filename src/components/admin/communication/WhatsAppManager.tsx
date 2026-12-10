@@ -181,10 +181,14 @@ export default function WhatsAppManager({
         s.full_name.toLowerCase().includes(q) ||
         s.student_code.toLowerCase().includes(q) ||
         String(s.roll).includes(q) ||
-        (s.phone && s.phone.includes(q)) ||
-        (s.guardian_phone && s.guardian_phone.includes(q))
+        (s.notification_whatsapp && s.notification_whatsapp.includes(q))
     );
   }, [eligibleStudents, checklistSearch]);
+
+  const missingNotificationContactCount = useMemo(() => {
+    if (target === "teachers" || target === "custom") return 0;
+    return eligibleStudents.filter((s) => !s.notification_whatsapp?.trim()).length;
+  }, [target, eligibleStudents]);
 
   const activeRecipientsCount = useMemo(() => {
     if (target === "custom") {
@@ -196,7 +200,9 @@ export default function WhatsAppManager({
     if (target === "teachers") {
       return 15; // default faculty estimate
     }
-    return Math.max(0, eligibleStudents.length - deselectedIds.size);
+    return eligibleStudents.filter(
+      (s) => Boolean(s.notification_whatsapp?.trim()) && !deselectedIds.has(s.id)
+    ).length;
   }, [target, customNumbers, eligibleStudents, deselectedIds]);
 
   const handleToggleStudent = (id: string) => {
@@ -548,14 +554,14 @@ export default function WhatsAppManager({
                       }}
                       className="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-xs font-semibold text-gray-800 focus:border-emerald-500 focus:outline-none"
                     >
-                      <option value="guardians">👨‍👩‍👧 Parents & Guardians (Attendance alerts)</option>
-                      <option value="students">🎓 Students (Direct Student WhatsApp)</option>
-                      <option value="all">🌐 All Students & Guardians</option>
-                      <option value="teachers">👨‍🏫 Teachers & Staff</option>
-                      <option value="batch">🎯 Specific Batch</option>
-                      <option value="science">🔬 Science Group Students</option>
-                      <option value="business_studies">📊 Business Studies Group</option>
-                      <option value="humanities">📚 Humanities Group</option>
+                      <option value="guardians">🔔 Notification Contacts (All Active Students)</option>
+                      <option value="students">🎓 Students (Notification Contacts Only)</option>
+                      <option value="all">🌐 All Notification Contacts &amp; Teachers</option>
+                      <option value="teachers">👨‍🏫 Teachers &amp; Staff</option>
+                      <option value="batch">🎯 Specific Batch (Notification Contacts)</option>
+                      <option value="science">🔬 Science Group (Notification Contacts)</option>
+                      <option value="business_studies">📊 Business Studies (Notification Contacts)</option>
+                      <option value="humanities">📚 Humanities Group (Notification Contacts)</option>
                       <option value="custom">📞 Custom Phone Numbers</option>
                     </select>
                   </div>
@@ -615,9 +621,19 @@ export default function WhatsAppManager({
                 )}
 
                 {/* Recipient summary bar */}
-                <div className="mt-3 flex items-center justify-between p-2.5 bg-emerald-50/70 border border-emerald-200 rounded-xl text-xs">
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 p-2.5 bg-emerald-50/70 border border-emerald-200 rounded-xl text-xs">
                   <span className="font-bold text-emerald-900">
                     👥 Recipients: <span className="text-emerald-700">{activeRecipientsCount} active</span>
+                    {target !== "teachers" && target !== "custom" && (
+                      <span className="text-[11px] font-semibold text-emerald-800 ml-1">
+                        (Notification Contacts only)
+                      </span>
+                    )}
+                    {missingNotificationContactCount > 0 && (
+                      <span className="text-amber-700 font-medium ml-1.5">
+                        • {missingNotificationContactCount} missing contact (skipped)
+                      </span>
+                    )}
                     {deselectedIds.size > 0 && (
                       <span className="text-red-600 font-normal ml-1">
                         ({deselectedIds.size} deselected)
@@ -668,20 +684,24 @@ export default function WhatsAppManager({
                     <div className="max-h-56 overflow-y-auto space-y-1 pr-1">
                       {searchFilteredStudents.map((s) => {
                         const isDeselected = deselectedIds.has(s.id);
-                        const phone = s.notification_whatsapp || s.guardian_phone || s.phone || "No Phone";
+                        const notifPhone = s.notification_whatsapp?.trim() || "";
+                        const hasNotifContact = Boolean(notifPhone);
                         return (
                           <label
                             key={s.id}
-                            className={`flex items-center justify-between p-2 rounded-lg text-xs cursor-pointer border transition ${
-                              isDeselected
-                                ? "bg-gray-100 text-gray-400 border-gray-200 opacity-60"
-                                : "bg-white text-gray-800 border-gray-200 hover:border-emerald-300"
+                            className={`flex items-center justify-between p-2 rounded-lg text-xs border transition ${
+                              !hasNotifContact
+                                ? "bg-amber-50/50 text-gray-500 border-amber-200/80 cursor-not-allowed opacity-75"
+                                : isDeselected
+                                ? "bg-gray-100 text-gray-400 border-gray-200 opacity-60 cursor-pointer"
+                                : "bg-white text-gray-800 border-gray-200 hover:border-emerald-300 cursor-pointer"
                             }`}
                           >
                             <div className="flex items-center gap-2">
                               <input
                                 type="checkbox"
-                                checked={!isDeselected}
+                                disabled={!hasNotifContact}
+                                checked={hasNotifContact && !isDeselected}
                                 onChange={() => handleToggleStudent(s.id)}
                                 className="rounded text-emerald-600 focus:ring-emerald-500 h-3.5 w-3.5"
                               />
@@ -692,8 +712,12 @@ export default function WhatsAppManager({
                                 </span>
                               </div>
                             </div>
-                            <span className="font-mono text-[11px] text-emerald-700 font-medium">
-                              {phone}
+                            <span
+                              className={`font-mono text-[11px] font-medium ${
+                                hasNotifContact ? "text-emerald-700" : "text-amber-700"
+                              }`}
+                            >
+                              {hasNotifContact ? notifPhone : "No Notification Contact"}
                             </span>
                           </label>
                         );

@@ -383,7 +383,10 @@ export async function sendCustomEmailAction(
     if (recipients.length === 0) {
       return {
         success: false,
-        error: "No eligible recipients found matching your audience filter.",
+        error:
+          target === "teachers" || target === "individual"
+            ? "No eligible recipients found matching your audience filter."
+            : "No eligible recipients with a valid Notification Email contact found matching your audience filter.",
         blockedCount,
       };
     }

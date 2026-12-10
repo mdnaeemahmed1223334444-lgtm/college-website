@@ -347,42 +347,25 @@ export async function resolveWhatsAppRecipients(
         continue;
       }
 
-      if (target === "guardians") {
-        // Preferred: Guardian Phone, then Father Phone, then Mother Phone, then Student's notification whatsapp
-        const rawPhone = s.guardian_phone || s.father_phone || s.mother_phone || s.notification_whatsapp || s.phone;
-        const clean = normalizeWhatsAppNumber(rawPhone);
-        if (clean && !seenNumbers.has(clean)) {
-          seenNumbers.add(clean);
-          recipients.push({
-            phone: rawPhone || clean,
-            cleanPhone: clean,
-            name: s.guardian_name || `Guardian of ${s.full_name}`,
-            role: "guardian",
-            studentId: s.id,
-            studentCode: s.student_code,
-            roll: s.roll,
-            batchName: s.batch_name,
-            studyGroup: s.study_group,
-          });
-        }
-      } else {
-        // Students: Preferred notification_whatsapp, then student phone
-        const rawPhone = s.notification_whatsapp || s.phone || s.guardian_phone;
-        const clean = normalizeWhatsAppNumber(rawPhone);
-        if (clean && !seenNumbers.has(clean)) {
-          seenNumbers.add(clean);
-          recipients.push({
-            phone: rawPhone || clean,
-            cleanPhone: clean,
-            name: s.full_name,
-            role: "student",
-            studentId: s.id,
-            studentCode: s.student_code,
-            roll: s.roll,
-            batchName: s.batch_name,
-            studyGroup: s.study_group,
-          });
-        }
+      // Strictly use Notification Contacts (notification_whatsapp) only — never fall back to parent/guardian/personal phone
+      const rawPhone = s.notification_whatsapp?.trim() || null;
+      const clean = normalizeWhatsAppNumber(rawPhone);
+      if (clean && !seenNumbers.has(clean)) {
+        seenNumbers.add(clean);
+        recipients.push({
+          phone: rawPhone || clean,
+          cleanPhone: clean,
+          name:
+            target === "guardians"
+              ? s.guardian_name || `Guardian of ${s.full_name}`
+              : s.full_name,
+          role: target === "guardians" ? "guardian" : "student",
+          studentId: s.id,
+          studentCode: s.student_code,
+          roll: s.roll,
+          batchName: s.batch_name,
+          studyGroup: s.study_group,
+        });
       }
     }
   }
@@ -468,7 +451,13 @@ export async function sendWhatsAppBroadcastAction(
     });
 
     if (recipients.length === 0) {
-      return { success: false, error: "No eligible recipients with valid phone numbers found." };
+      return {
+        success: false,
+        error:
+          target === "teachers" || target === "custom"
+            ? "No eligible recipients with valid WhatsApp numbers found."
+            : "No eligible recipients with a valid Notification WhatsApp contact found.",
+      };
     }
 
     // Build student -> Guide Teacher session map when auto_guide routing is selected
@@ -660,27 +649,25 @@ async function markDailyAttNotified(
 }
 
 function resolveStudentNotificationPhone(student: {
+  notification_whatsapp?: string | null;
   phone?: string | null;
   guardian_phone?: string | null;
   father_phone?: string | null;
   mother_phone?: string | null;
   notes?: string | null;
 }): string | null {
-  let notifPhone: string | null = null;
-  if (student.notes && student.notes.startsWith("{")) {
+  let notifPhone: string | null = student.notification_whatsapp?.trim() || null;
+  if (!notifPhone && student.notes && student.notes.startsWith("{")) {
     try {
       const ext = JSON.parse(student.notes);
-      notifPhone = ext.notification_whatsapp || null;
+      if (typeof ext.notification_whatsapp === "string" && ext.notification_whatsapp.trim()) {
+        notifPhone = ext.notification_whatsapp.trim();
+      }
     } catch {}
   }
-  const raw =
-    notifPhone ||
-    student.guardian_phone ||
-    student.father_phone ||
-    student.mother_phone ||
-    student.phone;
 
-  return normalizeWhatsAppNumber(raw);
+  // Strictly send ONLY to Notification Contacts — never fall back to parent/guardian/personal phone
+  return normalizeWhatsAppNumber(notifPhone);
 }
 
 /**
@@ -693,6 +680,7 @@ export async function sendAttendanceScanNotification(
     full_name: string;
     student_code: string;
     roll?: number | string;
+    notification_whatsapp?: string | null;
     phone?: string | null;
     guardian_phone?: string | null;
     father_phone?: string | null;
@@ -1786,10 +1774,8 @@ export async function sendTeacherGuidedWhatsAppAction(input: {
 
     for (const s of students) {
       if (!idSet.has(s.id)) continue;
-      const rawPhone =
-        input.recipientType === "students"
-          ? s.notification_whatsapp || s.phone || s.guardian_phone
-          : s.notification_whatsapp || s.guardian_phone || s.father_phone || s.mother_phone || s.phone;
+      // Strictly send ONLY to Notification Contacts (notification_whatsapp)
+      const rawPhone = s.notification_whatsapp?.trim() || null;
       const clean = normalizeWhatsAppNumber(rawPhone);
       if (!clean) continue;
 
@@ -1809,7 +1795,10 @@ export async function sendTeacherGuidedWhatsAppAction(input: {
     }
 
     if (messagesToSend.length === 0) {
-      return { success: false, error: "None of the selected students have a valid WhatsApp phone number." };
+      return {
+        success: false,
+        error: "None of the selected students have a valid Notification WhatsApp contact configured.",
+      };
     }
 
     // Verify teacher's own WhatsApp is connected first

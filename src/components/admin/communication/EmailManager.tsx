@@ -131,18 +131,21 @@ export default function EmailManager({
       const matchName = s.full_name?.toLowerCase().includes(q);
       const matchCode = s.student_code?.toLowerCase().includes(q);
       const matchRoll = String(s.roll || "").includes(q);
-      const matchEmail = s.email?.toLowerCase().includes(q);
+      const matchEmail = s.notification_email?.toLowerCase().includes(q);
       if (!matchName && !matchCode && !matchRoll && !matchEmail) return false;
     }
 
     return true;
   });
 
-  const selectedStudentCount = filteredStudents.filter(
-    (s) =>
+  const selectedStudentCount = filteredStudents.filter((s) => {
+    const notifEmail = s.notification_email?.trim();
+    if (!notifEmail || !notifEmail.includes("@")) return false;
+    return (
       !deselectedStudentIds.has(s.id) &&
-      (!s.email || !settings.global_blocked_emails.includes(s.email.toLowerCase()))
-  ).length;
+      !settings.global_blocked_emails.includes(notifEmail.toLowerCase())
+    );
+  }).length;
 
   const toggleStudentSelection = (id: string) => {
     setDeselectedStudentIds((prev) => {
@@ -907,26 +910,30 @@ export default function EmailManager({
                     ) : (
                       filteredStudents.map((s) => {
                         const isDeselected = deselectedStudentIds.has(s.id);
-                        const isGloballyBlocked = settings.global_blocked_emails.includes(
-                          s.email?.toLowerCase() || ""
-                        );
+                        const notifEmail = s.notification_email?.trim() || "";
+                        const hasNotifEmail = Boolean(notifEmail && notifEmail.includes("@"));
+                        const isGloballyBlocked =
+                          hasNotifEmail &&
+                          settings.global_blocked_emails.includes(notifEmail.toLowerCase());
 
                         return (
                           <label
                             key={s.id}
-                            className={`flex items-center justify-between p-2 rounded-lg transition cursor-pointer text-xs ${
+                            className={`flex items-center justify-between p-2 rounded-lg transition text-xs ${
                               isGloballyBlocked
                                 ? "bg-red-50 text-red-700 cursor-not-allowed"
+                                : !hasNotifEmail
+                                ? "bg-amber-50/50 text-gray-500 cursor-not-allowed opacity-75"
                                 : isDeselected
-                                ? "bg-gray-100 text-gray-400 line-through"
-                                : "hover:bg-blue-50/70 bg-white border border-gray-100 text-gray-800 shadow-2xs"
+                                ? "bg-gray-100 text-gray-400 line-through cursor-pointer"
+                                : "hover:bg-blue-50/70 bg-white border border-gray-100 text-gray-800 shadow-2xs cursor-pointer"
                             }`}
                           >
                             <div className="flex items-center gap-2.5">
                               <input
                                 type="checkbox"
-                                disabled={isGloballyBlocked}
-                                checked={!isDeselected && !isGloballyBlocked}
+                                disabled={isGloballyBlocked || !hasNotifEmail}
+                                checked={hasNotifEmail && !isDeselected && !isGloballyBlocked}
                                 onChange={() => toggleStudentSelection(s.id)}
                                 className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
                               />
@@ -942,8 +949,12 @@ export default function EmailManager({
                               <span className="rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase bg-gray-100 text-gray-600">
                                 {s.study_group}
                               </span>
-                              <span className="text-[11px] text-gray-500 hidden sm:inline">
-                                {s.email}
+                              <span
+                                className={`text-[11px] hidden sm:inline ${
+                                  hasNotifEmail ? "text-gray-600" : "text-amber-700 font-medium"
+                                }`}
+                              >
+                                {hasNotifEmail ? notifEmail : "No Notification Email"}
                               </span>
                               {isGloballyBlocked && (
                                 <span className="text-[10px] font-bold text-red-600 bg-red-100 px-1.5 py-0.5 rounded">

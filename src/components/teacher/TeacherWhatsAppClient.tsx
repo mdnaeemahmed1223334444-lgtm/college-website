@@ -45,7 +45,6 @@ export default function TeacherWhatsAppClient({
   );
 
   const [isConnected, setIsConnected] = useState(Boolean(existingSession?.connected));
-  const [recipientType, setRecipientType] = useState<"guardians" | "students">("guardians");
   const [messageText, setMessageText] = useState("");
   const [deselectedIds, setDeselectedIds] = useState<Set<string>>(new Set());
   const [searchQuery, setSearchQuery] = useState("");
@@ -71,12 +70,16 @@ export default function TeacherWhatsAppClient({
       (s) =>
         s.full_name.toLowerCase().includes(q) ||
         s.student_code.toLowerCase().includes(q) ||
-        String(s.roll).includes(q)
+        String(s.roll).includes(q) ||
+        (s.notification_whatsapp && s.notification_whatsapp.includes(q))
     );
   }, [guidedStudents, searchQuery]);
 
   const selectedStudentIds = useMemo(
-    () => guidedStudents.filter((s) => !deselectedIds.has(s.id)).map((s) => s.id),
+    () =>
+      guidedStudents
+        .filter((s) => Boolean(s.notification_whatsapp?.trim()) && !deselectedIds.has(s.id))
+        .map((s) => s.id),
     [guidedStudents, deselectedIds]
   );
 
@@ -99,7 +102,7 @@ export default function TeacherWhatsAppClient({
       return;
     }
     if (selectedStudentIds.length === 0) {
-      showToast("error", "Please select at least one guided student.");
+      showToast("error", "Please select at least one guided student with a Notification Contact.");
       return;
     }
 
@@ -109,7 +112,7 @@ export default function TeacherWhatsAppClient({
         teacherName: activeTeacher.full_name,
         studentIds: selectedStudentIds,
         message: messageText,
-        recipientType,
+        recipientType: "guardians",
       });
 
       if (res.success) {
@@ -246,24 +249,25 @@ export default function TeacherWhatsAppClient({
 
               <div className="max-h-[420px] overflow-y-auto space-y-1.5 pr-1">
                 {filteredGuidedStudents.map((s) => {
-                  const checked = !deselectedIds.has(s.id);
-                  const phone =
-                    recipientType === "students"
-                      ? s.notification_whatsapp || s.phone || s.guardian_phone || "No Phone"
-                      : s.notification_whatsapp || s.guardian_phone || s.father_phone || s.phone || "No Phone";
+                  const notifPhone = s.notification_whatsapp?.trim() || "";
+                  const hasNotifContact = Boolean(notifPhone);
+                  const checked = hasNotifContact && !deselectedIds.has(s.id);
 
                   return (
                     <label
                       key={s.id}
-                      className={`flex items-center justify-between gap-2 p-2.5 rounded-xl border text-xs cursor-pointer transition ${
-                        checked
-                          ? "bg-emerald-50/70 border-emerald-300"
-                          : "bg-gray-50 border-gray-200 opacity-60"
+                      className={`flex items-center justify-between gap-2 p-2.5 rounded-xl border text-xs transition ${
+                        !hasNotifContact
+                          ? "bg-amber-50/50 border-amber-200/80 opacity-75 cursor-not-allowed"
+                          : checked
+                          ? "bg-emerald-50/70 border-emerald-300 cursor-pointer"
+                          : "bg-gray-50 border-gray-200 opacity-60 cursor-pointer"
                       }`}
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <input
                           type="checkbox"
+                          disabled={!hasNotifContact}
                           checked={checked}
                           onChange={() => handleToggleStudent(s.id)}
                           className="rounded text-emerald-600 focus:ring-emerald-500 h-4 w-4 shrink-0"
@@ -277,8 +281,12 @@ export default function TeacherWhatsAppClient({
                           </div>
                         </div>
                       </div>
-                      <span className="font-mono text-[11px] text-emerald-700 shrink-0">
-                        {phone}
+                      <span
+                        className={`font-mono text-[11px] shrink-0 ${
+                          hasNotifContact ? "text-emerald-700" : "text-amber-700"
+                        }`}
+                      >
+                        {hasNotifContact ? notifPhone : "No Notification Contact"}
                       </span>
                     </label>
                   );
@@ -300,18 +308,11 @@ export default function TeacherWhatsAppClient({
           </div>
 
           <form onSubmit={handleSend} className="space-y-4">
-            <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">
-                Deliver To:
-              </label>
-              <select
-                value={recipientType}
-                onChange={(e) => setRecipientType(e.target.value as any)}
-                className="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-xs font-semibold text-gray-800 focus:border-emerald-500 focus:outline-none"
-              >
-                <option value="guardians">👨‍👩‍👧 Parents / Guardians (Notification WhatsApp)</option>
-                <option value="students">🎓 Students Directly</option>
-              </select>
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-xs text-emerald-900">
+              <div className="font-bold">🔔 Delivery Target: Notification Contacts Only</div>
+              <p className="text-[11px] text-emerald-800 mt-0.5">
+                Messages are sent exclusively to each student&apos;s designated Notification WhatsApp contact. Students without one are skipped automatically.
+              </p>
             </div>
 
             <div>
