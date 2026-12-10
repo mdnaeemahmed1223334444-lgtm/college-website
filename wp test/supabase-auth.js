@@ -281,11 +281,13 @@ export async function useSupabaseAuthState(sessionId, options = {}) {
         const data = {};
         const categoryMap = store.keys[type] || {};
         for (const id of ids) {
-          let value = categoryMap[id] ?? null;
+          let value = categoryMap[id];
           if (type === 'app-state-sync-key' && value) {
             value = proto.Message.AppStateSyncKeyData.fromObject(value);
           }
-          data[id] = value;
+          if (value !== null && value !== undefined) {
+            data[id] = value;
+          }
         }
         return data;
       },
@@ -307,6 +309,28 @@ export async function useSupabaseAuthState(sessionId, options = {}) {
         }
         if (changed) {
           scheduleFlush(400);
+        }
+      },
+      clear: async () => {
+        store.keys = {};
+        scheduleFlush(200);
+      },
+      list: async function* (type) {
+        const categoryMap = store.keys[type] || {};
+        for (const [id, rawVal] of Object.entries(categoryMap)) {
+          let value = rawVal;
+          if (type === 'app-state-sync-key' && value) {
+            value = proto.Message.AppStateSyncKeyData.fromObject(value);
+          }
+          if (value !== null && value !== undefined) {
+            yield [id, value];
+          }
+        }
+      },
+      listIds: async function* (type) {
+        const categoryMap = store.keys[type] || {};
+        for (const id of Object.keys(categoryMap)) {
+          yield id;
         }
       },
     },

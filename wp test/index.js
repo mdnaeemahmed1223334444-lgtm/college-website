@@ -118,8 +118,11 @@ function getSessionSummary(s) {
     connected: s.connected,
     status: s.info,
     auth_storage: usingSupabase ? 'supabase' : 'local_disk',
-    phone: s.sock?.user?.id ? s.sock.user.id.split(':')[0] : null,
-    name: s.sock?.user?.name || null,
+    phone:
+      s.connected && s.sock?.user?.id
+        ? s.sock.user.id.split(':')[0].split('@')[0]
+        : null,
+    name: s.connected ? s.sock?.user?.name || null : null,
     has_qr: Boolean(s.qr),
     pairing_code: !s.connected ? s.pairingCode || null : null,
   };
@@ -134,7 +137,10 @@ function normalizeToDigits(raw) {
   let digits = String(raw).replace(/\D/g, '');
   if (!digits) return null;
 
-  if (digits.startsWith('0') && digits.length === 11) {
+  // Handle accidental "880017..." (extra leading 0 after country code 880)
+  if (digits.startsWith('8800') && digits.length === 14) {
+    digits = '880' + digits.slice(4);
+  } else if (digits.startsWith('0') && digits.length === 11) {
     digits = '88' + digits;
   } else if (digits.length === 10 && digits.startsWith('1')) {
     digits = '880' + digits;
@@ -270,13 +276,12 @@ async function connectSession(rawSessionId, options = {}) {
       auth: authForSocket,
       version,
       logger: silentLogger,
-      printQRInTerminal: false,
-      mobile: false,
-      // Standard Chrome/macOS browser signature required by WhatsApp for 8-digit Pairing Code linking
+      countryCode: 'BD',
+      // Canonical browser signature for Baileys v7.2+ (Chrome on Ubuntu / Linux)
       browser:
-        typeof Browsers?.macOS === 'function'
-          ? Browsers.macOS('Chrome')
-          : ['Mac OS', 'Chrome', '14.4.1'],
+        typeof Browsers?.ubuntu === 'function'
+          ? Browsers.ubuntu('Chrome')
+          : ['Ubuntu', 'Chrome', '22.04.4'],
       syncFullHistory: false,
       markOnlineOnConnect: false,
       connectTimeoutMs: 60000,
@@ -284,6 +289,18 @@ async function connectSession(rawSessionId, options = {}) {
 
     session.sock = sock;
     sock.ev.on('creds.update', saveCreds);
+
+    // Log pairing-code companion notifications for Render diagnostics
+    try {
+      sock.ws?.on?.('CB:notification,type:link_code_companion_reg', () => {
+        console.log(`[${session.sessionId}] Received phone pairing confirmation (link_code_companion_reg)`);
+        session.info = 'confirming pairing...';
+      });
+      sock.ws?.on?.('CB:iq,,pair-success', () => {
+        console.log(`[${session.sessionId}] Received pair-success from WhatsApp!`);
+        session.info = 'completing login...';
+      });
+    } catch {}
 
     let handshakeNotified = false;
 
