@@ -286,7 +286,7 @@ export default function GuideTeacherAssignmentManager({
                         }`}
                       />
                       {sess?.connected
-                        ? `WA Linked (+${sess.phone || "Active"})`
+                        ? `WA Linked (${sess.phone ? `+${String(sess.phone).replace(/^\++/, "")}` : "Active"})`
                         : "WA Not Linked Yet"}
                     </span>
                     <span className="font-mono text-[9px] text-gray-400">{sid}</span>
@@ -344,6 +344,7 @@ export default function GuideTeacherAssignmentManager({
                     sessionId={selectedSessionId}
                     title={`${selectedTeacher.full_name}'s WhatsApp`}
                     subtitle="Teacher can also scan this same QR anytime from their own Teacher Portal (/teacher/whatsapp)."
+                    defaultPhone={selectedTeacher.phone || ""}
                     ownerMeta={{
                       owner_type: "teacher",
                       teacher_id: selectedTeacher.id,
@@ -353,21 +354,19 @@ export default function GuideTeacherAssignmentManager({
                     initialPhone={selectedSessionInfo?.phone || null}
                     autoFetchOnMount={true}
                     onStatusChange={(info) => {
-                      setSessions((prev) => {
-                        const next = prev.filter((s) => s.session_id !== info.session_id);
-                        next.push({
-                          session_id: info.session_id,
-                          owner_type: "teacher",
-                          teacher_id: selectedTeacher.id,
-                          teacher_name: selectedTeacher.full_name,
-                          phone: info.phone || null,
-                          connected: info.connected,
-                          status: info.status,
-                          last_synced_at: new Date().toISOString(),
-                        });
-                        onSessionsUpdated?.(next);
-                        return next;
+                      const next = sessions.filter((s) => s.session_id !== info.session_id);
+                      next.push({
+                        session_id: info.session_id,
+                        owner_type: "teacher",
+                        teacher_id: selectedTeacher.id,
+                        teacher_name: selectedTeacher.full_name,
+                        phone: info.phone || null,
+                        connected: info.connected,
+                        status: info.status,
+                        last_synced_at: new Date().toISOString(),
                       });
+                      setSessions(next);
+                      onSessionsUpdated?.(next);
                     }}
                   />
                 )}

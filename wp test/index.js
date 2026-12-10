@@ -751,13 +751,14 @@ app.get('/status', (req, res) => {
 });
 
 /**
- * GET /qr-data?session=<id>
+ * GET /qr-data?session=<id>&force=1
  * JSON endpoint used by the College Website (Teacher Portal & Admin Panel) so
  * teachers and admins can scan QR codes directly INSIDE the website without
  * leaving the page or exposing the API key!
  */
 app.get('/qr-data', async (req, res) => {
   const sessionId = req.query.session ? String(req.query.session) : DEFAULT_SESSION_ID;
+  const forceQr = req.query.force === '1' || req.query.force === 'true';
   const session = getOrCreateSession(sessionId);
 
   if (session.connected) {
@@ -768,8 +769,11 @@ app.get('/qr-data', async (req, res) => {
     });
   }
 
-  // If pairing code is actively waiting or session is completing a 515 restart, do NOT disturb the socket!
-  if (session.pairingCode || session.info === 'completing login...' || session.reconnectTimer) {
+  // Never disturb an active pairing confirmation / 515 post-link restart
+  if (
+    session.info === 'completing login...' ||
+    session.info === 'confirming pairing...'
+  ) {
     return res.json({
       success: true,
       ...getSessionSummary(session),
@@ -777,14 +781,41 @@ app.get('/qr-data', async (req, res) => {
     });
   }
 
-  // Trigger connection if not already connecting/showing QR
-  if (!session.qr && !session.isConnecting) {
+  // Auto-expire stale pairing codes after 3 minutes so they never block QR scanning
+  const pairingAgeMs = session.pairingRequestedAt
+    ? Date.now() - session.pairingRequestedAt
+    : Infinity;
+  const hasActivePairingCode = Boolean(session.pairingCode && pairingAgeMs < 180000);
+
+  if (session.pairingCode && !hasActivePairingCode) {
+    session.pairingCode = null;
+    session.pairingPhone = null;
+    session.pairingRequestedAt = 0;
+  }
+
+  // If pairing code is actively waiting AND user did NOT explicitly switch to QR mode, don't disturb it
+  if (hasActivePairingCode && !forceQr) {
+    return res.json({
+      success: true,
+      ...getSessionSummary(session),
+      qr_data_url: null,
+    });
+  }
+
+  // User explicitly asked for QR while pairing code was active -> clear pairing code and open a clean QR socket
+  if (forceQr && session.pairingCode) {
+    session.pairingCode = null;
+    session.pairingPhone = null;
+    session.pairingRequestedAt = 0;
+    connectSession(session.sessionId, { freshUnregistered: true });
+  } else if (!session.qr && !session.isConnecting) {
+    // Trigger connection if not already connecting/showing QR
     connectSession(session.sessionId);
   }
 
-  // Wait up to 9 seconds for QR code or instant Supabase reconnect
+  // Wait up to 10 seconds for QR code or instant Supabase reconnect
   const start = Date.now();
-  while (!session.connected && !session.qr && Date.now() - start < 9000) {
+  while (!session.connected && !session.qr && Date.now() - start < 10000) {
     await new Promise((r) => setTimeout(r, 350));
   }
 
@@ -792,7 +823,9 @@ app.get('/qr-data', async (req, res) => {
   if (session.qr && !session.connected) {
     try {
       qrDataUrl = await QRCode.toDataURL(session.qr, { width: 320, margin: 2 });
-    } catch {}
+    } catch (err) {
+      console.error(`[${session.sessionId}] QRCode.toDataURL error:`, err.message);
+    }
   }
 
   return res.json({

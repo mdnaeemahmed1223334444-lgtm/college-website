@@ -1,12 +1,18 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import {
   checkWhatsAppSessionStatusAction,
   getWhatsAppSessionQrAction,
   requestWhatsAppPairingCodeAction,
   logoutWhatsAppSessionAction,
 } from "@/features/communication/whatsapp-service";
+
+function formatDisplayPhone(phone?: string | null): string {
+  if (!phone) return "";
+  const cleaned = String(phone).trim().replace(/^\++/, "");
+  return cleaned ? `+${cleaned}` : "";
+}
 
 interface Props {
   sessionId: string;
@@ -65,13 +71,48 @@ export default function WhatsAppQrScannerCard({
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  // Refs keep callbacks & session-switch effects completely stable even when parent components
+  // pass inline ownerMeta / onStatusChange props and re-render on status updates!
+  const ownerMetaRef = useRef(ownerMeta);
+  const onStatusChangeRef = useRef(onStatusChange);
+  const initialConnectedRef = useRef(initialConnected);
+  const initialPhoneRef = useRef(initialPhone);
+  const defaultPhoneRef = useRef(defaultPhone);
+  const autoFetchOnMountRef = useRef(autoFetchOnMount);
+  const mountedRef = useRef(true);
+  const inFlightCountRef = useRef(0);
+  const manualLoadCountRef = useRef(0);
+  const activeSessionRef = useRef(sessionId);
+
+  ownerMetaRef.current = ownerMeta;
+  onStatusChangeRef.current = onStatusChange;
+  initialConnectedRef.current = initialConnected;
+  initialPhoneRef.current = initialPhone;
+  defaultPhoneRef.current = defaultPhone;
+  autoFetchOnMountRef.current = autoFetchOnMount;
+  activeSessionRef.current = sessionId;
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
   // Lightweight read-only status check — NEVER restarts or interferes with an active pairing socket
   const checkStatusOnly = useCallback(
     async (silent = false) => {
-      if (!silent) setIsLoading(true);
-      if (!silent) setErrorMsg(null);
+      if (silent && inFlightCountRef.current > 0) return;
+      inFlightCountRef.current += 1;
+      const reqSession = sessionId;
+      if (!silent) {
+        manualLoadCountRef.current += 1;
+        setIsLoading(true);
+        setErrorMsg(null);
+      }
       try {
-        const res = await checkWhatsAppSessionStatusAction(sessionId, ownerMeta);
+        const res = await checkWhatsAppSessionStatusAction(reqSession, ownerMetaRef.current);
+        if (!mountedRef.current || activeSessionRef.current !== reqSession) return;
         if (!res.success && res.error) {
           if (!silent) setErrorMsg(res.error);
         } else {
@@ -84,7 +125,7 @@ export default function WhatsAppQrScannerCard({
             setPairingCode(null);
             setQrDataUrl(null);
           }
-          onStatusChange?.({
+          onStatusChangeRef.current?.({
             session_id: res.session_id,
             connected: res.connected,
             phone: res.phone,
@@ -92,34 +133,53 @@ export default function WhatsAppQrScannerCard({
           });
         }
       } catch (err: any) {
-        if (!silent) setErrorMsg(err.message || "Failed to reach WhatsApp server.");
+        if (mountedRef.current && !silent) {
+          setErrorMsg(err.message || "Failed to reach WhatsApp server.");
+        }
       } finally {
-        if (!silent) setIsLoading(false);
+        inFlightCountRef.current = Math.max(0, inFlightCountRef.current - 1);
+        if (!silent) {
+          manualLoadCountRef.current = Math.max(0, manualLoadCountRef.current - 1);
+          if (mountedRef.current && manualLoadCountRef.current === 0) {
+            setIsLoading(false);
+          }
+        }
       }
     },
-    [sessionId, ownerMeta, onStatusChange]
+    [sessionId]
   );
 
   const fetchQrOrStatus = useCallback(
-    async (silent = false) => {
-      if (!silent) setIsLoading(true);
-      setErrorMsg(null);
+    async (silent = false, forceQr = false) => {
+      if (silent && inFlightCountRef.current > 0) return;
+      inFlightCountRef.current += 1;
+      const reqSession = sessionId;
+      if (!silent) {
+        manualLoadCountRef.current += 1;
+        setIsLoading(true);
+        setErrorMsg(null);
+      }
       try {
-        const res = await getWhatsAppSessionQrAction(sessionId, ownerMeta);
+        const res = await getWhatsAppSessionQrAction(reqSession, ownerMetaRef.current, forceQr);
+        if (!mountedRef.current || activeSessionRef.current !== reqSession) return;
         if (!res.success && res.error) {
-          setErrorMsg(res.error);
+          if (!silent) setErrorMsg(res.error);
           setConnected(false);
         } else {
           setConnected(res.connected);
           setPhone(res.phone || null);
           setStatusText(res.status || "idle");
           setAuthStorage(res.auth_storage || null);
-          setQrDataUrl(res.qr_data_url || null);
           if (res.connected) {
             setIsPolling(false);
             setPairingCode(null);
+            setQrDataUrl(null);
+          } else if (res.qr_data_url) {
+            setQrDataUrl(res.qr_data_url);
+          } else if (!silent) {
+            setQrDataUrl(null);
           }
-          onStatusChange?.({
+          onStatusChangeRef.current?.({
             session_id: res.session_id,
             connected: res.connected,
             phone: res.phone,
@@ -127,46 +187,57 @@ export default function WhatsAppQrScannerCard({
           });
         }
       } catch (err: any) {
-        setErrorMsg(err.message || "Failed to connect to WhatsApp server.");
+        if (mountedRef.current && !silent) {
+          setErrorMsg(err.message || "Failed to connect to WhatsApp server.");
+        }
       } finally {
-        if (!silent) setIsLoading(false);
+        inFlightCountRef.current = Math.max(0, inFlightCountRef.current - 1);
+        if (!silent) {
+          manualLoadCountRef.current = Math.max(0, manualLoadCountRef.current - 1);
+          if (mountedRef.current && manualLoadCountRef.current === 0) {
+            setIsLoading(false);
+          }
+        }
       }
     },
-    [sessionId, ownerMeta, onStatusChange]
+    [sessionId]
   );
 
-  // Reset when switching selected teacher/session — check status read-only (don't start QR socket!)
+  // Only reset when mounting or actually switching to a different teacher/session ID!
   useEffect(() => {
-    setConnected(initialConnected);
-    setPhone(initialPhone);
-    setPhoneInput(defaultPhone || "");
+    setConnected(initialConnectedRef.current);
+    setPhone(initialPhoneRef.current);
+    setPhoneInput(defaultPhoneRef.current || "");
+    setStatusText(initialConnectedRef.current ? "connected" : "idle");
     setQrDataUrl(null);
     setPairingCode(null);
     setCopiedCode(false);
     setErrorMsg(null);
     setIsPolling(false);
-    if (autoFetchOnMount) {
+    if (autoFetchOnMountRef.current) {
       checkStatusOnly(false);
     }
-  }, [sessionId, initialConnected, initialPhone, defaultPhone, autoFetchOnMount, checkStatusOnly]);
+  }, [sessionId, checkStatusOnly]);
 
-  // Poll every 3.5s: use read-only /status during Phone Code mode, or /qr-data during QR Scan mode
+  // Poll every 4s: use read-only /status during Phone Code mode, or /qr-data during QR Scan mode
   useEffect(() => {
     if (!isPolling || connected) return;
     const timer = setInterval(() => {
       if (linkMethod === "code") {
         checkStatusOnly(true);
       } else {
-        fetchQrOrStatus(true);
+        fetchQrOrStatus(true, false);
       }
-    }, 3500);
+    }, 4000);
     return () => clearInterval(timer);
   }, [isPolling, connected, linkMethod, checkStatusOnly, fetchQrOrStatus]);
 
   const handleStartQrScan = async () => {
     setLinkMethod("qr");
+    setPairingCode(null);
+    setErrorMsg(null);
     setIsPolling(true);
-    await fetchQrOrStatus(false);
+    await fetchQrOrStatus(false, true);
   };
 
   const handleGeneratePairingCode = async (e: React.FormEvent) => {
@@ -282,7 +353,7 @@ export default function WhatsAppQrScannerCard({
                 }`}
               />
               {connected
-                ? `Connected (+${phone || "Linked"})`
+                ? `Connected (${formatDisplayPhone(phone) || "Linked"})`
                 : `Not Connected (${statusText})`}
             </span>
 
@@ -301,11 +372,15 @@ export default function WhatsAppQrScannerCard({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => (linkMethod === "qr" && !connected ? fetchQrOrStatus(false) : checkStatusOnly(false))}
+            onClick={() =>
+              linkMethod === "qr" && !connected
+                ? fetchQrOrStatus(false, true)
+                : checkStatusOnly(false)
+            }
             disabled={isLoading}
             className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 disabled:opacity-50 text-slate-800 text-xs font-bold transition active:scale-95 cursor-pointer"
           >
-            {isLoading ? "⏳ Checking..." : "🔄 Refresh Status"}
+            {isLoading ? "⏳ Checking..." : linkMethod === "qr" && !connected ? "🔄 Refresh QR" : "🔄 Refresh Status"}
           </button>
 
           <button
@@ -332,7 +407,10 @@ export default function WhatsAppQrScannerCard({
           <div className="text-xs text-emerald-950">
             <div className="font-extrabold">WhatsApp Linked &amp; Saved in Supabase</div>
             <div className="text-emerald-700 mt-0.5 leading-relaxed">
-              Connected as <span className="font-mono font-bold">+{phone || "Active Device"}</span>.
+              Connected as{" "}
+              <span className="font-mono font-bold">
+                {formatDisplayPhone(phone) || "Active Device"}
+              </span>.
               Session credentials are safely synced in Supabase Storage and restore automatically.
             </div>
           </div>
@@ -355,6 +433,7 @@ export default function WhatsAppQrScannerCard({
               onClick={() => {
                 setLinkMethod("code");
                 setErrorMsg(null);
+                if (!pairingCode) setIsPolling(false);
               }}
               className={`flex items-center justify-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-extrabold transition-all active:scale-[0.98] cursor-pointer ${
                 linkMethod === "code"

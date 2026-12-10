@@ -75,16 +75,26 @@ export default function WhatsAppManager({
   const [attendanceCheckResult, setAttendanceCheckResult] = useState<DailyAttendanceNotifyResult | null>(null);
   const [isRunningAttCheck, setIsRunningAttCheck] = useState(false);
 
-  // Connection status state
+  // Connection status state (hydrate from Supabase sessions registry so header isn't stale on load)
+  const initialCollegeSession = initialSessions.find(
+    (s) => s.session_id === DEFAULT_COLLEGE_SESSION_ID
+  );
   const [statusInfo, setStatusInfo] = useState<{
     connected: boolean;
     status: string;
     auth_storage?: string | null;
     phone?: string | null;
   }>({
-    connected: false,
-    status: "UNKNOWN",
+    connected: Boolean(initialCollegeSession?.connected),
+    status: initialCollegeSession?.status || "UNKNOWN",
+    phone: initialCollegeSession?.phone || null,
   });
+
+  const formatPhone = (p?: string | null) => {
+    if (!p) return "";
+    const cleaned = String(p).trim().replace(/^\++/, "");
+    return cleaned ? `+${cleaned}` : "";
+  };
   const [isCheckingStatus, setIsCheckingStatus] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
@@ -116,7 +126,7 @@ export default function WhatsAppManager({
       const res = await checkWhatsAppConnectionStatusAction();
       setStatusInfo(res);
       if (res.connected) {
-        showToast("success", `WhatsApp is connected (+${res.phone || ""})!`);
+        showToast("success", `WhatsApp is connected (${formatPhone(res.phone) || "Active"})!`);
       } else {
         showToast("error", res.error || "WhatsApp is not connected. Please scan the QR code.");
       }
@@ -393,7 +403,7 @@ export default function WhatsAppManager({
             {isCheckingStatus
               ? "Checking..."
               : statusInfo.connected
-              ? `Connected (+${statusInfo.phone || "Active"})`
+              ? `Connected (${formatPhone(statusInfo.phone) || "Active"})`
               : "Check Connection"}
           </button>
 
@@ -534,7 +544,7 @@ export default function WhatsAppManager({
                         const sess = sessionsRegistry.find((s) => s.session_id === sid);
                         return (
                           <option key={t.id} value={sid}>
-                            {t.full_name} {sess?.connected ? `(🟢 +${sess.phone || "Linked"})` : "(Not Linked)"}
+                            {t.full_name} {sess?.connected ? `(🟢 ${formatPhone(sess.phone) || "Linked"})` : "(Not Linked)"}
                           </option>
                         );
                       })}
@@ -1241,7 +1251,7 @@ export default function WhatsAppManager({
       {/* IN-WEBSITE QR SCANNER MODAL (MAIN COLLEGE SESSION) */}
       {showQrModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-xl bg-white rounded-2xl p-5 shadow-2xl border border-gray-200 space-y-3">
+          <div className="w-full max-w-xl max-h-[90vh] overflow-y-auto bg-white rounded-2xl p-5 shadow-2xl border border-gray-200 space-y-3">
             <div className="flex items-center justify-between border-b pb-2.5">
               <h3 className="font-extrabold text-sm text-gray-900">
                 📱 Link College Official WhatsApp (In-Website Scanner)
@@ -1278,7 +1288,7 @@ export default function WhatsAppManager({
       {/* SETTINGS MODAL */}
       {showSettingsModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-lg bg-white rounded-2xl p-6 shadow-2xl border border-gray-200 space-y-4">
+          <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto bg-white rounded-2xl p-6 shadow-2xl border border-gray-200 space-y-4">
             <div className="flex items-center justify-between border-b pb-3">
               <h3 className="font-extrabold text-base text-gray-900">
                 ⚙️ WhatsApp & Render Microservice Settings
@@ -1299,6 +1309,16 @@ export default function WhatsAppManager({
                   const fd = new FormData(e.currentTarget);
                   const res = await saveWhatsAppSettingsAction(fd);
                   if (res.success) {
+                    setSettings({
+                      service_url: ((fd.get("service_url") as string) || "").trim().replace(/\/+$/, ""),
+                      api_key: ((fd.get("api_key") as string) || "").trim(),
+                      enabled: fd.get("enabled") === "on" || fd.get("enabled") === "true",
+                      notify_checkin: fd.get("notify_checkin") === "on" || fd.get("notify_checkin") === "true",
+                      notify_checkout: fd.get("notify_checkout") === "on" || fd.get("notify_checkout") === "true",
+                      notify_late: fd.get("notify_late") === "on" || fd.get("notify_late") === "true",
+                      notify_absent: fd.get("notify_absent") === "on" || fd.get("notify_absent") === "true",
+                      country_code_prefix: "880",
+                    });
                     showToast("success", "Settings saved successfully.");
                     setShowSettingsModal(false);
                   } else {

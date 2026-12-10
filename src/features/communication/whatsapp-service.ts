@@ -126,16 +126,19 @@ export async function checkWhatsAppConnectionStatusAction(): Promise<{
     }
 
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 6000);
+    const timeout = setTimeout(() => controller.abort(), 15000);
 
-    const res = await fetch(`${settings.service_url}/status`, {
-      method: "GET",
-      headers: {
-        "x-api-key": settings.api_key,
-      },
-      signal: controller.signal,
-      cache: "no-store",
-    });
+    const res = await fetch(
+      `${settings.service_url}/status?session=${encodeURIComponent(DEFAULT_COLLEGE_SESSION_ID)}`,
+      {
+        method: "GET",
+        headers: {
+          "x-api-key": settings.api_key,
+        },
+        signal: controller.signal,
+        cache: "no-store",
+      }
+    );
     clearTimeout(timeout);
 
     if (!res.ok) {
@@ -143,6 +146,15 @@ export async function checkWhatsAppConnectionStatusAction(): Promise<{
     }
 
     const data = await res.json();
+    await upsertWhatsAppSessionRegistryRecord({
+      session_id: data.session_id || DEFAULT_COLLEGE_SESSION_ID,
+      owner_type: "college",
+      phone: data.phone || null,
+      connected: Boolean(data.connected),
+      status: data.status || (data.connected ? "connected" : "disconnected"),
+      last_synced_at: new Date().toISOString(),
+    });
+
     return {
       connected: Boolean(data.connected),
       status: data.status || (data.connected ? "connected" : "disconnected"),
@@ -151,7 +163,14 @@ export async function checkWhatsAppConnectionStatusAction(): Promise<{
       name: data.name || null,
     };
   } catch (err: any) {
-    return { connected: false, status: "OFFLINE", error: err.message || "Could not reach Render WhatsApp service." };
+    const isAbort = err?.name === "AbortError";
+    return {
+      connected: false,
+      status: "OFFLINE",
+      error: isAbort
+        ? "WhatsApp server on Render is waking up — please wait a few seconds and try again."
+        : err.message || "Could not reach Render WhatsApp service.",
+    };
   }
 }
 
@@ -160,42 +179,8 @@ export async function logoutWhatsAppAction(): Promise<{
   message?: string;
   error?: string;
 }> {
-  try {
-    await requireRole(["admin"]);
-    const settings = await getWhatsAppSettings();
-    if (!settings.service_url) {
-      return { success: false, error: "Render service URL is not configured." };
-    }
-
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 12000);
-
-    const res = await fetch(`${settings.service_url}/logout`, {
-      method: "POST",
-      headers: {
-        "x-api-key": settings.api_key,
-      },
-      signal: controller.signal,
-      cache: "no-store",
-    });
-    clearTimeout(timeout);
-
-    const data = await res.json().catch(() => null);
-    if (!res.ok) {
-      return {
-        success: false,
-        error: data?.error || `Render returned status ${res.status}`,
-      };
-    }
-
-    revalidatePath("/admin/communication/whatsapp");
-    return {
-      success: true,
-      message: data?.message || "Logged out! Open Link Device (Scan QR) to pair a new phone number.",
-    };
-  } catch (err: any) {
-    return { success: false, error: err.message || "Failed to log out WhatsApp." };
-  }
+  await requireRole(["admin"]);
+  return logoutWhatsAppSessionAction(DEFAULT_COLLEGE_SESSION_ID);
 }
 
 // ── TEMPLATES ──
@@ -1444,7 +1429,7 @@ export async function checkWhatsAppSessionStatusAction(
     }
 
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 10000);
+    const timeout = setTimeout(() => controller.abort(), 15000);
     const res = await fetch(
       `${settings.service_url}/status?session=${encodeURIComponent(cleanSession)}`,
       {
@@ -1493,12 +1478,15 @@ export async function checkWhatsAppSessionStatusAction(
       auth_storage: data.auth_storage || null,
     };
   } catch (err: any) {
+    const isAbort = err?.name === "AbortError";
     return {
       success: false,
       session_id: cleanSession,
       connected: false,
       status: "OFFLINE",
-      error: err.message || "Could not reach WhatsApp server.",
+      error: isAbort
+        ? "WhatsApp server on Render is waking up — please wait a few seconds and refresh."
+        : err.message || "Could not reach WhatsApp server.",
     };
   }
 }
@@ -1513,7 +1501,8 @@ export async function getWhatsAppSessionQrAction(
     owner_type?: "college" | "teacher";
     teacher_id?: string;
     teacher_name?: string;
-  }
+  },
+  forceQr: boolean = false
 ): Promise<{
   success: boolean;
   session_id: string;
@@ -1540,9 +1529,10 @@ export async function getWhatsAppSessionQrAction(
     }
 
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 16000);
+    const timeout = setTimeout(() => controller.abort(), 22000);
+    const forceParam = forceQr ? "&force=1" : "";
     const res = await fetch(
-      `${settings.service_url}/qr-data?session=${encodeURIComponent(cleanSession)}`,
+      `${settings.service_url}/qr-data?session=${encodeURIComponent(cleanSession)}${forceParam}`,
       {
         method: "GET",
         headers: { "x-api-key": settings.api_key },
@@ -1587,12 +1577,15 @@ export async function getWhatsAppSessionQrAction(
       auth_storage: data.auth_storage || null,
     };
   } catch (err: any) {
+    const isAbort = err?.name === "AbortError";
     return {
       success: false,
       session_id: cleanSession,
       connected: false,
       status: "OFFLINE",
-      error: err.message || "Could not reach WhatsApp server (it may be waking up, please retry in a few seconds).",
+      error: isAbort
+        ? "WhatsApp server on Render is waking up — please click Refresh QR in a few seconds."
+        : err.message || "Could not reach WhatsApp server (it may be waking up, please retry in a few seconds).",
     };
   }
 }
