@@ -10,7 +10,12 @@ let cachedSupabaseClient = null;
 let bucketInitPromise = null;
 
 export function sanitizeSessionId(raw) {
-  if (!raw || raw === 'default' || raw === 'main') {
+  if (
+    !raw ||
+    raw === 'default' ||
+    raw === 'main' ||
+    raw === 'college-whatsapp-session'
+  ) {
     return DEFAULT_SESSION.replace(/[^a-zA-Z0-9_-]/g, '_');
   }
   const clean = String(raw)
@@ -111,6 +116,26 @@ export async function listStoredSupabaseSessions() {
   } catch (err) {
     console.error('listStoredSupabaseSessions error:', err.message);
     return [];
+  }
+}
+
+/**
+ * Quickly checks whether a session has saved credentials (`auth-state.json`) in Supabase Storage
+ * without opening a Baileys socket.
+ */
+export async function hasStoredSupabaseSession(sessionId) {
+  if (!isSupabaseAuthEnabled()) return false;
+  try {
+    const cleanId = sanitizeSessionId(sessionId);
+    const supabase = getSupabaseClient();
+    await ensurePrivateBucket(supabase);
+    const { data: files, error } = await supabase.storage
+      .from(DEFAULT_BUCKET)
+      .list(cleanId, { limit: 10 });
+    if (error || !Array.isArray(files)) return false;
+    return files.some((f) => f.name === 'auth-state.json');
+  } catch {
+    return false;
   }
 }
 

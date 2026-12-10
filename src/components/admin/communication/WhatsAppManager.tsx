@@ -157,6 +157,17 @@ export default function WhatsAppManager({
     }
   };
 
+  // Map studentId -> assigned GuideTeacherAssignment for live sender badges
+  const studentGuideMap = useMemo(() => {
+    const map = new Map<string, GuideTeacherAssignment>();
+    for (const ga of guideAssignments) {
+      for (const sid of ga.student_ids || []) {
+        map.set(sid, ga);
+      }
+    }
+    return map;
+  }, [guideAssignments]);
+
   // Filter students based on chosen target & batch & study group
   const eligibleStudents = useMemo(() => {
     if (target === "teachers" || target === "custom") return [];
@@ -506,7 +517,7 @@ export default function WhatsAppManager({
                     onChange={(e) => setSenderMode(e.target.value as any)}
                     className="w-full rounded-xl border border-indigo-300 bg-white px-3 py-2 text-xs font-semibold text-gray-800 focus:border-indigo-500 focus:outline-none"
                   >
-                    <option value="auto_guide">👨‍🏫 Auto-Route via Guide Teacher (Fallback: College)</option>
+                    <option value="auto_guide">👨‍🏫 Auto-Route via Guide Teacher (No Guide → Main WhatsApp)</option>
                     <option value="college_default">🏛️ Main College Official WhatsApp Only</option>
                     <option value="specific_session">👤 Specific Guide Teacher&apos;s WhatsApp</option>
                   </select>
@@ -532,7 +543,7 @@ export default function WhatsAppManager({
                 </div>
                 <p className="text-[10px] text-indigo-800">
                   {senderMode === "auto_guide"
-                    ? "Each student receives messages from their assigned Guide Teacher's linked WhatsApp. Unassigned students automatically fall back to the College Official WhatsApp."
+                    ? "Each student receives messages from their assigned Guide Teacher's WhatsApp. If no Guide Teacher is assigned (or their WhatsApp isn't linked), messages automatically send from the Main College WhatsApp."
                     : senderMode === "specific_session"
                     ? "All selected recipients will receive the broadcast from this teacher's linked WhatsApp."
                     : "All messages will be delivered from the single main College Official WhatsApp number."}
@@ -686,10 +697,11 @@ export default function WhatsAppManager({
                         const isDeselected = deselectedIds.has(s.id);
                         const notifPhone = s.notification_whatsapp?.trim() || "";
                         const hasNotifContact = Boolean(notifPhone);
+                        const assignedGuide = studentGuideMap.get(s.id);
                         return (
                           <label
                             key={s.id}
-                            className={`flex items-center justify-between p-2 rounded-lg text-xs border transition ${
+                            className={`flex items-center justify-between gap-2 p-2 rounded-lg text-xs border transition ${
                               !hasNotifContact
                                 ? "bg-amber-50/50 text-gray-500 border-amber-200/80 cursor-not-allowed opacity-75"
                                 : isDeselected
@@ -697,23 +709,38 @@ export default function WhatsAppManager({
                                 : "bg-white text-gray-800 border-gray-200 hover:border-emerald-300 cursor-pointer"
                             }`}
                           >
-                            <div className="flex items-center gap-2">
+                            <div className="flex items-center gap-2 min-w-0">
                               <input
                                 type="checkbox"
                                 disabled={!hasNotifContact}
                                 checked={hasNotifContact && !isDeselected}
                                 onChange={() => handleToggleStudent(s.id)}
-                                className="rounded text-emerald-600 focus:ring-emerald-500 h-3.5 w-3.5"
+                                className="rounded text-emerald-600 focus:ring-emerald-500 h-3.5 w-3.5 shrink-0"
                               />
-                              <div>
-                                <span className="font-bold">{s.full_name}</span>
-                                <span className="text-[10px] text-gray-500 ml-1.5">
-                                  Roll {s.roll} • {s.student_code}
-                                </span>
+                              <div className="min-w-0">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="font-bold truncate">{s.full_name}</span>
+                                  <span className="text-[10px] text-gray-500">
+                                    Roll {s.roll} • {s.student_code}
+                                  </span>
+                                  {senderMode === "auto_guide" && hasNotifContact && (
+                                    <span
+                                      className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold ${
+                                        assignedGuide
+                                          ? "bg-indigo-50 text-indigo-700 border border-indigo-200"
+                                          : "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                      }`}
+                                    >
+                                      {assignedGuide
+                                        ? `👨‍🏫 ${assignedGuide.teacher_name}`
+                                        : "🏛️ Main WhatsApp"}
+                                    </span>
+                                  )}
+                                </div>
                               </div>
                             </div>
                             <span
-                              className={`font-mono text-[11px] font-medium ${
+                              className={`font-mono text-[11px] font-medium shrink-0 ${
                                 hasNotifContact ? "text-emerald-700" : "text-amber-700"
                               }`}
                             >
@@ -1109,8 +1136,20 @@ export default function WhatsAppManager({
                             (Roll {m.roll} • {m.student_code})
                           </span>
                           {m.guide_teacher_name && (
-                            <span className="ml-2 text-[10px] text-indigo-700 font-semibold">
-                              via {m.guide_teacher_name}
+                            <span
+                              className={`ml-2 inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                                m.session_id === DEFAULT_COLLEGE_SESSION_ID ||
+                                m.guide_teacher_name === "Main College WhatsApp" ||
+                                m.guide_teacher_name === "College Official"
+                                  ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                  : "bg-indigo-50 text-indigo-700 border border-indigo-200"
+                              }`}
+                            >
+                              {m.session_id === DEFAULT_COLLEGE_SESSION_ID ||
+                              m.guide_teacher_name === "Main College WhatsApp" ||
+                              m.guide_teacher_name === "College Official"
+                                ? "🏛️ Main College WhatsApp"
+                                : `👨‍🏫 ${m.guide_teacher_name}`}
                             </span>
                           )}
                         </div>

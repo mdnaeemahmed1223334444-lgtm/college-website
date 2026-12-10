@@ -8,6 +8,7 @@ import {
   isSupabaseAuthEnabled,
   useSupabaseAuthState,
   listStoredSupabaseSessions,
+  hasStoredSupabaseSession,
   deleteSupabaseSessionFile,
   sanitizeSessionId,
   getDefaultSessionId,
@@ -467,10 +468,23 @@ async function ensureSessionLoggedIn(rawSessionId, maxWaitMs = 25000) {
   };
 }
 
+async function hasStoredSessionCreds(rawSessionId) {
+  const cleanId = sanitizeSessionId(rawSessionId);
+  const existing = sessions.get(cleanId);
+  if (existing?.connected || existing?.hadSavedCreds) return true;
+  if (usingSupabase) {
+    return hasStoredSupabaseSession(cleanId);
+  }
+  const sessionDir =
+    cleanId === DEFAULT_SESSION_ID ? AUTH_DIR : path.join(AUTH_DIR, cleanId);
+  return fs.existsSync(path.join(sessionDir, 'creds.json'));
+}
+
 /**
  * Resolves the sender session for a message.
- * If a guide teacher session is requested and connected (or stored in Supabase), sends from it;
- * otherwise gracefully falls back to the main college session unless `strict = true`.
+ * - If no Guide Teacher session is requested (or DEFAULT_SESSION_ID is requested), sends from Main College WhatsApp.
+ * - If a Guide Teacher session is requested and connected (or has saved credentials), sends from it;
+ *   otherwise immediately falls back to Main College WhatsApp unless `strict = true`.
  */
 async function resolveSenderSession(requestedSessionId, strict = false) {
   const cleanRequested = requestedSessionId
@@ -482,17 +496,25 @@ async function resolveSenderSession(requestedSessionId, strict = false) {
     if (teacherSess.connected) {
       return { session: teacherSess, fallbackUsed: false };
     }
-    // Try quick reconnect if this session might exist in Supabase
-    const attempt = await ensureSessionLoggedIn(cleanRequested, 12000);
-    if (attempt.connected) {
-      return { session: attempt.session, fallbackUsed: false };
+
+    const hasSaved = await hasStoredSessionCreds(cleanRequested);
+    if (hasSaved || strict) {
+      // Try quick reconnect if this Guide Teacher session exists in Supabase/disk
+      const attempt = await ensureSessionLoggedIn(cleanRequested, 12000);
+      if (attempt.connected) {
+        return { session: attempt.session, fallbackUsed: false };
+      }
+      if (strict) {
+        return { session: attempt.session, fallbackUsed: false };
+      }
+      console.log(
+        `[${cleanRequested}] Guide teacher session not connected (${attempt.session.info}); falling back to Main WhatsApp (${DEFAULT_SESSION_ID})`
+      );
+    } else {
+      console.log(
+        `[${cleanRequested}] Guide teacher has no linked WhatsApp session; immediately using Main WhatsApp (${DEFAULT_SESSION_ID})`
+      );
     }
-    if (strict) {
-      return { session: attempt.session, fallbackUsed: false };
-    }
-    console.log(
-      `[${cleanRequested}] Guide teacher session not connected (${attempt.session.info}); falling back to ${DEFAULT_SESSION_ID}`
-    );
   }
 
   const defAttempt = await ensureSessionLoggedIn(DEFAULT_SESSION_ID, 15000);
@@ -552,10 +574,22 @@ function dispatchPersonalizedQueue(items) {
   for (const item of items || []) {
     const jid = normalizeToWhatsAppJid(item.number || item.phone);
     if (!jid || !item.message) continue;
-    const targetSessionId = sanitizeSessionId(item.session_id || DEFAULT_SESSION_ID);
-    enqueueForSession(targetSessionId, {
-      sessionId: targetSessionId,
-      strict: Boolean(item.strict_session),
+    const requestedSessionId = sanitizeSessionId(item.session_id || DEFAULT_SESSION_ID);
+    const isStrict = Boolean(item.strict_session);
+    let effectiveSessionId = requestedSessionId;
+
+    // Route unassigned students & unlinked guide-teacher fallbacks through the single Main WhatsApp queue
+    // so messages on the Main WhatsApp socket stay cleanly serialized with 3-second spacing.
+    if (!isStrict && requestedSessionId !== DEFAULT_SESSION_ID) {
+      const teacherSess = sessions.get(requestedSessionId);
+      if (!teacherSess || (!teacherSess.connected && !teacherSess.hadSavedCreds)) {
+        effectiveSessionId = DEFAULT_SESSION_ID;
+      }
+    }
+
+    enqueueForSession(effectiveSessionId, {
+      sessionId: effectiveSessionId,
+      strict: isStrict,
       jid,
       message: item.message,
       label: item.student_name || item.number || 'recipient',
@@ -1118,20 +1152,32 @@ app.post('/send-personalized', async (req, res) => {
     return res.status(400).json({ success: false, error: 'Provide messages array.' });
   }
 
-  // Ensure default session + any referenced sessions are booted
-  const referenced = new Set([DEFAULT_SESSION_ID]);
+  // Ensure Main College session + any referenced Guide Teacher sessions that actually have saved creds are booted
+  const storedIds = usingSupabase ? new Set(await listStoredSupabaseSessions()) : null;
+  const sessionsToBoot = new Set([DEFAULT_SESSION_ID]);
   for (const m of messages) {
-    if (m?.session_id) referenced.add(sanitizeSessionId(m.session_id));
+    if (!m?.session_id) continue;
+    const sid = sanitizeSessionId(m.session_id);
+    if (sid === DEFAULT_SESSION_ID) continue;
+    const existing = sessions.get(sid);
+    const hasStored =
+      existing?.connected ||
+      existing?.hadSavedCreds ||
+      (storedIds ? storedIds.has(sid) : fs.existsSync(path.join(AUTH_DIR, sid, 'creds.json')));
+    if (hasStored || m.strict_session) {
+      sessionsToBoot.add(sid);
+    }
   }
+
   await Promise.all(
-    Array.from(referenced).map((id) => ensureSessionLoggedIn(id, 15000))
+    Array.from(sessionsToBoot).map((id) => ensureSessionLoggedIn(id, 15000))
   );
 
-  const anyConnected = Array.from(referenced).some((id) => sessions.get(id)?.connected);
+  const anyConnected = Array.from(sessionsToBoot).some((id) => sessions.get(id)?.connected);
   if (!anyConnected) {
     return res.status(503).json({
       success: false,
-      error: 'No WhatsApp session is connected. Please scan QR code first.',
+      error: 'No WhatsApp session is connected. Please link the Main College WhatsApp or Guide Teacher WhatsApp first.',
     });
   }
 
@@ -1139,7 +1185,7 @@ app.post('/send-personalized', async (req, res) => {
   return res.json({
     success: true,
     queued,
-    message: `Queued ${queued} personalized WhatsApp messages across ${referenced.size} session(s).`,
+    message: `Queued ${queued} personalized WhatsApp messages across ${sessionsToBoot.size} active session(s).`,
   });
 });
 

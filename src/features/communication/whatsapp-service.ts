@@ -472,12 +472,29 @@ export async function sendWhatsAppBroadcastAction(
     }
 
     const todayFormatted = formatDhakaDate(getDhakaDate());
+    let guideRoutedCount = 0;
+    let mainRoutedCount = 0;
+
     const personalizedMessages = recipients.map((r) => {
       let chosenSessionId = DEFAULT_COLLEGE_SESSION_ID;
+      let isStrictSession = false;
+
       if (senderMode === "specific_session" && specificSessionId) {
         chosenSessionId = specificSessionId;
+        isStrictSession = true;
       } else if (senderMode === "auto_guide" && r.studentId) {
-        chosenSessionId = studentSessionMap.get(r.studentId) || DEFAULT_COLLEGE_SESSION_ID;
+        // Send from assigned Guide Teacher's WhatsApp; if no Guide Teacher is assigned,
+        // send from the Main College WhatsApp (and also allow Render fallback if teacher is unlinked).
+        const assignedSession = studentSessionMap.get(r.studentId);
+        if (assignedSession) {
+          chosenSessionId = assignedSession;
+          guideRoutedCount++;
+        } else {
+          chosenSessionId = DEFAULT_COLLEGE_SESSION_ID;
+          mainRoutedCount++;
+        }
+      } else {
+        mainRoutedCount++;
       }
 
       const finalMsg = replaceWhatsAppVariables(message, {
@@ -492,13 +509,15 @@ export async function sendWhatsAppBroadcastAction(
         number: r.cleanPhone,
         message: finalMsg,
         session_id: chosenSessionId,
+        strict_session: isStrictSession,
         student_name: r.name,
       };
     });
 
-    // Call Render Baileys microservice (/send-personalized routes each student via their Guide Teacher's WA!)
+    // Call Render Baileys microservice (/send-personalized routes each student via their Guide Teacher's WA
+    // or falls back to the Main College WhatsApp when no Guide Teacher is assigned or linked)
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 18000);
+    const timeout = setTimeout(() => controller.abort(), 25000);
 
     const res = await fetch(`${settings.service_url}/send-personalized`, {
       method: "POST",
@@ -519,6 +538,16 @@ export async function sendWhatsAppBroadcastAction(
     }
 
     const usedSessions = new Set(personalizedMessages.map((m) => m.session_id));
+    const routingSummary =
+      senderMode === "auto_guide"
+        ? guideRoutedCount > 0 && mainRoutedCount > 0
+          ? `${guideRoutedCount} via Guide Teacher(s), ${mainRoutedCount} via Main College WhatsApp`
+          : guideRoutedCount > 0
+          ? `${guideRoutedCount} via Guide Teacher(s)`
+          : `${mainRoutedCount} via Main College WhatsApp`
+        : senderMode === "specific_session" && specificSessionId
+        ? `Session: ${specificSessionId}`
+        : "Main College WhatsApp";
 
     // Log broadcast
     await appendWhatsAppBroadcastLog({
@@ -530,17 +559,15 @@ export async function sendWhatsAppBroadcastAction(
       status: "sent",
       delivered_by:
         senderMode === "auto_guide"
-          ? `Guide Teacher Routing (${usedSessions.size} session${usedSessions.size > 1 ? "s" : ""})`
-          : senderMode === "specific_session" && specificSessionId
-          ? `Session: ${specificSessionId}`
-          : "College Official WhatsApp",
+          ? `Auto Routing (${routingSummary})`
+          : routingSummary,
     });
 
     revalidatePath("/admin/communication/whatsapp");
     return {
       success: true,
       count: personalizedMessages.length,
-      message: `Successfully dispatched WhatsApp broadcast to ${personalizedMessages.length} recipients across ${usedSessions.size} WhatsApp session(s).`,
+      message: `Successfully dispatched WhatsApp broadcast to ${personalizedMessages.length} recipient(s) (${routingSummary} across ${usedSessions.size} session${usedSessions.size === 1 ? "" : "s"}).`,
     };
   } catch (err: any) {
     return { success: false, error: err.message || "An unexpected error occurred while sending." };
@@ -568,7 +595,7 @@ export async function sendInstantWhatsAppNotification(
     }
 
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 14000);
+    const timeout = setTimeout(() => controller.abort(), 25000);
 
     const res = await fetch(`${settings.service_url}/send-instant`, {
       method: "POST",
@@ -580,6 +607,7 @@ export async function sendInstantWhatsAppNotification(
         number: clean,
         message,
         session_id: sessionId || DEFAULT_COLLEGE_SESSION_ID,
+        strict_session: false,
       }),
       signal: controller.signal,
     });
@@ -726,16 +754,17 @@ export async function sendAttendanceScanNotification(
       college_name: "Hedayet Rashida Memorial Degree College (HRMDC)",
     });
 
-    // Route through the student's assigned Guide Teacher WhatsApp if assigned (auto-fallback to college default)
-    let guideSessionId: string | undefined;
+    // Route through the student's assigned Guide Teacher WhatsApp if assigned;
+    // if no Guide Teacher is assigned (or teacher isn't linked), send from Main College WhatsApp
+    let targetSessionId = DEFAULT_COLLEGE_SESSION_ID;
     if (student.id) {
       const guide = await getGuideTeacherForStudent(student.id);
       if (guide?.session_id) {
-        guideSessionId = guide.session_id;
+        targetSessionId = guide.session_id;
       }
     }
 
-    const result = await sendInstantWhatsAppNotification(cleanTarget, message, guideSessionId);
+    const result = await sendInstantWhatsAppNotification(cleanTarget, message, targetSessionId);
     if (result.success && event === "checkin" && isLate && student.id) {
       await markDailyAttNotified(getDhakaDate(), [student.id], []);
     }
@@ -753,6 +782,7 @@ export interface PersonalizedWhatsAppAlert {
   number: string;
   message: string;
   session_id?: string;
+  strict_session?: boolean;
   guide_teacher_name?: string;
 }
 
@@ -995,6 +1025,7 @@ export async function runDailyAttendanceNotificationCheck(options?: {
       });
 
       const assignedGuide = studentGuideMap.get(s.id);
+      const hasAssignedGuide = Boolean(assignedGuide?.session_id);
 
       alerts.push({
         student_id: s.id,
@@ -1004,8 +1035,11 @@ export async function runDailyAttendanceNotificationCheck(options?: {
         type: isLate ? "late" : "absent",
         number: targetNumber,
         message,
-        session_id: assignedGuide?.session_id || DEFAULT_COLLEGE_SESSION_ID,
-        guide_teacher_name: assignedGuide?.teacher_name || "College Official",
+        session_id: hasAssignedGuide ? assignedGuide!.session_id : DEFAULT_COLLEGE_SESSION_ID,
+        strict_session: false,
+        guide_teacher_name: hasAssignedGuide
+          ? assignedGuide!.teacher_name
+          : "Main College WhatsApp",
       });
 
       if (isLate) newLateIds.push(s.id);
@@ -1070,7 +1104,7 @@ export async function runDailyAttendanceNotificationCheck(options?: {
       }).catch(() => {});
 
       const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 15000);
+      const timeout = setTimeout(() => controller.abort(), 25000);
       const res = await fetch(`${waSettings.service_url}/send-personalized`, {
         method: "POST",
         headers: {
