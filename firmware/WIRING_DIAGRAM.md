@@ -43,11 +43,27 @@ This document describes the exact hardware wiring diagram for the **HRLMDC / DMC
 > 💡 **Why Active LOW on Blue and Red?**
 > On ESP8266, **D3 (GPIO0)** and **D4 (GPIO2)** are boot-strapping pins that MUST be pulled HIGH during boot to enter normal running mode. Wiring the LEDs from `3V3 -> Resistor -> Anode -> Cathode -> Pin` keeps the pins pulled HIGH at startup so the ESP boots smoothly without getting stuck in flash mode!
 
-| LED Color | Meaning | ESP Pin | Resistor | Wiring Scheme |
+| LED Color | Primary Role | ESP Pin | Resistor | Wiring Scheme |
 | :--- | :--- | :--- | :---: | :--- |
-| 🟢 **Green** | Attendance Accepted (Lights 700ms) | **D0** (GPIO16) | 220Ω | **Active HIGH**:<br>`D0` ➔ `220Ω` ➔ `[+] LED [-]` ➔ `GND` |
-| 🔵 **Blue** | RFID Reader Comm OK (Steady ON) | **D3** (GPIO0) | 220Ω | **Active LOW**:<br>`3V3` ➔ `220Ω` ➔ `[+] LED [-]` ➔ `D3` |
-| 🔴 **Red** | Card Rejected / Error (Blinks 3x) | **D4** (GPIO2) | 220Ω | **Active LOW**:<br>`3V3` ➔ `220Ω` ➔ `[+] LED [-]` ➔ `D4` |
+| 🟢 **Green** | Attendance Accepted / Submit Activity | **D0** (GPIO16) | 220Ω | **Active HIGH**:<br>`D0` ➔ `220Ω` ➔ `[+] LED [-]` ➔ `GND` |
+| 🔵 **Blue** | Ready / Wi-Fi State / Submit Activity | **D3** (GPIO0) | 220Ω | **Active LOW**:<br>`3V3` ➔ `220Ω` ➔ `[+] LED [-]` ➔ `D3` |
+| 🔴 **Red** | Rejected / Error / Reader Fault | **D4** (GPIO2) | 220Ω | **Active LOW**:<br>`3V3` ➔ `220Ω` ➔ `[+] LED [-]` ➔ `D4` |
+
+### C. Tri-Color Status LED Patterns (Firmware v2.0):
+
+| System State | LED Behavior |
+| :--- | :--- |
+| **Power-On Self Test** | Red ➔ Blue ➔ Green ➔ All brief flash |
+| **Online Ready (Wi-Fi Connected + RC522 OK)** | 🔵 **Steady Blue** |
+| **Connecting to Saved Wi-Fi** | 🔵 **Medium Blue Blink** (250ms ON / 250ms OFF) |
+| **Offline / AP-Only Mode (`192.168.4.1`)** | 🔵 **Slow Blue Pulse** (brief flash every 1.5s) |
+| **Card Scanned & Submitting over Wi-Fi** | 🔵🟢 **Fast Blue + Green Alternating Dance** (immediate on tap!) |
+| **Attendance Accepted (`PRESENT` / `LATE` / `DEPARTED`)** | 🟢 **Bright Green Double-Pulse + Hold** (Blue paused so Green pops) |
+| **Already Logged / Duplicate Scan** | 🟢🔵 **Green + Blue Simultaneous Double-Blink** |
+| **Error / Rejected / Unregistered / Offline Fail** | 🔴 **3x Rapid Red Blinks** (Blue paused so Red stands out) |
+| **Card Writer Armed (Waiting for Tap)** | 🟢🔵 **Slow Green + Blue Alternating** |
+| **Card Write Verified Success** | 🔵➔🟢 **Blue-Green Cascade + Solid Green Hold** |
+| **RC522 Reader Fault / Disconnected** | 🔴🔵 **Rapid Red + Blue Alternating Warning** (auto-retrying SPI init) |
 
 ---
 

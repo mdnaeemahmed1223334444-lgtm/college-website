@@ -1,55 +1,129 @@
 import { NextRequest, NextResponse } from "next/server";
 import { privateAdmin } from "@/lib/supabase/private-server";
 
+export const dynamic = "force-dynamic";
+
+const NO_STORE_HEADERS = {
+  "Cache-Control": "no-store, no-cache, must-revalidate",
+};
+
 // In-memory queue fallback for local development without DB
-let inMemoryPendingWrite: { deviceId: string; data: string; status: string; uid?: string } | null = null;
+let inMemoryPendingWrite: {
+  deviceId: string;
+  data: string;
+  status: string;
+  uid?: string;
+} | null = null;
+
+function sanitizeText(raw: unknown): string {
+  if (typeof raw !== "string") return "";
+  return raw.replace(/[\x00-\x1F\x7F]/g, "").trim();
+}
 
 /**
  * GET /api/attendance/write?device_id=GATE-01
  * Polled by ESP8266 when connected to Wi-Fi to check if the main website
  * wants it to burn student data onto an RFID card.
+ * Keeps JSON response minimal so ESP8266 parses it quickly within a small buffer.
  */
 export async function GET(req: NextRequest) {
-  const deviceId = req.nextUrl.searchParams.get("device_id") || "GATE-01";
-  const privClient = privateAdmin();
+  try {
+    const deviceId =
+      sanitizeText(req.nextUrl.searchParams.get("device_id") || "GATE-01") || "GATE-01";
+    const compact = req.nextUrl.searchParams.get("compact") === "1";
+    const privClient = privateAdmin();
 
-  if (privClient) {
-    const { data: device } = await privClient
-      .from("attendance_devices")
-      .select("pending_write_data, write_status, last_written_uid, last_written_data")
-      .eq("device_id", deviceId)
-      .maybeSingle();
+    if (privClient) {
+      const selectCols = compact
+        ? "pending_write_data, write_status"
+        : "pending_write_data, write_status, last_written_uid, last_written_data";
 
-    if (device && device.write_status === "pending" && device.pending_write_data) {
-      return NextResponse.json({
-        pending: true,
-        data: device.pending_write_data,
-        status: "pending",
-      });
+      const { data: device, error } = await privClient
+        .from("attendance_devices")
+        .select(selectCols)
+        .eq("device_id", deviceId)
+        .maybeSingle();
+
+      if (error) {
+        console.error("Attendance write poll error:", error.message);
+        return NextResponse.json(
+          { pending: false, status: "error" },
+          { status: 500, headers: NO_STORE_HEADERS }
+        );
+      }
+
+      const row = device as {
+        pending_write_data?: string | null;
+        write_status?: string | null;
+        last_written_uid?: string | null;
+        last_written_data?: string | null;
+      } | null;
+
+      if (row && row.write_status === "pending" && row.pending_write_data) {
+        return NextResponse.json(
+          {
+            pending: true,
+            data: row.pending_write_data,
+            status: "pending",
+          },
+          { headers: NO_STORE_HEADERS }
+        );
+      }
+
+      if (compact) {
+        return NextResponse.json(
+          {
+            pending: false,
+            status: row?.write_status || "idle",
+          },
+          { headers: NO_STORE_HEADERS }
+        );
+      }
+
+      return NextResponse.json(
+        {
+          pending: false,
+          status: row?.write_status || "idle",
+          last_written_uid: row?.last_written_uid || null,
+          last_written_data: row?.last_written_data || null,
+        },
+        { headers: NO_STORE_HEADERS }
+      );
     }
 
-    return NextResponse.json({
-      pending: false,
-      status: device?.write_status || "idle",
-      last_written_uid: device?.last_written_uid || null,
-      last_written_data: device?.last_written_data || null,
-    });
-  }
+    // Fallback (no DB configured)
+    if (
+      inMemoryPendingWrite &&
+      inMemoryPendingWrite.deviceId === deviceId &&
+      inMemoryPendingWrite.status === "pending"
+    ) {
+      return NextResponse.json(
+        {
+          pending: true,
+          data: inMemoryPendingWrite.data,
+          status: "pending",
+        },
+        { headers: NO_STORE_HEADERS }
+      );
+    }
 
-  // Fallback
-  if (inMemoryPendingWrite && inMemoryPendingWrite.deviceId === deviceId && inMemoryPendingWrite.status === "pending") {
-    return NextResponse.json({
-      pending: true,
-      data: inMemoryPendingWrite.data,
-      status: "pending",
-    });
+    return NextResponse.json(
+      compact
+        ? { pending: false, status: inMemoryPendingWrite?.status || "idle" }
+        : {
+            pending: false,
+            status: inMemoryPendingWrite?.status || "idle",
+            last_written_uid: inMemoryPendingWrite?.uid || null,
+          },
+      { headers: NO_STORE_HEADERS }
+    );
+  } catch (err: any) {
+    console.error("Attendance write GET error:", err);
+    return NextResponse.json(
+      { pending: false, status: "error" },
+      { status: 500, headers: NO_STORE_HEADERS }
+    );
   }
-
-  return NextResponse.json({
-    pending: false,
-    status: inMemoryPendingWrite?.status || "idle",
-    last_written_uid: inMemoryPendingWrite?.uid || null,
-  });
 }
 
 /**
@@ -59,63 +133,102 @@ export async function GET(req: NextRequest) {
  *      { "action": "queue", "device_id": "GATE-01", "student_code": "DMC-2026-102" }
  *   2. ESP8266 Scanner: Report write completion:
  *      { "action": "complete", "device_id": "GATE-01", "uid": "A1B2C3D4", "written_data": "DMC-2026-102" }
+ *   3. Admin / ESP8266: Cancel or report failed write:
+ *      { "action": "cancel" | "failed", "device_id": "GATE-01" }
  */
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json().catch(() => ({}));
-    const action = body.action || "queue";
-    const deviceId = (body.device_id || "GATE-01").trim();
-    const dataToWrite = (body.data_to_write || body.student_code || "").trim();
-    const uid = (body.uid || body.card_uid || "").trim();
+    const action = sanitizeText(body.action || "queue").toLowerCase();
+    const deviceId = sanitizeText(body.device_id || "GATE-01") || "GATE-01";
+    const dataToWrite = sanitizeText(
+      body.data_to_write || body.written_data || body.student_code || ""
+    );
+    const rawUid = typeof (body.uid || body.card_uid) === "string" ? (body.uid || body.card_uid) : "";
+    const uid = rawUid.replace(/[^a-fA-F0-9]/g, "").toUpperCase();
 
     const privClient = privateAdmin();
 
     if (action === "queue") {
       if (!dataToWrite) {
-        return NextResponse.json({ success: false, message: "Data to write is required" }, { status: 400 });
+        return NextResponse.json(
+          { success: false, message: "Data to write is required" },
+          { status: 400, headers: NO_STORE_HEADERS }
+        );
       }
 
       if (privClient) {
-        await privClient
+        const { error } = await privClient
           .from("attendance_devices")
           .update({
             pending_write_data: dataToWrite,
             write_status: "pending",
           })
           .eq("device_id", deviceId);
+
+        if (error) {
+          console.error("Failed to queue RFID card write:", error.message);
+          return NextResponse.json(
+            { success: false, message: "Failed to queue card write command" },
+            { status: 500, headers: NO_STORE_HEADERS }
+          );
+        }
       }
 
       inMemoryPendingWrite = { deviceId, data: dataToWrite, status: "pending" };
 
-      return NextResponse.json({
-        success: true,
-        status: "PENDING_TAP",
-        message: `Command sent to ${deviceId}. Please tap an RFID card on the reader now to write '${dataToWrite}'.`,
-      });
+      return NextResponse.json(
+        {
+          success: true,
+          status: "PENDING_TAP",
+          message: `Command sent to ${deviceId}. Please tap an RFID card on the reader now to write '${dataToWrite}'.`,
+        },
+        { headers: NO_STORE_HEADERS }
+      );
     }
 
     if (action === "complete") {
       if (privClient) {
-        await privClient
-          .from("attendance_devices")
-          .update({
-            pending_write_data: null,
-            write_status: "success",
-            last_written_uid: uid,
-            last_written_data: dataToWrite,
-            last_written_at: new Date().toISOString(),
-          })
-          .eq("device_id", deviceId);
+        const nowIso = new Date().toISOString();
+        const updates: Promise<any>[] = [
+          Promise.resolve(
+            privClient
+              .from("attendance_devices")
+              .update({
+                pending_write_data: null,
+                write_status: "success",
+                last_written_uid: uid || null,
+                last_written_data: dataToWrite || null,
+                last_written_at: nowIso,
+                last_seen_at: nowIso,
+              })
+              .eq("device_id", deviceId)
+          ),
+        ];
 
-        // Also automatically link this card to the student in students table!
+        // Parallelize linking this card to the student in students table (case-insensitive code match)
         if (dataToWrite) {
-          await privClient
-            .from("students")
-            .update({
-              rfid_card_id: uid,
-              rfid_card_data: dataToWrite,
-            })
-            .eq("student_code", dataToWrite);
+          const studentPayload: Record<string, string> = {
+            rfid_card_data: dataToWrite,
+          };
+          if (uid) {
+            studentPayload.rfid_card_id = uid;
+          }
+          updates.push(
+            Promise.resolve(
+              privClient
+                .from("students")
+                .update(studentPayload)
+                .ilike("student_code", dataToWrite)
+            )
+          );
+        }
+
+        const results = await Promise.all(updates);
+        for (const res of results) {
+          if (res?.error) {
+            console.error("RFID write completion DB error:", res.error.message);
+          }
         }
       }
 
@@ -126,14 +239,60 @@ export async function POST(req: NextRequest) {
         uid,
       };
 
-      return NextResponse.json({
-        success: true,
-        message: `Card burned and linked successfully for '${dataToWrite}' (UID: ${uid})`,
-      });
+      return NextResponse.json(
+        {
+          success: true,
+          message: `Card burned and linked successfully for '${dataToWrite}' (UID: ${uid})`,
+        },
+        { headers: NO_STORE_HEADERS }
+      );
     }
 
-    return NextResponse.json({ success: false, message: "Invalid action" }, { status: 400 });
+    if (action === "cancel" || action === "failed") {
+      const nextStatus = action === "failed" ? "failed" : "idle";
+      if (privClient) {
+        const { error } = await privClient
+          .from("attendance_devices")
+          .update({
+            pending_write_data: null,
+            write_status: nextStatus,
+          })
+          .eq("device_id", deviceId);
+
+        if (error) {
+          console.error(`Failed to mark RFID write as ${nextStatus}:`, error.message);
+          return NextResponse.json(
+            { success: false, message: `Failed to update write status to ${nextStatus}` },
+            { status: 500, headers: NO_STORE_HEADERS }
+          );
+        }
+      }
+
+      inMemoryPendingWrite = {
+        deviceId,
+        data: "",
+        status: nextStatus,
+      };
+
+      return NextResponse.json(
+        {
+          success: true,
+          status: nextStatus,
+          message: `Pending card write marked as ${nextStatus} for ${deviceId}`,
+        },
+        { headers: NO_STORE_HEADERS }
+      );
+    }
+
+    return NextResponse.json(
+      { success: false, message: "Invalid action" },
+      { status: 400, headers: NO_STORE_HEADERS }
+    );
   } catch (err: any) {
-    return NextResponse.json({ success: false, message: err.message }, { status: 500 });
+    console.error("Attendance write POST error:", err);
+    return NextResponse.json(
+      { success: false, message: err.message || "Internal server error" },
+      { status: 500, headers: NO_STORE_HEADERS }
+    );
   }
 }

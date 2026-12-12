@@ -5,7 +5,8 @@
 
 // ------------------------------------------------------------------------------
 // EMBEDDED WEB INTERFACE (HTML / CSS / JS)
-// Stored in PROGMEM (Flash) to preserve RAM.
+// Stored in PROGMEM (Flash) to preserve ESP8266 RAM.
+// 100% self-contained (zero external CDN requests — works offline at 192.168.4.1).
 // ------------------------------------------------------------------------------
 const char PAGE_INDEX[] PROGMEM = R"rawliteral(
 <!DOCTYPE html>
@@ -13,243 +14,538 @@ const char PAGE_INDEX[] PROGMEM = R"rawliteral(
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>College RFID Scanner & Writer</title>
+  <title>College RFID Gate &amp; Card Writer</title>
   <style>
-    :root { --primary: #0f766e; --primary-hover: #115e59; --bg: #f8fafc; --card: #ffffff; }
+    :root { --primary: #0f766e; --primary-h: #115e59; --danger: #dc2626; --danger-h: #b91c1c; --bg: #f1f5f9; --card: #ffffff; --border: #e2e8f0; }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
-    body { background: var(--bg); color: #1e293b; padding: 16px; max-width: 600px; margin: 0 auto; }
-    header { background: linear-gradient(135deg, #0f766e, #065f46); color: white; padding: 20px; border-radius: 16px; margin-bottom: 16px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); }
-    h1 { font-size: 20px; font-weight: 700; }
-    header p { font-size: 12px; opacity: 0.9; margin-top: 4px; }
-    .card { background: var(--card); border-radius: 14px; padding: 18px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); border: 1px solid #e2e8f0; }
-    h2 { font-size: 14px; font-weight: 700; text-transform: uppercase; color: #475569; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
-    label { display: block; font-size: 12px; font-weight: 600; color: #334155; margin-bottom: 6px; }
-    input, select { width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; margin-bottom: 12px; outline: none; }
-    input:focus, select:focus { border-color: var(--primary); }
-    .btn { display: inline-block; width: 100%; padding: 12px; background: var(--primary); color: white; border: none; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; text-align: center; }
-    .btn:hover { background: var(--primary-hover); }
-    .btn-secondary { background: #e2e8f0; color: #334155; margin-top: 8px; }
-    .btn-secondary:hover { background: #cbd5e1; }
-    .status-badge { display: inline-block; padding: 4px 10px; border-radius: 9999px; font-size: 11px; font-weight: 700; margin-bottom: 12px; }
-    .badge-green { background: #dcfce7; color: #166534; }
-    .badge-amber { background: #fef3c7; color: #92400e; }
-    .badge-blue { background: #e0f2fe; color: #075985; }
-    .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; background: #f1f5f9; padding: 12px; border-radius: 8px; font-size: 12px; }
+    body { background: var(--bg); color: #0f172a; padding: 14px; max-width: 620px; margin: 0 auto; line-height: 1.4; }
+    header { background: linear-gradient(135deg, #0f766e, #065f46); color: #fff; padding: 18px; border-radius: 14px; margin-bottom: 14px; box-shadow: 0 4px 10px rgba(15,118,110,0.2); }
+    h1 { font-size: 19px; font-weight: 700; }
+    header p { font-size: 12px; opacity: 0.9; margin-top: 3px; }
+    .pill-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .pill { font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: rgba(255,255,255,0.18); color: #fff; }
+    .card { background: var(--card); border-radius: 13px; padding: 16px; margin-bottom: 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); border: 1px solid var(--border); }
+    h2 { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; color: #334155; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    label { display: block; font-size: 12px; font-weight: 600; color: #334155; margin-bottom: 5px; }
+    input, select { width: 100%; padding: 9px 11px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; margin-bottom: 10px; outline: none; background: #fff; }
+    input:focus, select:focus { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(15,118,110,0.15); }
+    .row { display: flex; gap: 8px; align-items: center; }
+    .row > * { flex: 1; }
+    .btn { display: inline-block; width: 100%; padding: 10px 12px; background: var(--primary); color: #fff; border: none; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; text-align: center; }
+    .btn:hover { background: var(--primary-h); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-sec { background: #e2e8f0; color: #1e293b; }
+    .btn-sec:hover { background: #cbd5e1; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-danger:hover { background: var(--danger-h); }
+    .btn-sm { width: auto; padding: 6px 10px; font-size: 12px; border-radius: 6px; }
+    .badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+    .b-green { background: #dcfce7; color: #166534; }
+    .b-amber { background: #fef3c7; color: #92400e; }
+    .b-blue  { background: #dbeafe; color: #1e40af; }
+    .b-red   { background: #fee2e2; color: #991b1b; }
+    .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; background: #f8fafc; padding: 10px; border-radius: 8px; border: 1px solid #e2e8f0; font-size: 12px; }
     .info-item span { color: #64748b; font-size: 11px; display: block; }
     .info-item strong { color: #0f172a; font-size: 13px; word-break: break-all; }
+    .msg-box { margin-top: 10px; padding: 9px 11px; border-radius: 8px; font-size: 12px; display: none; }
+    .saved-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+    .saved-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 11px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 9px; }
+    .saved-item.active { background: #f0fdf4; border-color: #86efac; }
+    .saved-meta { min-width: 0; flex: 1; }
+    .saved-ssid { font-size: 13px; font-weight: 700; color: #0f172a; word-break: break-word; }
+    .saved-sub { font-size: 11px; color: #64748b; margin-top: 2px; }
+    .saved-actions { display: flex; gap: 6px; flex-shrink: 0; }
+    .pass-wrap { position: relative; margin-bottom: 10px; }
+    .pass-wrap input { margin-bottom: 0; padding-right: 58px; }
+    .pass-toggle { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); background: #e2e8f0; border: none; border-radius: 5px; padding: 4px 8px; font-size: 11px; font-weight: 600; color: #334155; cursor: pointer; }
+    .legend { font-size: 12px; color: #334155; display: grid; gap: 5px; }
+    .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+    .d-b { background: #2563eb; } .d-g { background: #16a34a; } .d-r { background: #dc2626; }
+    .muted { font-size: 12px; color: #64748b; margin-bottom: 10px; }
   </style>
 </head>
 <body>
   <header>
-    <h1>Dhaka Model College</h1>
-    <p>RFID Gate Attendance & Card Programmer Portal</p>
+    <h1>Dhaka Model College — RFID Gate</h1>
+    <p>Smart Attendance Scanner &amp; Card Programmer Portal</p>
+    <div class="pill-bar">
+      <span class="pill" id="hdrWifi">Wi-Fi: --</span>
+      <span class="pill" id="hdrRfid">RC522: --</span>
+      <span class="pill" id="hdrLat">Speed: --</span>
+      <span class="pill" id="hdrHeap">RAM: --</span>
+    </div>
   </header>
 
-  <!-- Section 1: Submit Attendance via ESP API -->
-  <div class="card" style="border: 1px solid #93c5fd; background: #f0fdf4;">
-    <h2 style="color: #166534;">⚡ Submit Attendance via API</h2>
-    <p style="font-size: 12px; color: #475569; margin-bottom: 12px;">
-      Triggers the ESP to submit an attendance record directly to the college website.
-    </p>
-    <label>Student Code or Card Data to Submit</label>
-    <input type="text" id="apiStudentInput" placeholder="e.g. STU-2026-1003 or HRMDC-26-8503" value="STU-2026-1003">
-    <button class="btn" onclick="submitAttendanceApi()" style="background: #16a34a;">⚡ SUBMIT ATTENDANCE VIA API</button>
-    <div id="apiResultBox" style="margin-top: 12px; display: none; padding: 10px; border-radius: 8px; font-size: 12px;"></div>
-  </div>
-
-  <!-- Section 2: Card Writer (Works Offline!) -->
+  <!-- Section 1: Live RFID Reader Status -->
   <div class="card">
-    <h2>✍️ Write Student ID to Card</h2>
-    <p style="font-size: 12px; color: #64748b; margin-bottom: 12px;">
-      Burn a student code onto any 13.56 MHz RFID card. Works completely offline!
-    </p>
-    <label>Student Code to Burn (e.g. HRMDC-26-8503)</label>
-    <input type="text" id="writeInput" placeholder="Enter student code (max 16 chars)" maxlength="16">
-    <button class="btn" onclick="armWriter()">⚡ ARM CARD WRITER</button>
-    <div id="writeStatusBox" style="margin-top: 12px; display: none;">
-      <div id="writeBadge" class="status-badge badge-amber">WAITING FOR CARD TAP...</div>
-      <p id="writeMsg" style="font-size: 12px; color: #334155;"></p>
-    </div>
-  </div>
-
-  <!-- Section 3: Last Scanned Card Info -->
-  <div class="card">
-    <h2>🪪 Live RFID Reader Status</h2>
+    <h2><span>Live RFID Reader Status</span><span id="rfidBadge" class="badge b-blue">CHECKING</span></h2>
     <div class="info-grid">
-      <div class="info-item">
-        <span>Hardware UID:</span>
-        <strong id="cardUid">--</strong>
-      </div>
-      <div class="info-item">
-        <span>Burned Student Data:</span>
-        <strong id="cardData">--</strong>
-      </div>
-      <div class="info-item">
-        <span>Last Scan Status:</span>
-        <strong id="scanStatus">READY</strong>
-      </div>
-      <div class="info-item">
-        <span>Student Name:</span>
-        <strong id="studentName">--</strong>
-      </div>
+      <div class="info-item"><span>Hardware UID</span><strong id="cardUid">--</strong></div>
+      <div class="info-item"><span>Card Student Data</span><strong id="cardData">--</strong></div>
+      <div class="info-item"><span>Last Scan Status</span><strong id="scanStatus">READY</strong></div>
+      <div class="info-item"><span>Student Name</span><strong id="studentName">--</strong></div>
     </div>
   </div>
 
-  <!-- Section 4: Wi-Fi Setup -->
+  <!-- Section 2: Wi-Fi Configuration & Saved Networks -->
   <div class="card">
-    <h2>📶 Wi-Fi Configuration</h2>
-    <div id="wifiStatusBadge" class="status-badge badge-amber">DISCONNECTED</div>
-    <div id="wifiIpInfo" style="font-size: 12px; color: #475569; margin-bottom: 12px;"></div>
+    <h2><span>Wi-Fi &amp; Saved Passwords</span><span id="wifiStatusBadge" class="badge b-amber">DISCONNECTED</span></h2>
+    <div id="wifiIpInfo" class="muted" style="margin-bottom: 10px;">Portal always available at http://192.168.4.1</div>
+
+    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
+      <label style="margin:0;">Saved Wi-Fi Networks (Auto-Reconnect on Boot)</label>
+      <button class="btn btn-danger btn-sm" id="btnForgetAll" onclick="forgetAllWifi()" style="display:none;">Forget All</button>
+    </div>
+    <div id="savedWifiList" class="saved-list">
+      <div class="muted" style="margin:0;">No saved networks yet.</div>
+    </div>
+
+    <div class="row" style="margin-bottom:10px;">
+      <button class="btn btn-sec" id="btnScanWifi" onclick="scanWifi()">Scan Nearby Wi-Fi</button>
+      <button class="btn btn-sec" id="btnDisconnect" onclick="disconnectWifi()" style="display:none; flex:0.6;">Disconnect</button>
+    </div>
 
     <label>Select Nearby Wi-Fi</label>
-    <select id="ssidSelect" onchange="document.getElementById('ssidInput').value = this.value">
-      <option value="">-- Click Scan Wi-Fi below --</option>
+    <select id="ssidSelect" onchange="onSelectSsid(this.value)">
+      <option value="">-- Click Scan Nearby Wi-Fi --</option>
     </select>
-    <button class="btn btn-secondary" onclick="scanWifi()" style="margin-bottom: 12px;">🔍 Scan Nearby Networks</button>
 
-    <label>Or Type Wi-Fi SSID</label>
-    <input type="text" id="ssidInput" placeholder="Wi-Fi Name">
+    <label>Wi-Fi Name (SSID)</label>
+    <input type="text" id="ssidInput" placeholder="Enter Wi-Fi SSID" maxlength="32">
 
-    <label>Wi-Fi Password (Saved in Flash)</label>
-    <input type="password" id="passInput" placeholder="Wi-Fi Password">
+    <label>Wi-Fi Password (Saved securely in Flash)</label>
+    <div class="pass-wrap">
+      <input type="password" id="passInput" placeholder="Enter password (leave blank for open Wi-Fi)" maxlength="64">
+      <button type="button" class="pass-toggle" onclick="togglePass()">Show</button>
+    </div>
 
-    <button class="btn" onclick="connectWifi()">Connect to Wi-Fi</button>
+    <button class="btn" onclick="connectWifi()">Save &amp; Connect Wi-Fi</button>
+    <div id="wifiMsgBox" class="msg-box"></div>
   </div>
 
-  <!-- Section 5: Backend Server URL Configuration -->
+  <!-- Section 3: Card Writer (Works Offline!) -->
   <div class="card">
-    <h2>🌐 Attendance Backend URL</h2>
-    <p style="font-size: 12px; color: #64748b; margin-bottom: 12px;">
-      Live server endpoint where gate attendance scans are sent.
-    </p>
-    <label>Backend Endpoint</label>
-    <input type="text" id="backendInput" placeholder="https://hrmdc.vercel.app/api/attendance/scan">
-    <button class="btn" onclick="saveBackend()">Save Backend URL</button>
+    <h2><span>Write Student ID to Card</span><span class="badge b-blue">OFFLINE READY</span></h2>
+    <p class="muted">Burn a student code into Block 4 of any Mifare Classic 1K RFID card.</p>
+    <label>Student Code (max 16 characters)</label>
+    <input type="text" id="writeInput" placeholder="e.g. HRMDC-26-8503" maxlength="16">
+    <div class="row">
+      <button class="btn" onclick="armWriter()">Arm Card Writer</button>
+      <button class="btn btn-sec" id="btnCancelWrite" onclick="cancelWriter()" style="display:none; flex:0.6;">Cancel</button>
+    </div>
+    <div id="writeStatusBox" style="margin-top: 10px; display: none;">
+      <div id="writeBadge" class="badge b-amber">WAITING FOR CARD TAP...</div>
+      <p id="writeMsg" style="font-size: 12px; color: #334155; margin-top: 4px;"></p>
+    </div>
+  </div>
+
+  <!-- Section 4: Test Attendance Submit via ESP -->
+  <div class="card" style="border-color: #bbf7d0; background: #f0fdf4;">
+    <h2 style="color: #166534;"><span>Test Submit Attendance via ESP</span></h2>
+    <p class="muted">Sends a test scan through the ESP8266 to verify Wi-Fi + backend speed.</p>
+    <label>Student Code or Card Data</label>
+    <input type="text" id="apiStudentInput" placeholder="e.g. STU-2026-1003 or HRMDC-26-8503" value="STU-2026-1003">
+    <button class="btn" id="btnSubmitApi" onclick="submitAttendanceApi()" style="background: #16a34a;">Submit Attendance Now</button>
+    <div id="apiResultBox" class="msg-box"></div>
+  </div>
+
+  <!-- Section 5: Backend Server URL -->
+  <div class="card">
+    <h2><span>Attendance Backend URL</span></h2>
+    <label>Live API Endpoint</label>
+    <input type="text" id="backendInput" placeholder="https://hrmdc.vercel.app/api/attendance/scan" maxlength="159">
+    <div class="row">
+      <button class="btn" onclick="saveBackend()">Save URL</button>
+      <button class="btn btn-sec" onclick="resetBackend()" style="flex:0.55;">Reset Default</button>
+    </div>
+    <div id="backendMsgBox" class="msg-box"></div>
+  </div>
+
+  <!-- Section 6: LED Status Guide -->
+  <div class="card">
+    <h2><span>Tri-Color LED Guide</span></h2>
+    <div class="legend">
+      <div><span class="dot d-b"></span><strong>Steady Blue:</strong> Ready &amp; Wi-Fi Connected</div>
+      <div><span class="dot d-b"></span><strong>Medium Blue Blink:</strong> Connecting to saved Wi-Fi</div>
+      <div><span class="dot d-b"></span><strong>Slow Blue Pulse:</strong> Offline / AP Mode Only (192.168.4.1)</div>
+      <div><span class="dot d-b"></span><span class="dot d-g"></span><strong>Fast Blue + Green Dance:</strong> Card Scanned &amp; Submitting!</div>
+      <div><span class="dot d-g"></span><strong>Bright Green Flash + Hold:</strong> Attendance Accepted</div>
+      <div><span class="dot d-g"></span><span class="dot d-b"></span><strong>Green + Blue Double Blink:</strong> Already Logged (Duplicate)</div>
+      <div><span class="dot d-r"></span><strong>3x Rapid Red Blinks:</strong> Rejected / Unregistered / Offline Error</div>
+      <div><span class="dot d-r"></span><span class="dot d-b"></span><strong>Red + Blue Alternating:</strong> RC522 Reader Disconnected (Auto-Recovering)</div>
+    </div>
   </div>
 
   <script>
-    window.updateStatus = function() {
-      fetch('/status')
-        .then(function(res) { return res.json(); })
-        .then(function(data) {
-          document.getElementById('cardUid').innerText = data.last_uid || '--';
-          document.getElementById('cardData').innerText = data.last_data || '[Blank]';
-          document.getElementById('scanStatus').innerText = data.last_status || 'READY';
-          document.getElementById('studentName').innerText = data.student_name || '--';
+    var scanTimer = null;
+    var backendEdited = false;
+    var lastSavedWifiJson = '';
 
-          if (!document.getElementById('backendInput').value && data.backend_url) {
-            document.getElementById('backendInput').value = data.backend_url;
+    document.getElementById('backendInput').addEventListener('input', function() {
+      backendEdited = true;
+    });
+
+    function showBox(id, text, type) {
+      var box = document.getElementById(id);
+      box.style.display = 'block';
+      box.textContent = text;
+      if (type === 'ok') { box.style.background = '#dcfce7'; box.style.color = '#166534'; }
+      else if (type === 'err') { box.style.background = '#fee2e2'; box.style.color = '#991b1b'; }
+      else { box.style.background = '#fef3c7'; box.style.color = '#92400e'; }
+    }
+
+    function togglePass() {
+      var inp = document.getElementById('passInput');
+      var btn = document.querySelector('.pass-toggle');
+      if (inp.type === 'password') { inp.type = 'text'; btn.textContent = 'Hide'; }
+      else { inp.type = 'password'; btn.textContent = 'Show'; }
+    }
+
+    function onSelectSsid(val) {
+      if (val) document.getElementById('ssidInput').value = val;
+    }
+
+    function renderSavedNetworks(list) {
+      var serialized = JSON.stringify(list || []);
+      if (serialized === lastSavedWifiJson) return;
+      lastSavedWifiJson = serialized;
+
+      var container = document.getElementById('savedWifiList');
+      var forgetAllBtn = document.getElementById('btnForgetAll');
+      container.innerHTML = '';
+
+      if (!list || list.length === 0) {
+        forgetAllBtn.style.display = 'none';
+        var empty = document.createElement('div');
+        empty.className = 'muted';
+        empty.style.margin = '0';
+        empty.textContent = 'No saved Wi-Fi networks yet.';
+        container.appendChild(empty);
+        return;
+      }
+
+      forgetAllBtn.style.display = 'inline-block';
+      list.forEach(function(net) {
+        var row = document.createElement('div');
+        row.className = 'saved-item' + (net.connected ? ' active' : '');
+
+        var meta = document.createElement('div');
+        meta.className = 'saved-meta';
+
+        var title = document.createElement('div');
+        title.className = 'saved-ssid';
+        title.textContent = net.ssid;
+
+        var sub = document.createElement('div');
+        sub.className = 'saved-sub';
+        var parts = [];
+        if (net.connected) parts.push('Connected');
+        parts.push(net.has_pass ? 'Password saved' : 'Open network');
+        sub.textContent = parts.join(' • ');
+
+        meta.appendChild(title);
+        meta.appendChild(sub);
+
+        var actions = document.createElement('div');
+        actions.className = 'saved-actions';
+
+        if (!net.connected) {
+          var btnConn = document.createElement('button');
+          btnConn.className = 'btn btn-sm';
+          btnConn.textContent = 'Connect';
+          btnConn.onclick = function() { connectSavedWifi(net.ssid); };
+          actions.appendChild(btnConn);
+        }
+
+        var btnDel = document.createElement('button');
+        btnDel.className = 'btn btn-danger btn-sm';
+        btnDel.textContent = 'Forget';
+        btnDel.onclick = function() { forgetWifi(net.ssid); };
+        actions.appendChild(btnDel);
+
+        row.appendChild(meta);
+        row.appendChild(actions);
+        container.appendChild(row);
+      });
+    }
+
+    function updateStatus() {
+      fetch('/status')
+        .then(function(r) { return r.json(); })
+        .then(function(d) {
+          document.getElementById('cardUid').textContent = d.last_uid || '--';
+          document.getElementById('cardData').textContent = d.last_data || '[Blank]';
+          document.getElementById('scanStatus').textContent = d.last_status || 'READY';
+          document.getElementById('studentName').textContent = d.student_name || '--';
+
+          document.getElementById('hdrWifi').textContent = d.wifi_connected
+            ? ('Wi-Fi: ' + d.wifi_ssid + ' (' + d.rssi + ' dBm)')
+            : ('Wi-Fi: ' + (d.wifi_state || 'OFFLINE'));
+          document.getElementById('hdrRfid').textContent = d.rfid_communicating ? 'RC522: OK' : 'RC522: FAULT';
+          document.getElementById('hdrLat').textContent = d.last_latency_ms > 0 ? ('Submit: ' + d.last_latency_ms + ' ms') : 'Submit: --';
+          document.getElementById('hdrHeap').textContent = 'RAM: ' + Math.round((d.free_heap || 0) / 1024) + ' KB';
+
+          var rfidBadge = document.getElementById('rfidBadge');
+          if (d.rfid_communicating) {
+            rfidBadge.className = 'badge b-green';
+            rfidBadge.textContent = 'READER OK';
+          } else {
+            rfidBadge.className = 'badge b-red';
+            rfidBadge.textContent = 'CHECK WIRING';
+          }
+
+          if (!backendEdited && d.backend_url) {
+            document.getElementById('backendInput').value = d.backend_url;
           }
 
           var badge = document.getElementById('wifiStatusBadge');
-          if (data.wifi_connected) {
-            badge.className = 'status-badge badge-green';
-            badge.innerText = 'CONNECTED TO ' + data.wifi_ssid;
-            document.getElementById('wifiIpInfo').innerText = 'Station IP: ' + data.station_ip;
+          var btnDisc = document.getElementById('btnDisconnect');
+          if (d.wifi_connected) {
+            badge.className = 'badge b-green';
+            badge.textContent = 'CONNECTED';
+            document.getElementById('wifiIpInfo').textContent = 'SSID: ' + d.wifi_ssid + ' | IP: ' + d.station_ip + ' | AP: 192.168.4.1';
+            btnDisc.style.display = 'inline-block';
+          } else if (d.wifi_state === 'CONNECTING' || d.wifi_state === 'SCANNING') {
+            badge.className = 'badge b-blue';
+            badge.textContent = d.wifi_state + '...';
+            document.getElementById('wifiIpInfo').textContent = 'Trying saved Wi-Fi... Portal stays active at 192.168.4.1';
+            btnDisc.style.display = 'none';
           } else {
-            badge.className = 'status-badge badge-amber';
-            badge.innerText = 'DISCONNECTED (AP Mode Only)';
-            document.getElementById('wifiIpInfo').innerText = 'Connect to College-RFID-AP';
+            badge.className = 'badge b-amber';
+            badge.textContent = 'AP MODE ONLY';
+            document.getElementById('wifiIpInfo').textContent = 'Offline. Connect to College-RFID-AP (192.168.4.1) to configure Wi-Fi.';
+            btnDisc.style.display = 'none';
           }
 
-          if (data.is_write_armed) {
-            document.getElementById('writeStatusBox').style.display = 'block';
-            document.getElementById('writeBadge').className = 'status-badge badge-amber';
-            document.getElementById('writeBadge').innerText = 'ARMED — TAP CARD ON READER NOW...';
-            document.getElementById('writeMsg').innerText = 'Target: ' + data.pending_write_data;
-          } else if (data.last_write_status === 'SUCCESS') {
-            document.getElementById('writeStatusBox').style.display = 'block';
-            document.getElementById('writeBadge').className = 'status-badge badge-green';
-            document.getElementById('writeBadge').innerText = 'SUCCESS! CARD WRITTEN';
-            document.getElementById('writeMsg').innerText = 'UID: ' + data.last_written_uid + ' | Data: ' + data.last_written_data;
-          }
-        }).catch(function() {});
-    };
+          renderSavedNetworks(d.saved_networks || []);
 
-    window.submitAttendanceApi = function() {
-      var code = document.getElementById('apiStudentInput').value.trim();
-      if (!code) { alert('Enter student code'); return; }
-      var box = document.getElementById('apiResultBox');
-      box.style.display = 'block';
-      box.style.background = '#fef3c7';
-      box.style.color = '#92400e';
-      box.innerText = 'Submitting attendance via ESP to website...';
+          var wBox = document.getElementById('writeStatusBox');
+          var wBadge = document.getElementById('writeBadge');
+          var wMsg = document.getElementById('writeMsg');
+          var btnCancel = document.getElementById('btnCancelWrite');
 
-      fetch('/api/submit-attendance?data=' + encodeURIComponent(code))
-        .then(function(res) { return res.json(); })
-        .then(function(data) {
-          if (data.success) {
-            box.style.background = '#dcfce7';
-            box.style.color = '#166534';
-            box.innerHTML = '<strong>✅ STATUS: ' + data.status + '</strong><br>' +
-                            (data.student_name ? 'Student: ' + data.student_name + '<br>' : '') +
-                            data.message;
+          if (d.is_write_armed) {
+            wBox.style.display = 'block';
+            btnCancel.style.display = 'inline-block';
+            wBadge.className = 'badge b-amber';
+            wBadge.textContent = 'ARMED — TAP CARD ON READER NOW...';
+            wMsg.textContent = 'Target code: ' + d.pending_write_data;
+          } else if (d.last_write_status === 'SUCCESS') {
+            wBox.style.display = 'block';
+            btnCancel.style.display = 'none';
+            wBadge.className = 'badge b-green';
+            wBadge.textContent = 'SUCCESS — CARD WRITTEN';
+            wMsg.textContent = 'UID: ' + d.last_written_uid + ' | Data: ' + d.last_written_data;
+          } else if (d.last_write_status === 'FAILED') {
+            wBox.style.display = 'block';
+            btnCancel.style.display = 'none';
+            wBadge.className = 'badge b-red';
+            wBadge.textContent = 'WRITE FAILED — TRY AGAIN';
+            wMsg.textContent = 'Keep card steady on reader during write.';
           } else {
-            box.style.background = '#fee2e2';
-            box.style.color = '#991b1b';
-            box.innerHTML = '<strong>❌ STATUS: ' + (data.status || 'ERROR') + '</strong><br>' + data.message;
+            btnCancel.style.display = 'none';
           }
-          window.updateStatus();
         })
-        .catch(function(err) {
-          box.style.background = '#fee2e2';
-          box.style.color = '#991b1b';
-          box.innerText = 'Error calling ESP API: ' + err.message;
-        });
-    };
+        .catch(function() {});
+    }
 
-    window.scanWifi = function() {
-      var select = document.getElementById('ssidSelect');
-      select.innerHTML = '<option>Scanning networks...</option>';
-      fetch('/scan-wifi')
-        .then(function(res) { return res.json(); })
-        .then(function(list) {
-          select.innerHTML = '<option value="">-- Choose Wi-Fi --</option>';
-          list.forEach(function(net) {
-            var opt = document.createElement('option');
-            opt.value = net.ssid;
-            opt.innerText = net.ssid + ' (' + net.rssi + ' dBm)';
-            select.appendChild(opt);
+    function scanWifi() {
+      var btn = document.getElementById('btnScanWifi');
+      var sel = document.getElementById('ssidSelect');
+      btn.disabled = true;
+      btn.textContent = 'Scanning...';
+      sel.innerHTML = '<option value="">Scanning nearby Wi-Fi...</option>';
+      if (scanTimer) clearTimeout(scanTimer);
+
+      function pollScan() {
+        fetch('/scan-wifi')
+          .then(function(r) { return r.json(); })
+          .then(function(data) {
+            if (data.scanning) {
+              scanTimer = setTimeout(pollScan, 650);
+              return;
+            }
+            btn.disabled = false;
+            btn.textContent = 'Scan Nearby Wi-Fi';
+            sel.innerHTML = '';
+            var defOpt = document.createElement('option');
+            defOpt.value = '';
+            defOpt.textContent = '-- Choose Wi-Fi (' + (data.networks ? data.networks.length : 0) + ' found) --';
+            sel.appendChild(defOpt);
+
+            (data.networks || []).forEach(function(net) {
+              var opt = document.createElement('option');
+              opt.value = net.ssid;
+              var label = net.ssid + ' (' + net.rssi + ' dBm)';
+              if (net.saved) label += ' [Saved]';
+              if (!net.encrypted) label += ' [Open]';
+              opt.textContent = label;
+              sel.appendChild(opt);
+            });
+          })
+          .catch(function() {
+            btn.disabled = false;
+            btn.textContent = 'Scan Nearby Wi-Fi';
+            showBox('wifiMsgBox', 'Wi-Fi scan failed. Please try again.', 'err');
           });
-        });
-    };
+      }
+      pollScan();
+    }
 
-    window.connectWifi = function() {
-      var ssid = document.getElementById('ssidInput').value;
+    function connectWifi() {
+      var ssid = document.getElementById('ssidInput').value.trim();
       var pass = document.getElementById('passInput').value;
-      if (!ssid) { alert('Please enter Wi-Fi SSID'); return; }
+      if (!ssid) { showBox('wifiMsgBox', 'Please enter or select a Wi-Fi SSID.', 'err'); return; }
+      showBox('wifiMsgBox', 'Saving and connecting to ' + ssid + '...', 'info');
       fetch('/connect', {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: 'ssid=' + encodeURIComponent(ssid) + '&pass=' + encodeURIComponent(pass)
-      }).then(function(res) { return res.text(); }).then(function(txt) { alert(txt); });
-    };
+      })
+        .then(function(r) { return r.text(); })
+        .then(function(txt) {
+          document.getElementById('passInput').value = '';
+          showBox('wifiMsgBox', txt, 'ok');
+          setTimeout(updateStatus, 800);
+        })
+        .catch(function() { showBox('wifiMsgBox', 'Connection request failed.', 'err'); });
+    }
 
-    window.saveBackend = function() {
+    function connectSavedWifi(ssid) {
+      showBox('wifiMsgBox', 'Connecting to saved network ' + ssid + '...', 'info');
+      fetch('/wifi/connect-saved', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: 'ssid=' + encodeURIComponent(ssid)
+      })
+        .then(function(r) { return r.text(); })
+        .then(function(txt) {
+          showBox('wifiMsgBox', txt, 'ok');
+          setTimeout(updateStatus, 800);
+        })
+        .catch(function() { showBox('wifiMsgBox', 'Could not trigger saved Wi-Fi reconnect.', 'err'); });
+    }
+
+    function forgetWifi(ssid) {
+      if (!confirm('Forget saved password for "' + ssid + '"?')) return;
+      fetch('/wifi/forget', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: 'ssid=' + encodeURIComponent(ssid)
+      })
+        .then(function(r) { return r.text(); })
+        .then(function(txt) {
+          showBox('wifiMsgBox', txt, 'ok');
+          updateStatus();
+        })
+        .catch(function() { showBox('wifiMsgBox', 'Failed to forget network.', 'err'); });
+    }
+
+    function forgetAllWifi() {
+      if (!confirm('Remove ALL saved Wi-Fi passwords from Flash? (Backend URL will be kept)')) return;
+      fetch('/wifi/forget-all', { method: 'POST' })
+        .then(function(r) { return r.text(); })
+        .then(function(txt) {
+          showBox('wifiMsgBox', txt, 'ok');
+          updateStatus();
+        })
+        .catch(function() { showBox('wifiMsgBox', 'Failed to clear saved networks.', 'err'); });
+    }
+
+    function disconnectWifi() {
+      fetch('/wifi/disconnect', { method: 'POST' })
+        .then(function(r) { return r.text(); })
+        .then(function(txt) {
+          showBox('wifiMsgBox', txt, 'info');
+          updateStatus();
+        });
+    }
+
+    function saveBackend() {
       var url = document.getElementById('backendInput').value.trim();
-      if (!url) { alert('Please enter backend URL'); return; }
+      if (!url) { showBox('backendMsgBox', 'Please enter a valid http:// or https:// URL.', 'err'); return; }
       fetch('/set-backend', {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: 'url=' + encodeURIComponent(url)
-      }).then(function(res) { return res.text(); }).then(function(txt) { alert(txt); });
-    };
+      })
+        .then(function(r) { return r.text().then(function(t) { return { ok: r.ok, txt: t }; }); })
+        .then(function(res) {
+          backendEdited = false;
+          showBox('backendMsgBox', res.txt, res.ok ? 'ok' : 'err');
+          updateStatus();
+        });
+    }
 
-    window.armWriter = function() {
+    function resetBackend() {
+      fetch('/reset-backend', { method: 'POST' })
+        .then(function(r) { return r.text(); })
+        .then(function(txt) {
+          backendEdited = false;
+          showBox('backendMsgBox', txt, 'ok');
+          updateStatus();
+        });
+    }
+
+    function armWriter() {
       var val = document.getElementById('writeInput').value.trim();
-      if (!val) { alert('Enter a student code to write!'); return; }
+      if (!val) { alert('Enter a student code to write.'); return; }
       fetch('/arm-write', {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: 'data=' + encodeURIComponent(val)
-      }).then(function(res) { return res.text(); }).then(function() {
-        document.getElementById('writeStatusBox').style.display = 'block';
-        window.updateStatus();
-      });
-    };
+      })
+        .then(function(r) { return r.text(); })
+        .then(function() { updateStatus(); });
+    }
 
-    setInterval(window.updateStatus, 1500);
-    window.updateStatus();
+    function cancelWriter() {
+      fetch('/cancel-write', { method: 'POST' })
+        .then(function() {
+          document.getElementById('writeStatusBox').style.display = 'none';
+          updateStatus();
+        });
+    }
+
+    function submitAttendanceApi() {
+      var code = document.getElementById('apiStudentInput').value.trim();
+      if (!code) { showBox('apiResultBox', 'Enter a student code first.', 'err'); return; }
+      var btn = document.getElementById('btnSubmitApi');
+      btn.disabled = true;
+      showBox('apiResultBox', 'Submitting attendance via ESP8266...', 'info');
+
+      fetch('/api/submit-attendance?data=' + encodeURIComponent(code))
+        .then(function(r) { return r.json(); })
+        .then(function(d) {
+          btn.disabled = false;
+          var box = document.getElementById('apiResultBox');
+          box.style.display = 'block';
+          box.innerHTML = '';
+          box.style.background = d.success ? '#dcfce7' : '#fee2e2';
+          box.style.color = d.success ? '#166534' : '#991b1b';
+
+          var strong = document.createElement('strong');
+          strong.textContent = (d.success ? 'STATUS: ' : 'ERROR: ') + (d.status || 'UNKNOWN');
+          box.appendChild(strong);
+
+          if (d.student_name) {
+            box.appendChild(document.createElement('br'));
+            box.appendChild(document.createTextNode('Student: ' + d.student_name));
+          }
+          if (d.message) {
+            box.appendChild(document.createElement('br'));
+            box.appendChild(document.createTextNode(d.message));
+          }
+          updateStatus();
+        })
+        .catch(function(err) {
+          btn.disabled = false;
+          showBox('apiResultBox', 'Error calling ESP API: ' + err.message, 'err');
+        });
+    }
+
+    setInterval(updateStatus, 2000);
+    updateStatus();
   </script>
 </body>
 </html>
