@@ -9,9 +9,8 @@ export default function ScrollController() {
   const { locale } = useLanguage();
 
   useEffect(() => {
-    // 1. Scroll Progress & Sticky Header
+    // 1. Scroll Progress & Back-to-Top (Sticky/Liquid Glass Header is managed by PublicHeader)
     const progressBar = document.getElementById("scrollProgress");
-    const header = document.querySelector("header.site-header");
     const backTop = document.getElementById("backTop");
 
     let revealObserver: IntersectionObserver | null = null;
@@ -52,14 +51,6 @@ export default function ScrollController() {
       const progress = scrollable > 0 ? (window.scrollY / scrollable) * 100 : 0;
       if (progressBar) {
         progressBar.style.width = progress + "%";
-      }
-
-      if (header) {
-        if (window.scrollY > 60) {
-          header.classList.add("scrolled");
-        } else {
-          header.classList.remove("scrolled");
-        }
       }
 
       if (backTop) {
