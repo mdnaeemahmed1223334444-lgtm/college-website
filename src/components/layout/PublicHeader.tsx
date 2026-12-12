@@ -528,18 +528,20 @@ export default function PublicHeader({
       {/* ─── TOP BAR ─── */}
       <div ref={topbarRef} className="topbar">
         <div className="max-w-7xl mx-auto px-4 flex items-center justify-between gap-2">
-          <span className="font-medium text-xs truncate max-w-[60%] sm:max-w-none">
+          <span className="font-medium text-xs truncate">
             {pick(`Welcome to ${collegeName}`, `${collegeName}-এ স্বাগতম`)}
           </span>
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="hidden md:flex items-center gap-3 shrink-0">
             <span
-              className={`text-[#c5a46d] font-semibold text-xs hidden md:inline truncate max-w-[360px] ${
+              className={`text-[#c5a46d] font-semibold text-xs truncate max-w-[360px] ${
                 locale === "bn" ? "tracking-normal" : "tracking-wide"
               }`}
             >
               {motto}
             </span>
-            <LanguageSwitcher variant="topbar" />
+            <div className="hidden lg:block">
+              <LanguageSwitcher variant="topbar" />
+            </div>
           </div>
         </div>
       </div>
