@@ -3,7 +3,6 @@
 import Link from "next/link";
 import {
   AnimatedCounter,
-  CircularProgressRing,
   StaggerReveal,
 } from "@/components/student/motion/MotionPrimitives";
 import {
@@ -189,6 +188,7 @@ export default function TeacherDashboardClient({
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         {[
           {
+            key: "total-students",
             label: pick("Total Students", "মোট শিক্ষার্থী"),
             value: totalStudents,
             sub: pick(`${activeStudents} active enrolled`, `${activeStudents} জন সক্রিয় শিক্ষার্থী`),
@@ -196,6 +196,7 @@ export default function TeacherDashboardClient({
             spotlight: "rgba(16, 185, 129, 0.2)",
           },
           {
+            key: "present-today",
             label: pick("Present Today", "আজ উপস্থিত"),
             value: presentToday,
             sub: pick(`${lateToday} late check-ins`, `${lateToday} জন বিলম্বে উপস্থিত`),
@@ -203,6 +204,7 @@ export default function TeacherDashboardClient({
             spotlight: "rgba(20, 184, 166, 0.2)",
           },
           {
+            key: "campus-turnout",
             label: pick("Campus Turnout", "উপস্থিতির হার"),
             value: attendanceRate,
             suffix: "%",
@@ -211,6 +213,7 @@ export default function TeacherDashboardClient({
             spotlight: "rgba(197, 164, 109, 0.26)",
           },
           {
+            key: "active-notices",
             label: pick("Active Notices", "সক্রিয় নোটিশ"),
             value: noticeCount,
             sub: pick("Official announcements", "অফিসিয়াল ঘোষণাসমূহ"),
@@ -218,7 +221,7 @@ export default function TeacherDashboardClient({
             spotlight: "rgba(59, 130, 246, 0.18)",
           },
         ].map((kpi, idx) => (
-          <StaggerReveal key={kpi.label} delayMs={60 + idx * 55}>
+          <StaggerReveal key={kpi.key} delayMs={60 + idx * 55}>
             <SpotlightCard
               spotlightColor={kpi.spotlight}
               className="sp-card-interactive h-full rounded-2xl border border-emerald-900/10 bg-white/95 p-4 sm:p-5 shadow-2xs"
@@ -276,42 +279,14 @@ export default function TeacherDashboardClient({
           </div>
         </div>
 
-        <div className="lg:col-span-5 space-y-4">
-          {/* Today's Turnout Ring */}
-          <StaggerReveal
-            delayMs={260}
-            className="rounded-2xl border border-emerald-900/10 bg-white/95 p-5 shadow-2xs flex items-center gap-4"
-          >
-            <CircularProgressRing
-              percentage={attendanceRate}
-              size={84}
-              strokeWidth={8}
-              colorClass="text-emerald-600"
-              sublabel={pick("Today", "আজ")}
-            />
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-extrabold text-slate-900">
-                {pick("Campus Attendance Pulse", "আজকের ক্যাম্পাস উপস্থিতি")}
-              </p>
-              <p className="text-xs text-slate-500 mt-1">
-                {pick(
-                  `${presentToday} present and ${lateToday} late out of ${activeStudents} active students.`,
-                  `মোট ${activeStudents} জন সক্রিয় শিক্ষার্থীর মধ্যে ${presentToday} জন উপস্থিত এবং ${lateToday} জন বিলম্বে।`
-                )}
-              </p>
-              <Link
-                href="/teacher/students/attendance"
-                prefetch={false}
-                className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 hover:text-emerald-900 mt-2"
-              >
-                {pick("Inspect Records →", "বিস্তারিত রেকর্ড দেখুন →")}
-              </Link>
-            </div>
-          </StaggerReveal>
+        <div className="lg:col-span-5 space-y-3">
+          <h2 className="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-emerald-900/70">
+            {pick("Announcements", "ঘোষণাসমূহ")}
+          </h2>
 
           {/* Latest Notices */}
           <StaggerReveal
-            delayMs={320}
+            delayMs={240}
             className="rounded-2xl border border-emerald-900/10 bg-white/95 overflow-hidden shadow-2xs"
           >
             <div className="bg-emerald-50/60 border-b border-emerald-900/10 px-4 py-3 flex items-center justify-between">

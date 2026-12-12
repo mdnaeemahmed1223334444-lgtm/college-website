@@ -37,11 +37,23 @@ export default function TeacherStudentDirectory({
   const groupBadge = (group: StudyGroup) => {
     switch (group) {
       case "science":
-        return <span className="rounded-md bg-blue-100 px-2 py-0.5 text-xs font-semibold text-blue-800">Science</span>;
+        return (
+          <span className="inline-flex items-center whitespace-nowrap rounded-md bg-blue-100 px-2 py-0.5 text-[11px] font-semibold text-blue-800">
+            Science
+          </span>
+        );
       case "business_studies":
-        return <span className="rounded-md bg-purple-100 px-2 py-0.5 text-xs font-semibold text-purple-800">Business Studies</span>;
+        return (
+          <span className="inline-flex items-center whitespace-nowrap rounded-md bg-purple-100 px-2 py-0.5 text-[11px] font-semibold text-purple-800">
+            Business Studies
+          </span>
+        );
       case "humanities":
-        return <span className="rounded-md bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">Humanities</span>;
+        return (
+          <span className="inline-flex items-center whitespace-nowrap rounded-md bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
+            Humanities
+          </span>
+        );
     }
   };
 
@@ -130,17 +142,93 @@ export default function TeacherStudentDirectory({
 
       {/* Student List Cards & Table */}
       <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xs">
-        <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-gray-200 text-left text-xs">
+        {/* Mobile Card Stack (< md) */}
+        <div className="block md:hidden divide-y divide-gray-100">
+          {filtered.length === 0 ? (
+            <div className="px-6 py-12 text-center text-gray-400">
+              <div className="text-2xl mb-2">🎓</div>
+              <p className="font-semibold text-gray-600 text-xs">
+                No students found matching your search.
+              </p>
+            </div>
+          ) : (
+            filtered.map((s) => (
+              <div key={s.id} className="p-4 space-y-3 hover:bg-blue-50/30 transition-colors">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full border border-gray-200 bg-gray-100 shadow-xs">
+                      {s.photo_url ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={s.photo_url} alt={s.full_name} className="h-full w-full object-cover" />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center bg-blue-100 font-bold text-blue-700 text-sm">
+                          {s.full_name.charAt(0)}
+                        </div>
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="font-bold text-sm text-gray-900 truncate">{s.full_name}</div>
+                      {s.bangla_name && (
+                        <div className="text-[11px] text-gray-500 truncate">{s.bangla_name}</div>
+                      )}
+                      <div className="flex items-center gap-2 mt-0.5 text-[11px]">
+                        <span className="font-mono font-semibold text-blue-600">{s.student_code}</span>
+                        <span className="text-gray-300">•</span>
+                        <span className="font-bold text-gray-800">Roll #{s.roll}</span>
+                      </div>
+                    </div>
+                  </div>
+                  {s.blood_group && (
+                    <span className="shrink-0 inline-flex items-center whitespace-nowrap rounded bg-red-50 border border-red-200 px-2 py-0.5 font-bold text-red-700 text-[11px]">
+                      {s.blood_group}
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-600">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-semibold text-gray-800">{s.batch_name}</span>
+                    {groupBadge(s.study_group)}
+                  </div>
+                  {s.phone && <span className="font-mono text-gray-700">{s.phone}</span>}
+                </div>
+
+                <div className="flex items-center justify-between gap-3 pt-2 border-t border-gray-100">
+                  <div className="text-[11px] text-gray-500 min-w-0 truncate">
+                    {s.guardian_name ? (
+                      <>
+                        <span className="font-semibold text-gray-700">{s.guardian_name}</span>{" "}
+                        <span>({s.guardian_phone || "—"})</span>
+                      </>
+                    ) : (
+                      <span className="italic text-gray-400">No guardian listed</span>
+                    )}
+                  </div>
+                  <Link
+                    href={`/teacher/students/${s.id}`}
+                    className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg bg-blue-50 border border-blue-200 px-3 py-1.5 text-xs font-bold text-blue-700 hover:bg-blue-100 hover:border-blue-300 active:scale-95 transition shadow-2xs"
+                  >
+                    <span>View Profile</span>
+                    <span aria-hidden="true">→</span>
+                  </Link>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+
+        {/* Desktop Table (>= md) */}
+        <div className="hidden md:block overflow-x-auto">
+          <table className="w-full min-w-[820px] divide-y divide-gray-200 text-left text-xs">
             <thead className="bg-gray-50 text-gray-600 font-bold uppercase tracking-wider text-[11px]">
               <tr>
-                <th className="px-4 py-3.5">Student</th>
-                <th className="px-4 py-3.5">Roll No</th>
-                <th className="px-4 py-3.5">Batch & Stream</th>
-                <th className="px-4 py-3.5">Contact Phone</th>
-                <th className="px-4 py-3.5">Guardian Contact</th>
-                <th className="px-4 py-3.5">Blood Group</th>
-                <th className="px-4 py-3.5 text-right">Profile</th>
+                <th className="px-4 py-3.5 whitespace-nowrap">Student</th>
+                <th className="px-4 py-3.5 whitespace-nowrap">Roll No</th>
+                <th className="px-4 py-3.5 whitespace-nowrap">Batch &amp; Stream</th>
+                <th className="px-4 py-3.5 whitespace-nowrap">Contact Phone</th>
+                <th className="px-4 py-3.5 whitespace-nowrap">Guardian Contact</th>
+                <th className="px-4 py-3.5 whitespace-nowrap text-center">Blood Group</th>
+                <th className="px-4 py-3.5 whitespace-nowrap text-right">Profile</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 bg-white">
@@ -154,7 +242,7 @@ export default function TeacherStudentDirectory({
               ) : (
                 filtered.map((s) => (
                   <tr key={s.id} className="hover:bg-blue-50/40 transition-colors">
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-3.5 min-w-[190px]">
                       <div className="flex items-center gap-3">
                         <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full border border-gray-200 bg-gray-100 shadow-xs">
                           {s.photo_url ? (
@@ -166,34 +254,34 @@ export default function TeacherStudentDirectory({
                             </div>
                           )}
                         </div>
-                        <div>
-                          <div className="font-bold text-gray-900">{s.full_name}</div>
+                        <div className="min-w-0">
+                          <div className="font-bold text-gray-900 leading-snug">{s.full_name}</div>
                           {s.bangla_name && (
-                            <div className="text-[11px] text-gray-500">{s.bangla_name}</div>
+                            <div className="text-[11px] text-gray-500 leading-snug">{s.bangla_name}</div>
                           )}
                           <div className="font-mono text-[10px] text-blue-600">{s.student_code}</div>
                         </div>
                       </div>
                     </td>
 
-                    <td className="px-4 py-3 font-bold text-gray-900">
+                    <td className="px-4 py-3.5 font-bold text-gray-900 whitespace-nowrap">
                       #{s.roll}
                     </td>
 
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-3.5 whitespace-nowrap">
                       <div className="font-semibold text-gray-800">{s.batch_name}</div>
-                      <div className="mt-0.5">{groupBadge(s.study_group)}</div>
+                      <div className="mt-1">{groupBadge(s.study_group)}</div>
                     </td>
 
-                    <td className="px-4 py-3 text-gray-800 font-medium">
+                    <td className="px-4 py-3.5 text-gray-800 font-medium font-mono whitespace-nowrap">
                       {s.phone || "—"}
                     </td>
 
-                    <td className="px-4 py-3 text-gray-700">
+                    <td className="px-4 py-3.5 text-gray-700 min-w-[175px]">
                       {s.guardian_name ? (
                         <div>
-                          <div className="font-semibold text-gray-900">{s.guardian_name}</div>
-                          <div className="text-[11px] text-gray-500">
+                          <div className="font-semibold text-gray-900 leading-snug">{s.guardian_name}</div>
+                          <div className="text-[11px] text-gray-500 whitespace-nowrap mt-0.5">
                             {s.guardian_relation || "Guardian"}: {s.guardian_phone || "—"}
                           </div>
                         </div>
@@ -202,9 +290,9 @@ export default function TeacherStudentDirectory({
                       )}
                     </td>
 
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-3.5 text-center whitespace-nowrap">
                       {s.blood_group ? (
-                        <span className="rounded bg-red-50 border border-red-200 px-2 py-0.5 font-bold text-red-700 text-[11px]">
+                        <span className="inline-flex items-center justify-center whitespace-nowrap rounded bg-red-50 border border-red-200 px-2 py-0.5 font-bold text-red-700 text-[11px]">
                           {s.blood_group}
                         </span>
                       ) : (
@@ -212,12 +300,13 @@ export default function TeacherStudentDirectory({
                       )}
                     </td>
 
-                    <td className="px-4 py-3 text-right">
+                    <td className="px-4 py-3.5 text-right whitespace-nowrap">
                       <Link
                         href={`/teacher/students/${s.id}`}
-                        className="rounded-lg bg-blue-50 border border-blue-200 px-3 py-1.5 font-bold text-blue-700 hover:bg-blue-100 transition shadow-2xs"
+                        className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg bg-blue-50 border border-blue-200 px-3 py-1.5 text-xs font-bold text-blue-700 hover:bg-blue-100 hover:border-blue-300 active:scale-95 transition shadow-2xs"
                       >
-                        View Profile →
+                        <span>View Profile</span>
+                        <span aria-hidden="true">→</span>
                       </Link>
                     </td>
                   </tr>

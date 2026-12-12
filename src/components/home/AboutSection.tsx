@@ -89,8 +89,8 @@ export default async function AboutSection() {
           </p>
 
           <div className="grid grid-cols-2 gap-4 mb-9 about-points">
-            {points.map((point) => (
-              <div key={point} className="about-point">
+            {points.map((point, idx) => (
+              <div key={idx} className="about-point">
                 <span>✦</span>
                 <span>{point}</span>
               </div>

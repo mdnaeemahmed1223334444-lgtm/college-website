@@ -9,7 +9,7 @@ import {
   StaggerReveal,
 } from "@/components/student/motion/MotionPrimitives";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
-import { localizeAttendanceStatus } from "@/lib/i18n/translations";
+import { localizeAttendanceStatus, localizeDayName } from "@/lib/i18n/translations";
 
 export interface AttendanceRecordItem {
   id: string;
@@ -128,34 +128,40 @@ export default function StudentAttendanceClient({
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
           {
+            key: "present",
             label: localizeAttendanceStatus(locale, "present"),
             value: attendance.presentDays,
             sub: pick("Days", "দিন"),
             style: "border-emerald-200/80 bg-gradient-to-br from-emerald-50 to-white text-emerald-900",
           },
           {
-            label: "Late",
+            key: "late",
+            label: localizeAttendanceStatus(locale, "late"),
             value: attendance.lateDays,
-            sub: "Days",
+            sub: pick("Days", "দিন"),
             style: "border-amber-200/80 bg-gradient-to-br from-amber-50 to-white text-amber-900",
           },
           {
-            label: "Absent",
+            key: "absent",
+            label: localizeAttendanceStatus(locale, "absent"),
             value: attendance.absentDays,
-            sub: "Days",
+            sub: pick("Days", "দিন"),
             style: "border-rose-200/80 bg-gradient-to-br from-rose-50 to-white text-rose-900",
           },
           {
-            label: "Rate",
+            key: "rate",
+            label: pick("Rate", "উপস্থিতির হার"),
             value: attendance.percentage,
             suffix: "%",
-            sub: isEligible ? "Exam Eligible" : "Below 75%",
+            sub: isEligible
+              ? pick("Exam Eligible", "পরীক্ষার যোগ্য")
+              : pick("Below 75%", "৭৫%-এর নিচে"),
             style: isEligible
               ? "border-blue-200/80 bg-gradient-to-br from-blue-50 to-white text-blue-900"
               : "border-red-200 bg-gradient-to-br from-red-50 to-white text-red-900",
           },
         ].map((card, i) => (
-          <StaggerReveal key={card.label} delayMs={60 + i * 55}>
+          <StaggerReveal key={card.key} delayMs={60 + i * 55}>
             <div className={`sp-card-interactive rounded-2xl border p-4 shadow-2xs ${card.style}`}>
               <div className="text-[11px] font-bold uppercase tracking-wider opacity-75">
                 {card.label}
@@ -179,11 +185,16 @@ export default function StudentAttendanceClient({
           size={86}
           strokeWidth={8}
           colorClass={isEligible ? "text-emerald-500" : "text-rose-500"}
-          sublabel="Score"
+          sublabel={pick("Score", "হার")}
         />
         <div className="flex-1 min-w-0 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
-            <span className="text-slate-700">Attendance Rate vs. 75% Exam Requirement</span>
+            <span className="text-slate-700">
+              {pick(
+                "Attendance Rate vs. 75% Exam Requirement",
+                "উপস্থিতির হার বনাম ৭৫% পরীক্ষার আবশ্যকতা"
+              )}
+            </span>
             <span
               className={`rounded-full px-2.5 py-0.5 ${
                 isEligible
@@ -191,7 +202,8 @@ export default function StudentAttendanceClient({
                   : "bg-rose-50 text-rose-700 border border-rose-200"
               }`}
             >
-              {attendance.percentage}% {isEligible ? "• Eligible" : "• Low"}
+              {attendance.percentage}%{" "}
+              {isEligible ? pick("• Eligible", "• যোগ্য") : pick("• Low", "• কম")}
             </span>
           </div>
           <AnimatedProgressBar
@@ -204,7 +216,8 @@ export default function StudentAttendanceClient({
             }
           />
           <p className="text-[11px] text-slate-500">
-            Total College Days Recorded: <strong className="text-slate-800">{attendance.totalDays}</strong>
+            {pick("Total College Days Recorded:", "মোট নথিভুক্ত কলেজ দিবস:")}{" "}
+            <strong className="text-slate-800">{attendance.totalDays}</strong>
           </p>
         </div>
       </StaggerReveal>
@@ -216,13 +229,17 @@ export default function StudentAttendanceClient({
       >
         <span className="text-xl shrink-0">🪪</span>
         <div className="leading-relaxed">
-          <span className="font-extrabold">Automated Campus Gate Attendance:</span> Tap your college
-          ID card at Gate 01 to record attendance. All times are displayed in Bangladesh Standard
-          Time (UTC+6, 12-hour format).
+          <span className="font-extrabold">
+            {pick("Automated Campus Gate Attendance:", "স্বয়ংক্রিয় ক্যাম্পাস গেট উপস্থিতি:")}
+          </span>{" "}
+          {pick(
+            "Tap your college ID card at Gate 01 to record attendance. All times are displayed in Bangladesh Standard Time (UTC+6, 12-hour format).",
+            "উপস্থিতি নথিভুক্ত করতে গেট ০১-এ আপনার কলেজ আইডি কার্ড স্ক্যান করুন। সকল সময় বাংলাদেশ স্ট্যান্ডার্ড সময় (UTC+6, ১২-ঘণ্টা ফরম্যাট) অনুযায়ী দেখানো হয়েছে।"
+          )}
           {rfidCardId && (
             <>
               {" "}
-              Your card ID:{" "}
+              {pick("Your card ID:", "আপনার কার্ড আইডি:")}{" "}
               <code className="font-mono font-bold bg-white/80 px-1.5 py-0.5 rounded border border-indigo-200">
                 {rfidCardId}
               </code>
@@ -240,9 +257,14 @@ export default function StudentAttendanceClient({
         <div className="p-3.5 sm:p-4 border-b border-slate-200/80 bg-slate-50/80 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
             <h3 className="font-extrabold text-sm text-slate-900">
-              Attendance History ({filteredRecords.length} records)
+              {pick(
+                `Attendance History (${filteredRecords.length} records)`,
+                `উপস্থিতির ইতিহাস (${filteredRecords.length}টি রেকর্ড)`
+              )}
             </h3>
-            <p className="text-[11px] text-slate-500">Filter by status below</p>
+            <p className="text-[11px] text-slate-500">
+              {pick("Filter by status below", "নিচে অবস্থা অনুযায়ী ফিল্টার করুন")}
+            </p>
           </div>
 
           <div
@@ -259,13 +281,13 @@ export default function StudentAttendanceClient({
                   role="tab"
                   aria-selected={active}
                   onClick={() => setFilter(f)}
-                  className={`rounded-xl px-3 py-1.5 text-xs font-bold capitalize transition-all active:scale-95 cursor-pointer whitespace-nowrap ${
+                  className={`rounded-xl px-3 py-1.5 text-xs font-bold transition-all active:scale-95 cursor-pointer whitespace-nowrap ${
                     active
                       ? "bg-[#101f32] text-white shadow-xs"
                       : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-100"
                   }`}
                 >
-                  {f}
+                  {f === "all" ? pick("All", "সকল") : localizeAttendanceStatus(locale, f)}
                 </button>
               );
             })}
@@ -277,7 +299,12 @@ export default function StudentAttendanceClient({
           <div className="block sm:hidden divide-y divide-slate-100">
             {filteredRecords.length === 0 ? (
               <div className="px-4 py-8 text-center text-xs text-slate-500">
-                No {filter === "all" ? "" : filter} attendance records found.
+                {filter === "all"
+                  ? pick("No attendance records found.", "কোনো উপস্থিতির রেকর্ড পাওয়া যায়নি।")
+                  : pick(
+                      `No ${filter} attendance records found.`,
+                      `কোনো ${localizeAttendanceStatus(locale, filter)} উপস্থিতির রেকর্ড পাওয়া যায়নি।`
+                    )}
               </div>
             ) : (
               filteredRecords.map((r) => (
@@ -288,23 +315,23 @@ export default function StudentAttendanceClient({
                         {r.dateLabel}
                       </span>
                       <span className="text-[11px] text-slate-500 font-medium truncate">
-                        ({r.dayOfWeek})
+                        ({localizeDayName(locale, r.dayOfWeek)})
                       </span>
                     </div>
                     <span
-                      className={`shrink-0 inline-flex items-center rounded-full border px-2.5 py-0.5 text-[10px] font-extrabold uppercase ${
+                      className={`shrink-0 inline-flex items-center rounded-full border px-2.5 py-0.5 text-[10px] font-extrabold ${
                         statusColor[r.status] || "bg-slate-100 text-slate-700 border-slate-200"
                       }`}
                     >
-                      {r.status}
+                      {localizeAttendanceStatus(locale, r.status)}
                     </span>
                   </div>
                   <div className="flex items-center justify-between text-xs text-slate-600 font-mono">
                     <span>
-                      🟢 In: <strong className="text-slate-900">{r.inTime}</strong>
+                      🟢 {pick("In:", "প্রবেশ:")} <strong className="text-slate-900">{r.inTime}</strong>
                     </span>
                     <span>
-                      🔴 Out: <strong className="text-slate-900">{r.outTime}</strong>
+                      🔴 {pick("Out:", "প্রস্থান:")} <strong className="text-slate-900">{r.outTime}</strong>
                     </span>
                   </div>
                 </div>
@@ -317,35 +344,40 @@ export default function StudentAttendanceClient({
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 text-slate-500 font-bold uppercase tracking-wider border-b border-slate-200">
                 <tr>
-                  <th className="px-4 py-3">Date</th>
-                  <th className="px-4 py-3">Day</th>
-                  <th className="px-4 py-3">Check-In Time</th>
-                  <th className="px-4 py-3">Check-Out</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3">Gate</th>
+                  <th className="px-4 py-3">{pick("Date", "তারিখ")}</th>
+                  <th className="px-4 py-3">{pick("Day", "বার")}</th>
+                  <th className="px-4 py-3">{pick("Check-In Time", "প্রবেশের সময়")}</th>
+                  <th className="px-4 py-3">{pick("Check-Out", "প্রস্থান")}</th>
+                  <th className="px-4 py-3">{pick("Status", "অবস্থা")}</th>
+                  <th className="px-4 py-3">{pick("Gate", "গেট")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-slate-700">
                 {filteredRecords.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="px-4 py-8 text-center text-slate-500">
-                      No {filter === "all" ? "" : filter} attendance records found.
+                      {filter === "all"
+                        ? pick("No attendance records found.", "কোনো উপস্থিতির রেকর্ড পাওয়া যায়নি।")
+                        : pick(
+                            `No ${filter} attendance records found.`,
+                            `কোনো ${localizeAttendanceStatus(locale, filter)} উপস্থিতির রেকর্ড পাওয়া যায়নি।`
+                          )}
                     </td>
                   </tr>
                 ) : (
                   filteredRecords.map((r) => (
                     <tr key={r.id} className="hover:bg-blue-50/35 transition-colors">
                       <td className="px-4 py-3 font-mono font-bold text-slate-900">{r.dateLabel}</td>
-                      <td className="px-4 py-3 text-slate-600">{r.dayOfWeek}</td>
+                      <td className="px-4 py-3 text-slate-600">{localizeDayName(locale, r.dayOfWeek)}</td>
                       <td className="px-4 py-3 font-mono text-slate-800">{r.inTime}</td>
                       <td className="px-4 py-3 font-mono text-slate-500">{r.outTime}</td>
                       <td className="px-4 py-3">
                         <span
-                          className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-bold uppercase ${
+                          className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-bold ${
                             statusColor[r.status] || "bg-slate-100 text-slate-700 border-slate-200"
                           }`}
                         >
-                          {r.status}
+                          {localizeAttendanceStatus(locale, r.status)}
                         </span>
                       </td>
                       <td className="px-4 py-3 font-mono text-xs text-slate-400">{r.deviceId}</td>

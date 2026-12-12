@@ -2,13 +2,18 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { getAuthenticatedStudent } from "@/features/students/auth";
 import { privateAdmin } from "@/lib/supabase/private-server";
+import { getServerLocale } from "@/lib/i18n/server";
+import { pick } from "@/lib/i18n/translations";
 
 export const metadata = {
   title: "Exam Schedule | Student Portal",
 };
 
 export default async function ExamSchedulePage() {
-  const student = await getAuthenticatedStudent();
+  const [student, locale] = await Promise.all([
+    getAuthenticatedStudent(),
+    getServerLocale(),
+  ]);
   if (!student) redirect("/student/login");
 
   let exams: any[] = [];
@@ -65,10 +70,19 @@ export default async function ExamSchedulePage() {
     const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
     const targetStart = new Date(target.getFullYear(), target.getMonth(), target.getDate()).getTime();
     const diff = Math.round((targetStart - todayStart) / (1000 * 60 * 60 * 24));
-    if (diff === 0) return { text: "Today", style: "bg-rose-100 text-rose-800 border-rose-200" };
-    if (diff === 1) return { text: "Tomorrow", style: "bg-amber-100 text-amber-800 border-amber-200" };
-    if (diff > 1) return { text: `In ${diff}d`, style: "bg-indigo-50 text-indigo-800 border-indigo-200" };
-    return { text: "Past", style: "bg-slate-100 text-slate-600 border-slate-200" };
+    if (diff === 0)
+      return { text: pick(locale, "Today", "আজ"), style: "bg-rose-100 text-rose-800 border-rose-200" };
+    if (diff === 1)
+      return {
+        text: pick(locale, "Tomorrow", "আগামীকাল"),
+        style: "bg-amber-100 text-amber-800 border-amber-200",
+      };
+    if (diff > 1)
+      return {
+        text: pick(locale, `In ${diff}d`, `${diff} দিন বাকি`),
+        style: "bg-indigo-50 text-indigo-800 border-indigo-200",
+      };
+    return { text: pick(locale, "Past", "সম্পন্ন"), style: "bg-slate-100 text-slate-600 border-slate-200" };
   };
 
   return (
@@ -77,17 +91,18 @@ export default async function ExamSchedulePage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h2 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900">
-            Exam Schedule
+            {pick(locale, "Exam Schedule", "পরীক্ষার সময়সূচী")}
           </h2>
           <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-            Upcoming examinations for <strong>{student.batch_name}</strong>
+            {pick(locale, "Upcoming examinations for", "আসন্ন পরীক্ষাসমূহ:")}{" "}
+            <strong>{student.batch_name}</strong>
           </p>
         </div>
         <Link
           href="/student/dashboard"
           className="inline-flex items-center justify-center h-10 sm:h-9 rounded-xl border border-slate-300 bg-white px-4 text-xs font-bold text-slate-700 hover:bg-slate-50 shadow-2xs self-start active:scale-95 transition"
         >
-          ← Back to Dashboard
+          {pick(locale, "← Back to Dashboard", "← ড্যাশবোর্ডে ফিরে যান")}
         </Link>
       </div>
 
@@ -95,10 +110,14 @@ export default async function ExamSchedulePage() {
         <div className="rounded-2xl border border-slate-200 bg-white p-8 sm:p-12 text-center shadow-2xs">
           <p className="text-5xl mb-3">📝</p>
           <p className="text-base sm:text-lg font-extrabold text-slate-900">
-            No Exam Schedule Published
+            {pick(locale, "No Exam Schedule Published", "কোনো পরীক্ষার সময়সূচী প্রকাশিত হয়নি")}
           </p>
           <p className="text-xs sm:text-sm text-slate-500 mt-1.5 max-w-md mx-auto">
-            Exam schedules will appear here automatically once published by the examination office.
+            {pick(
+              locale,
+              "Exam schedules will appear here automatically once published by the examination office.",
+              "পরীক্ষা নিয়ন্ত্রক শাখা সময়সূচী প্রকাশ করলে তা স্বয়ংক্রিয়ভাবে এখানে দেখা যাবে।"
+            )}
           </p>
         </div>
       ) : (
@@ -112,7 +131,11 @@ export default async function ExamSchedulePage() {
               <div className="profile-hero-sheen bg-gradient-to-r from-[#101f32] via-[#1b365d] to-indigo-800 px-4 sm:px-5 py-3.5 flex items-center justify-between gap-2">
                 <h3 className="text-sm font-extrabold text-white truncate">{examName}</h3>
                 <span className="shrink-0 rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-bold text-blue-100">
-                  {records.length} Paper{records.length === 1 ? "" : "s"}
+                  {pick(
+                    locale,
+                    `${records.length} Paper${records.length === 1 ? "" : "s"}`,
+                    `${records.length}টি পরীক্ষা`
+                  )}
                 </span>
               </div>
 
@@ -141,7 +164,11 @@ export default async function ExamSchedulePage() {
                         <span className="font-mono">
                           ⏰ {r.start_time?.slice(0, 5)} – {r.end_time?.slice(0, 5)}
                         </span>
-                        {r.room && <span>🏫 Room {r.room}</span>}
+                        {r.room && (
+                          <span>
+                            🏫 {pick(locale, "Room", "কক্ষ")} {r.room}
+                          </span>
+                        )}
                       </div>
                       {r.instructions && (
                         <p className="text-xs text-slate-500 bg-slate-50 rounded-lg px-2.5 py-1.5 border border-slate-100">
@@ -158,11 +185,11 @@ export default async function ExamSchedulePage() {
                 <table className="w-full text-left text-xs">
                   <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase tracking-wider font-bold">
                     <tr>
-                      <th className="px-4 py-3">Date</th>
-                      <th className="px-4 py-3">Subject</th>
-                      <th className="px-4 py-3">Time</th>
-                      <th className="px-4 py-3">Room</th>
-                      <th className="px-4 py-3">Instructions</th>
+                      <th className="px-4 py-3">{pick(locale, "Date", "তারিখ")}</th>
+                      <th className="px-4 py-3">{pick(locale, "Subject", "বিষয়")}</th>
+                      <th className="px-4 py-3">{pick(locale, "Time", "সময়")}</th>
+                      <th className="px-4 py-3">{pick(locale, "Room", "কক্ষ")}</th>
+                      <th className="px-4 py-3">{pick(locale, "Instructions", "নির্দেশনা")}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">

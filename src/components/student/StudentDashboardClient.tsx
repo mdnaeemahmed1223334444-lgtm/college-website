@@ -365,6 +365,7 @@ export default function StudentDashboardClient({
           <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5 lg:grid-cols-4">
             {[
               {
+                key: "present",
                 label: pick("Present", "উপস্থিত"),
                 value: attendance.presentDays,
                 unit: pick("Days", "দিন"),
@@ -373,6 +374,7 @@ export default function StudentDashboardClient({
                 color: "border-emerald-200/80 bg-white/95 text-emerald-950",
               },
               {
+                key: "late",
                 label: pick("Late", "বিলম্বে উপস্থিত"),
                 value: attendance.lateDays,
                 unit: pick("Days", "দিন"),
@@ -381,6 +383,7 @@ export default function StudentDashboardClient({
                 color: "border-amber-200/80 bg-white/95 text-amber-950",
               },
               {
+                key: "absent",
                 label: pick("Absent", "অনুপস্থিত"),
                 value: attendance.absentDays,
                 unit: pick("Days", "দিন"),
@@ -389,6 +392,7 @@ export default function StudentDashboardClient({
                 color: "border-rose-200/80 bg-white/95 text-rose-950",
               },
               {
+                key: "rate",
                 label: pick("Attendance Rate", "উপস্থিতির হার"),
                 value: attendance.percentage,
                 unit: "%",
@@ -399,7 +403,7 @@ export default function StudentDashboardClient({
                   : "border-red-200 bg-white/95 text-red-950",
               },
             ].map((stat, idx) => (
-              <StaggerReveal key={stat.label} delayMs={140 + idx * 60}>
+              <StaggerReveal key={stat.key} delayMs={140 + idx * 60}>
                 <SpotlightCard
                   spotlightColor={stat.spotlight}
                   className={`sp-card-interactive rounded-2xl border p-3.5 sm:p-5 shadow-2xs ${stat.color}`}
@@ -912,7 +916,7 @@ export default function StudentDashboardClient({
             <div className="p-5 overflow-y-auto space-y-4">
               {selectedNotice.publishedAt && (
                 <p className="text-xs font-semibold text-slate-400">
-                  Published:{" "}
+                  {pick("Published:", "প্রকাশিত:")}{" "}
                   {new Date(selectedNotice.publishedAt).toLocaleDateString("en-GB", {
                     day: "2-digit",
                     month: "long",
@@ -928,7 +932,10 @@ export default function StudentDashboardClient({
                 />
               ) : (
                 <p className="text-sm text-slate-600">
-                  Open the Notices page for full official details.
+                  {pick(
+                    "Open the Notices page for full official details.",
+                    "সম্পূর্ণ অফিসিয়াল বিবরণের জন্য নোটিশ পেজ দেখুন।"
+                  )}
                 </p>
               )}
 

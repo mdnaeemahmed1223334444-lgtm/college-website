@@ -10,6 +10,7 @@ import {
   DecryptedText,
   SpotlightCard,
 } from "@/components/ui/reactbits";
+import { useLanguage } from "@/lib/i18n/LanguageProvider";
 
 export interface StudentProfileData {
   id: string;
@@ -68,12 +69,12 @@ const studyGroupLabel: Record<string, string> = {
   humanities: "Humanities",
 };
 
-const TABS: { id: ProfileTab; label: string; icon: string }[] = [
-  { id: "overview", label: "Overview", icon: "✨" },
-  { id: "academic", label: "Academic", icon: "🎓" },
-  { id: "results", label: "Results", icon: "🏆" },
-  { id: "personal", label: "Personal & Family", icon: "👤" },
-  { id: "security", label: "Security", icon: "🔒" },
+const TABS: { id: ProfileTab; label: string; labelBn: string; icon: string }[] = [
+  { id: "overview", label: "Overview", labelBn: "এক নজরে", icon: "✨" },
+  { id: "academic", label: "Academic", labelBn: "একাডেমিক", icon: "🎓" },
+  { id: "results", label: "Results", labelBn: "ফলাফল", icon: "🏆" },
+  { id: "personal", label: "Personal & Family", labelBn: "ব্যক্তিগত ও পরিবার", icon: "👤" },
+  { id: "security", label: "Security", labelBn: "নিরাপত্তা", icon: "🔒" },
 ];
 
 function formatDateGB(val?: string | null): string | undefined {
@@ -175,6 +176,7 @@ function ProfileCard({
 const initialPwdState: StudentAuthFeedback = {};
 
 function PasswordSecurityForm() {
+  const { pick } = useLanguage();
   const [state, formAction, isPending] = useActionState(
     studentChangePasswordAction,
     initialPwdState
@@ -224,7 +226,7 @@ function PasswordSecurityForm() {
           htmlFor="current_password"
           className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5"
         >
-          Current Password
+          {pick("Current Password", "বর্তমান পাসওয়ার্ড")}
         </label>
         <div className="relative">
           <input
@@ -233,7 +235,7 @@ function PasswordSecurityForm() {
             type={showCurrent ? "text" : "password"}
             autoComplete="current-password"
             required
-            placeholder="Enter current password"
+            placeholder={pick("Enter current password", "বর্তমান পাসওয়ার্ড লিখুন")}
             className="w-full h-11 rounded-xl border border-slate-300 bg-white pl-3.5 pr-11 text-base sm:text-sm text-slate-900 placeholder-slate-400 transition"
           />
           <button
@@ -253,7 +255,7 @@ function PasswordSecurityForm() {
             htmlFor="new_password"
             className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5"
           >
-            New Password
+            {pick("New Password", "নতুন পাসওয়ার্ড")}
           </label>
           <div className="relative">
             <input
@@ -265,7 +267,7 @@ function PasswordSecurityForm() {
               minLength={6}
               value={newPwd}
               onChange={(e) => setNewPwd(e.target.value)}
-              placeholder="At least 6 characters"
+              placeholder={pick("At least 6 characters", "কমপক্ষে ৬ অক্ষরের পাসওয়ার্ড")}
               className="w-full h-11 rounded-xl border border-slate-300 bg-white pl-3.5 pr-11 text-base sm:text-sm text-slate-900 placeholder-slate-400 transition"
             />
             <button
@@ -297,7 +299,7 @@ function PasswordSecurityForm() {
             htmlFor="confirm_password"
             className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5"
           >
-            Confirm New Password
+            {pick("Confirm New Password", "নতুন পাসওয়ার্ড নিশ্চিত করুন")}
           </label>
           <input
             id="confirm_password"
@@ -306,7 +308,7 @@ function PasswordSecurityForm() {
             autoComplete="new-password"
             required
             minLength={6}
-            placeholder="Re-enter new password"
+            placeholder={pick("Re-enter new password", "পুনরায় নতুন পাসওয়ার্ড লিখুন")}
             className="w-full h-11 rounded-xl border border-slate-300 bg-white px-3.5 text-base sm:text-sm text-slate-900 placeholder-slate-400 transition"
           />
         </div>
@@ -314,14 +316,19 @@ function PasswordSecurityForm() {
 
       <div className="pt-1 flex items-center justify-between gap-3 flex-wrap">
         <p className="text-xs text-slate-500">
-          Keep your password private to protect your academic records.
+          {pick(
+            "Keep your password private to protect your academic records.",
+            "আপনার একাডেমিক তথ্য সুরক্ষিত রাখতে পাসওয়ার্ড গোপন রাখুন।"
+          )}
         </p>
         <button
           type="submit"
           disabled={isPending}
           className="inline-flex items-center justify-center gap-2 h-11 px-5 rounded-xl bg-gradient-to-r from-[#101f32] via-[#1b365d] to-blue-800 text-xs sm:text-sm font-bold text-white shadow-sm hover:shadow-md hover:opacity-95 active:scale-[0.98] disabled:opacity-60 transition-all cursor-pointer"
         >
-          {isPending ? "Updating..." : "Update Password"}
+          {isPending
+            ? pick("Updating...", "হালনাগাদ হচ্ছে...")
+            : pick("Update Password", "পাসওয়ার্ড পরিবর্তন করুন")}
         </button>
       </div>
     </form>
@@ -332,6 +339,7 @@ export default function StudentProfileClient({
   student,
   examSummaries,
 }: StudentProfileClientProps) {
+  const { isBn, pick } = useLanguage();
   const [activeTab, setActiveTab] = useState<ProfileTab>("overview");
   const [toast, setToast] = useState<string | null>(null);
   const [photoModalOpen, setPhotoModalOpen] = useState(false);
@@ -637,7 +645,7 @@ export default function StudentProfileClient({
         <div className="relative z-10 mt-5 pt-4 border-t border-white/15 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex-1 max-w-xs">
             <div className="flex items-center justify-between text-[11px] font-bold text-blue-100/90 mb-1.5">
-              <span>Profile Completeness</span>
+              <span>{pick("Profile Completeness", "প্রোফাইল সম্পূর্ণতা")}</span>
               <span className="font-mono text-[#dfc89f]">{completeness}%</span>
             </div>
             <div className="h-1.5 w-full rounded-full bg-white/15 overflow-hidden">
@@ -655,7 +663,7 @@ export default function StudentProfileClient({
               className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-white text-[#101f32] text-xs font-extrabold shadow-xs hover:bg-blue-50 active:scale-95 transition-all"
             >
               <span>🪪</span>
-              <span>Digital ID Card</span>
+              <span>{pick("Digital ID Card", "ডিজিটাল আইডি কার্ড")}</span>
             </Link>
             <Link
               href="/student/attendance"
@@ -663,7 +671,7 @@ export default function StudentProfileClient({
               className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold ring-1 ring-white/20 active:scale-95 transition-all"
             >
               <span>📊</span>
-              <span>Attendance</span>
+              <span>{pick("Attendance", "উপস্থিতি")}</span>
             </Link>
           </div>
         </div>
@@ -692,7 +700,7 @@ export default function StudentProfileClient({
               }`}
             >
               <span className="text-sm leading-none">{tab.icon}</span>
-              <span>{tab.label}</span>
+              <span>{isBn ? tab.labelBn : tab.label}</span>
               {tab.id === "results" && examSummaries.length > 0 && (
                 <span
                   className={`ml-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-extrabold ${
@@ -770,7 +778,11 @@ export default function StudentProfileClient({
         )}
 
         {activeTab === "security" && (
-          <ProfileCard title="Account Security & Password" icon="🔒" delayMs={30}>
+          <ProfileCard
+            title={pick("Account Security & Password", "অ্যাকাউন্ট নিরাপত্তা ও পাসওয়ার্ড")}
+            icon="🔒"
+            delayMs={30}
+          >
             <PasswordSecurityForm />
           </ProfileCard>
         )}

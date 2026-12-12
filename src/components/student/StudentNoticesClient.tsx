@@ -139,12 +139,20 @@ export default function StudentNoticesClient({ notices }: { notices: StudentNoti
         >
           <p className="text-4xl mb-3">📢</p>
           <p className="font-bold text-slate-900">
-            {notices.length === 0 ? "No notices published yet" : "No matching notices found"}
+            {notices.length === 0
+              ? pick("No notices published yet", "এখনো কোনো নোটিশ প্রকাশিত হয়নি")
+              : pick("No matching notices found", "কোনো মিলে যাওয়া নোটিশ পাওয়া যায়নি")}
           </p>
           <p className="text-sm text-slate-500 mt-1">
             {notices.length === 0
-              ? "Check back later for college announcements and updates."
-              : "Try clearing your search or selecting another category."}
+              ? pick(
+                  "Check back later for college announcements and updates.",
+                  "কলেজের ঘোষণা ও আপডেটের জন্য পরে আবার দেখুন।"
+                )
+              : pick(
+                  "Try clearing your search or selecting another category.",
+                  "অনুসন্ধান মুছে ফেলুন অথবা অন্য বিভাগ নির্বাচন করুন।"
+                )}
           </p>
         </StaggerReveal>
       ) : (
@@ -166,12 +174,12 @@ export default function StudentNoticesClient({ notices }: { notices: StudentNoti
                   <div className="flex flex-wrap items-center gap-1.5">
                     {notice.is_urgent && (
                       <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 text-rose-700 px-2.5 py-0.5 text-[11px] font-extrabold uppercase">
-                        🚨 Urgent
+                        🚨 {pick("Urgent", "জরুরি")}
                       </span>
                     )}
                     {notice.is_pinned && !notice.is_urgent && (
                       <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 text-amber-700 px-2.5 py-0.5 text-[11px] font-bold">
-                        📌 Pinned
+                        📌 {pick("Pinned", "পিন করা")}
                       </span>
                     )}
                     {notice.category && (
@@ -180,7 +188,7 @@ export default function StudentNoticesClient({ notices }: { notices: StudentNoti
                           notice.category
                         )}`}
                       >
-                        {notice.category}
+                        {localizeNoticeCategory(locale, notice.category)}
                       </span>
                     )}
                   </div>
@@ -213,7 +221,7 @@ export default function StudentNoticesClient({ notices }: { notices: StudentNoti
                     onClick={() => setActiveNotice(notice)}
                     className="inline-flex items-center justify-center gap-1.5 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 px-3.5 text-xs font-bold text-slate-800 active:scale-95 transition cursor-pointer"
                   >
-                    Read Full Notice →
+                    {pick("Read Full Notice →", "সম্পূর্ণ নোটিশ পড়ুন →")}
                   </button>
 
                   {notice.attachment_url && (
@@ -224,7 +232,7 @@ export default function StudentNoticesClient({ notices }: { notices: StudentNoti
                       download
                       className="inline-flex items-center justify-center gap-1.5 h-9 rounded-xl bg-blue-50 border border-blue-200 px-3.5 text-xs font-bold text-blue-700 hover:bg-blue-100 active:scale-95 transition"
                     >
-                      📎 Download Attachment
+                      📎 {pick("Download Attachment", "সংযুক্তি ডাউনলোড")}
                     </a>
                   )}
                 </div>
@@ -252,12 +260,12 @@ export default function StudentNoticesClient({ notices }: { notices: StudentNoti
                 <div className="flex flex-wrap items-center gap-1.5 mb-1.5">
                   {activeNotice.is_urgent && (
                     <span className="rounded-full bg-rose-500 px-2 py-0.5 text-[10px] font-extrabold uppercase">
-                      Urgent
+                      {pick("Urgent", "জরুরি")}
                     </span>
                   )}
                   {activeNotice.category && (
                     <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-bold">
-                      {activeNotice.category}
+                      {localizeNoticeCategory(locale, activeNotice.category)}
                     </span>
                   )}
                 </div>
@@ -276,7 +284,7 @@ export default function StudentNoticesClient({ notices }: { notices: StudentNoti
             <div className="p-5 overflow-y-auto space-y-4">
               {activeNotice.published_at && (
                 <p className="text-xs font-semibold text-slate-400">
-                  Published:{" "}
+                  {pick("Published:", "প্রকাশিত:")}{" "}
                   {new Date(activeNotice.published_at).toLocaleDateString("en-GB", {
                     day: "2-digit",
                     month: "long",
@@ -291,7 +299,9 @@ export default function StudentNoticesClient({ notices }: { notices: StudentNoti
                   dangerouslySetInnerHTML={{ __html: activeNotice.content }}
                 />
               ) : (
-                <p className="text-sm text-slate-500">No additional notice text provided.</p>
+                <p className="text-sm text-slate-500">
+                  {pick("No additional notice text provided.", "অতিরিক্ত কোনো বিবরণ যুক্ত করা হয়নি।")}
+                </p>
               )}
 
               <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
@@ -303,7 +313,7 @@ export default function StudentNoticesClient({ notices }: { notices: StudentNoti
                     download
                     className="inline-flex items-center gap-1.5 h-10 px-4 rounded-xl bg-blue-50 border border-blue-200 text-xs font-bold text-blue-700 hover:bg-blue-100 active:scale-95 transition"
                   >
-                    📎 Download Attachment
+                    📎 {pick("Download Attachment", "সংযুক্তি ডাউনলোড")}
                   </a>
                 ) : (
                   <span />
@@ -313,7 +323,7 @@ export default function StudentNoticesClient({ notices }: { notices: StudentNoti
                   onClick={() => setActiveNotice(null)}
                   className="h-10 px-5 rounded-xl bg-[#101f32] text-white text-xs font-bold hover:bg-[#1a3354] active:scale-95 transition cursor-pointer"
                 >
-                  Close
+                  {pick("Close", "বন্ধ করুন")}
                 </button>
               </div>
             </div>

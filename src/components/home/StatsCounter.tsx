@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
 
 interface StatItem {
@@ -21,57 +21,74 @@ const STATS: StatItem[] = [
 export default function StatsCounter() {
   const { isBn } = useLanguage();
   const containerRef = useRef<HTMLDivElement>(null);
+  const hasAnimatedRef = useRef(false);
+  const [counts, setCounts] = useState<number[]>(() => STATS.map(() => 0));
 
   useEffect(() => {
     const el = containerRef.current;
-    if (!el) return;
+    if (!el || hasAnimatedRef.current) return;
 
-    const statElements = el.querySelectorAll<HTMLElement>("[data-target]");
+    let rafId = 0;
+
+    function runCountUp() {
+      if (hasAnimatedRef.current) return;
+      hasAnimatedRef.current = true;
+      const duration = 1400;
+      const startTime = performance.now();
+
+      function tick(currentTime: number) {
+        const elapsed = currentTime - startTime;
+        const progress = Math.min(elapsed / duration, 1);
+        const eased = 1 - Math.pow(1 - progress, 4);
+
+        setCounts(
+          STATS.map((stat) =>
+            progress >= 1 ? stat.target : Math.floor(stat.target * eased)
+          )
+        );
+
+        if (progress < 1) {
+          rafId = requestAnimationFrame(tick);
+        }
+      }
+
+      rafId = requestAnimationFrame(tick);
+    }
+
+    const rect = el.getBoundingClientRect();
+    if (rect.top <= window.innerHeight * 1.1) {
+      runCountUp();
+      return () => {
+        if (rafId) cancelAnimationFrame(rafId);
+      };
+    }
 
     const observer = new IntersectionObserver(
       (entries) => {
-        entries.forEach((entry) => {
-          if (!entry.isIntersecting) return;
-
-          const targetEl = entry.target as HTMLElement;
-          const target = Number(targetEl.dataset.target);
-          const suffix = targetEl.dataset.suffix || "";
-          const duration = 1600;
-          const startTime = performance.now();
-
-          function updateNumber(currentTime: number) {
-            const elapsed = currentTime - startTime;
-            const progress = Math.min(elapsed / duration, 1);
-            // Smooth quartic easing out
-            const eased = 1 - Math.pow(1 - progress, 4);
-            const currentVal = Math.floor(target * eased);
-
-            targetEl.textContent = currentVal.toLocaleString() + suffix;
-
-            if (progress < 1) {
-              requestAnimationFrame(updateNumber);
-            }
-          }
-
-          requestAnimationFrame(updateNumber);
-          observer.unobserve(targetEl);
-        });
+        if (entries.some((entry) => entry.isIntersecting)) {
+          runCountUp();
+          observer.disconnect();
+        }
       },
-      { threshold: 0.3 }
+      { threshold: 0.15 }
     );
 
-    statElements.forEach((s) => observer.observe(s));
+    observer.observe(el);
 
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      if (rafId) cancelAnimationFrame(rafId);
+    };
   }, []);
 
   return (
     <section className="stats" ref={containerRef}>
       <div className="max-w-7xl mx-auto px-4 stats-grid">
-        {STATS.map((stat) => (
+        {STATS.map((stat, idx) => (
           <div key={stat.label} className={`stat reveal ${stat.delayClass}`}>
-            <strong data-target={stat.target} data-suffix={stat.suffix}>
-              0
+            <strong>
+              {counts[idx].toLocaleString()}
+              {stat.suffix}
             </strong>
             <span>{isBn ? stat.labelBn : stat.label}</span>
           </div>

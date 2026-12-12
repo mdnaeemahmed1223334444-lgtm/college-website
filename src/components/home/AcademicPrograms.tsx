@@ -82,7 +82,7 @@ export default async function AcademicPrograms() {
         {/* Academic Cards Grid */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 academic-grid">
           {programs.map((prog) => (
-            <div key={prog.title} className={`academic-card reveal ${prog.delayClass}`}>
+            <div key={prog.href} className={`academic-card reveal ${prog.delayClass}`}>
               <div className="academic-icon">{prog.icon}</div>
               <h3>{prog.title}</h3>
               <p>{prog.description}</p>

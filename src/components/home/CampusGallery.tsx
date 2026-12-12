@@ -80,7 +80,7 @@ export default async function CampusGallery() {
             <img
               src={featurePhoto.url}
               alt={showFeatureCaption ? (featurePhoto.title as string) : "Campus Life"}
-              loading="lazy"
+              decoding="async"
             />
             {showFeatureCaption && (
               <div className="campus-feature-content">
@@ -99,7 +99,7 @@ export default async function CampusGallery() {
               <img
                 src={sidePhoto1.url}
                 alt={showSide1Caption ? (sidePhoto1.title as string) : "Campus Gallery"}
-                loading="lazy"
+                decoding="async"
               />
               {showSide1Caption && <h3>{sidePhoto1.title}</h3>}
             </Link>
@@ -109,7 +109,7 @@ export default async function CampusGallery() {
               <img
                 src={sidePhoto2.url}
                 alt={showSide2Caption ? (sidePhoto2.title as string) : "Campus Gallery"}
-                loading="lazy"
+                decoding="async"
               />
               {showSide2Caption && <h3>{sidePhoto2.title}</h3>}
             </Link>
@@ -125,14 +125,14 @@ export default async function CampusGallery() {
                 <Link
                   key={photo.id}
                   href="/gallery"
-                  className={`gallery-item reveal ${i === 1 ? "reveal-delay-1" : i === 2 ? "reveal-delay-2" : ""}`}
+                  className={`gallery-item reveal block ${i === 1 ? "reveal-delay-1" : i === 2 ? "reveal-delay-2" : ""}`}
                   style={{ minHeight: "200px" }}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={photo.url}
                     alt={hasCaption ? (photo.title as string) : "Campus Photo"}
-                    loading="lazy"
+                    decoding="async"
                   />
                   {hasCaption && <h3>{photo.title}</h3>}
                 </Link>

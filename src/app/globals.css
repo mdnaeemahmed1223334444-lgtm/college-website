@@ -37,7 +37,12 @@ html[lang="bn"] body {
 }
 
 html[lang="bn"] .font-serif,
-html[lang="bn"] .section-title {
+html[lang="bn"] .section-title,
+html[lang="bn"] .academic-card h3,
+html[lang="bn"] .notice-content h3,
+html[lang="bn"] .intro-item strong,
+html[lang="bn"] .cta h2,
+html[lang="bn"] .footer-col h4 {
   font-family: 'Hind Siliguri', 'Playfair Display', serif !important;
 }
 
@@ -45,6 +50,12 @@ html[lang="bn"] .eyebrow {
   letter-spacing: 0.5px;
   text-transform: none;
   font-size: 12px;
+}
+
+html[lang="bn"] .scroll-expand__title {
+  font-family: 'Hind Siliguri', sans-serif !important;
+  letter-spacing: 0 !important;
+  line-height: 1.25;
 }
 
 .font-serif {
@@ -505,6 +516,14 @@ header.site-header.scrolled {
 .academics {
   background: var(--navy);
   color: white;
+}
+
+.academics .section-title {
+  color: #ffffff;
+}
+
+.academics .section-description {
+  color: #aeb8c4;
 }
 
 .academic-card {

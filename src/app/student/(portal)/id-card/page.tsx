@@ -3,6 +3,8 @@ import Link from "next/link";
 import { getAuthenticatedStudent } from "@/features/students/auth";
 import { getBrandingSettings } from "@/features/website/queries";
 import StudentIdCardInteractive from "@/components/student/StudentIdCardInteractive";
+import { getServerLocale } from "@/lib/i18n/server";
+import { pick } from "@/lib/i18n/translations";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +14,10 @@ export const metadata = {
 };
 
 export default async function StudentIdCardPage() {
-  const student = await getAuthenticatedStudent();
+  const [student, locale] = await Promise.all([
+    getAuthenticatedStudent(),
+    getServerLocale(),
+  ]);
   if (!student) redirect("/student/login");
 
   const branding = await getBrandingSettings();
@@ -31,10 +36,14 @@ export default async function StudentIdCardPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h2 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900">
-            Digital Student ID Card
+            {pick(locale, "Digital Student ID Card", "ডিজিটাল স্টুডেন্ট আইডি কার্ড")}
           </h2>
           <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-            Interactive 3D holographic college identity credential &amp; smart gate pass.
+            {pick(
+              locale,
+              "Interactive 3D holographic college identity credential & smart gate pass.",
+              "ইন্টারেক্টিভ থ্রিডি ডিজিটাল কলেজ পরিচয়পত্র এবং স্মার্ট গেট পাস।"
+            )}
           </p>
         </div>
         <Link
@@ -42,7 +51,7 @@ export default async function StudentIdCardPage() {
           prefetch={false}
           className="inline-flex items-center justify-center h-10 sm:h-9 rounded-xl border border-slate-300 bg-white px-4 text-xs font-bold text-slate-700 hover:bg-slate-50 shadow-2xs self-start active:scale-95 transition"
         >
-          ← Dashboard
+          {pick(locale, "← Dashboard", "← ড্যাশবোর্ড")}
         </Link>
       </div>
 
@@ -71,11 +80,31 @@ export default async function StudentIdCardPage() {
 
       {/* Guidelines Card */}
       <div className="rounded-2xl border border-slate-200 bg-white/95 p-4 sm:p-5 text-xs text-slate-600 space-y-2 shadow-2xs">
-        <h3 className="font-extrabold text-sm text-slate-900">ID Card Guidelines</h3>
+        <h3 className="font-extrabold text-sm text-slate-900">
+          {pick(locale, "ID Card Guidelines", "আইডি কার্ড ব্যবহারের নির্দেশিকা")}
+        </h3>
         <ul className="list-disc list-inside space-y-1.5 leading-relaxed">
-          <li>Carry your physical or digital ID card during college hours and examinations.</li>
-          <li>Tap your registered RFID card at Gate 01 for automated attendance logging.</li>
-          <li>For lost cards or data corrections, contact the College Registrar office.</li>
+          <li>
+            {pick(
+              locale,
+              "Carry your physical or digital ID card during college hours and examinations.",
+              "কলেজ চলাকালীন এবং পরীক্ষার সময় আপনার মূল অথবা ডিজিটাল আইডি কার্ড সঙ্গে রাখুন।"
+            )}
+          </li>
+          <li>
+            {pick(
+              locale,
+              "Tap your registered RFID card at Gate 01 for automated attendance logging.",
+              "স্বয়ংক্রিয় উপস্থিতির জন্য গেট ০১-এ আপনার নিবন্ধিত RFID কার্ড স্ক্যান করুন।"
+            )}
+          </li>
+          <li>
+            {pick(
+              locale,
+              "For lost cards or data corrections, contact the College Registrar office.",
+              "কার্ড হারিয়ে গেলে বা তথ্য সংশোধনের জন্য কলেজ রেজিস্ট্রার অফিসে যোগাযোগ করুন।"
+            )}
+          </li>
         </ul>
       </div>
     </div>

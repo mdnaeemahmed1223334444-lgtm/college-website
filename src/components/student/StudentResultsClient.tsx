@@ -9,6 +9,7 @@ import {
   StaggerReveal,
 } from "@/components/student/motion/MotionPrimitives";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
+import { localizeStudyGroup } from "@/lib/i18n/translations";
 
 export interface ResultSubjectRow {
   id: string;
@@ -63,7 +64,7 @@ export default function StudentResultsClient({
   groups: ExamResultGroup[];
 }) {
   const [selectedExam, setSelectedExam] = useState<string>("all");
-  const { pick } = useLanguage();
+  const { locale, pick } = useLanguage();
 
   const visibleGroups =
     selectedExam === "all" ? groups : groups.filter((g) => g.examName === selectedExam);
@@ -131,7 +132,7 @@ export default function StudentResultsClient({
                     : "text-slate-600 hover:bg-slate-100"
                 }`}
               >
-                All Exams ({groups.length})
+                {pick(`All Exams (${groups.length})`, `সকল পরীক্ষা (${groups.length})`)}
               </button>
               {groups.map((g) => (
                 <button
@@ -165,14 +166,16 @@ export default function StudentResultsClient({
                       {group.examName}
                     </h2>
                     <p className="text-xs text-blue-200 mt-0.5">
-                      {batchName} • {studyGroup?.replace("_", " ").toUpperCase()} •{" "}
-                      {group.items.length} Subjects
+                      {batchName} • {localizeStudyGroup(locale, studyGroup) || studyGroup?.replace("_", " ").toUpperCase()} •{" "}
+                      {pick(`${group.items.length} Subjects`, `${group.items.length}টি বিষয়`)}
                     </p>
                   </div>
 
                   <div className="flex items-center gap-3 flex-wrap">
                     <div className="bg-white/15 backdrop-blur-xs rounded-xl px-3.5 py-2 text-center ring-1 ring-white/15">
-                      <div className="text-[10px] font-bold uppercase opacity-75">Total Score</div>
+                      <div className="text-[10px] font-bold uppercase opacity-75">
+                        {pick("Total Score", "মোট নম্বর")}
+                      </div>
                       <div className="text-sm sm:text-base font-black font-mono">
                         <AnimatedCounter value={group.totalObtained} /> / {group.totalPossible}
                       </div>
@@ -180,7 +183,9 @@ export default function StudentResultsClient({
 
                     {group.avgGpa != null && (
                       <div className="bg-emerald-400/20 backdrop-blur-xs rounded-xl px-3.5 py-2 text-center ring-1 ring-emerald-300/35">
-                        <div className="text-[10px] font-bold uppercase text-emerald-100">GPA</div>
+                        <div className="text-[10px] font-bold uppercase text-emerald-100">
+                          {pick("GPA", "জিপিএ")}
+                        </div>
                         <div className="text-sm sm:text-base font-black font-mono text-white">
                           <AnimatedCounter value={group.avgGpa} decimals={2} />
                         </div>
@@ -228,12 +233,12 @@ export default function StudentResultsClient({
                         />
                         <div className="flex items-center justify-between text-xs text-slate-600 font-mono">
                           <span>
-                            Marks:{" "}
+                            {pick("Marks:", "নম্বর:")}{" "}
                             <strong className="text-blue-700">{row.obtainedMarks ?? "—"}</strong> /{" "}
                             {row.totalMarks}
                           </span>
                           <span>
-                            GPA: <strong className="text-slate-900">{row.gpa ?? "—"}</strong>
+                            {pick("GPA:", "জিপিএ:")} <strong className="text-slate-900">{row.gpa ?? "—"}</strong>
                           </span>
                         </div>
                       </div>
@@ -246,11 +251,11 @@ export default function StudentResultsClient({
                   <table className="w-full text-left text-xs">
                     <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase tracking-wider font-bold">
                       <tr>
-                        <th className="px-5 py-3">Subject</th>
-                        <th className="px-5 py-3">Performance</th>
-                        <th className="px-5 py-3">Obtained / Total</th>
-                        <th className="px-5 py-3">Grade</th>
-                        <th className="px-5 py-3">GPA</th>
+                        <th className="px-5 py-3">{pick("Subject", "বিষয়")}</th>
+                        <th className="px-5 py-3">{pick("Performance", "অগ্রগতি")}</th>
+                        <th className="px-5 py-3">{pick("Obtained / Total", "প্রাপ্ত / মোট")}</th>
+                        <th className="px-5 py-3">{pick("Grade", "গ্রেড")}</th>
+                        <th className="px-5 py-3">{pick("GPA", "জিপিএ")}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 text-slate-700">
