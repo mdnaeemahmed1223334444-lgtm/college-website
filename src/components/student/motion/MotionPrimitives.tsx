@@ -1,6 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
+import { useLanguage } from "@/lib/i18n/LanguageProvider";
+import { toBanglaDigits } from "@/lib/i18n/translations";
+
+function isAdminPathname(pathname: string | null): boolean {
+  return pathname === "/admin" || (pathname?.startsWith("/admin/") ?? false);
+}
 
 /**
  * Checks whether the user prefers reduced motion.
@@ -21,6 +28,7 @@ export function AnimatedCounter({
   prefix = "",
   suffix = "",
   className = "",
+  localizeDigits = true,
 }: {
   value: number;
   duration?: number;
@@ -28,7 +36,12 @@ export function AnimatedCounter({
   prefix?: string;
   suffix?: string;
   className?: string;
+  localizeDigits?: boolean;
 }) {
+  const { locale } = useLanguage();
+  const pathname = usePathname();
+  const shouldLocalize =
+    localizeDigits && locale === "bn" && !isAdminPathname(pathname);
   const safeValue = Number.isFinite(value) ? value : 0;
   const [displayValue, setDisplayValue] = useState<number>(safeValue);
   const elRef = useRef<HTMLSpanElement | null>(null);
@@ -96,14 +109,17 @@ export function AnimatedCounter({
     }
   }, [safeValue, duration]);
 
-  const formatted =
+  const rawFormatted =
     decimals > 0 ? displayValue.toFixed(decimals) : String(Math.round(displayValue));
+  const formatted = shouldLocalize ? toBanglaDigits(rawFormatted) : rawFormatted;
+  const displayPrefix = shouldLocalize ? toBanglaDigits(prefix) : prefix;
+  const displaySuffix = shouldLocalize ? toBanglaDigits(suffix) : suffix;
 
   return (
     <span ref={elRef} className={`tabular-nums ${className}`}>
-      {prefix}
+      {displayPrefix}
       {formatted}
-      {suffix}
+      {displaySuffix}
     </span>
   );
 }
@@ -126,6 +142,9 @@ export function AnimatedProgressBar({
   threshold?: number;
   delayMs?: number;
 }) {
+  const { locale } = useLanguage();
+  const pathname = usePathname();
+  const isBanglaNonAdmin = locale === "bn" && !isAdminPathname(pathname);
   const clamped = Math.min(100, Math.max(0, Number.isFinite(percentage) ? percentage : 0));
   const [width, setWidth] = useState(0);
 
@@ -146,7 +165,11 @@ export function AnimatedProgressBar({
       />
       {typeof threshold === "number" && threshold > 0 && threshold < 100 && (
         <div
-          title={`${threshold}% requirement`}
+          title={
+            isBanglaNonAdmin
+              ? `${toBanglaDigits(threshold)}% আবশ্যক`
+              : `${threshold}% requirement`
+          }
           aria-hidden="true"
           className="absolute top-0 bottom-0 w-0.5 bg-slate-900/35"
           style={{ left: `${threshold}%` }}
@@ -167,6 +190,7 @@ export function CircularProgressRing({
   trackClass = "text-slate-200/80",
   label,
   sublabel,
+  localizeDigits = true,
 }: {
   percentage: number;
   size?: number;
@@ -175,7 +199,12 @@ export function CircularProgressRing({
   trackClass?: string;
   label?: string;
   sublabel?: string;
+  localizeDigits?: boolean;
 }) {
+  const { locale } = useLanguage();
+  const pathname = usePathname();
+  const shouldLocalize =
+    localizeDigits && locale === "bn" && !isAdminPathname(pathname);
   const clamped = Math.min(100, Math.max(0, Number.isFinite(percentage) ? percentage : 0));
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
@@ -222,7 +251,19 @@ export function CircularProgressRing({
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center leading-none">
         <span className="text-base sm:text-lg font-black tracking-tight text-slate-900">
-          {label ?? <AnimatedCounter value={clamped} suffix="%" />}
+          {label != null ? (
+            shouldLocalize ? (
+              toBanglaDigits(label)
+            ) : (
+              label
+            )
+          ) : (
+            <AnimatedCounter
+              value={clamped}
+              suffix="%"
+              localizeDigits={localizeDigits}
+            />
+          )}
         </span>
         {sublabel && (
           <span className="text-[9px] font-bold uppercase tracking-wider text-slate-500 mt-1">

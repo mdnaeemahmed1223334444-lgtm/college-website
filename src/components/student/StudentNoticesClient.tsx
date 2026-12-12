@@ -4,7 +4,8 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { StaggerReveal } from "@/components/student/motion/MotionPrimitives";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
-import { localizeNoticeCategory } from "@/lib/i18n/translations";
+import { localizeNoticeCategory, toBanglaDigits } from "@/lib/i18n/translations";
+import { DHAKA_TIMEZONE } from "@/lib/utils/datetime";
 
 export interface StudentNoticeRecord {
   id: string;
@@ -70,7 +71,7 @@ export default function StudentNoticesClient({ notices }: { notices: StudentNoti
           <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
             {pick(
               `Official notices from college administration (${notices.length} published)`,
-              `কলেজ প্রশাসনের অফিসিয়াল নোটিশ (${notices.length}টি প্রকাশিত)`
+              `কলেজ প্রশাসনের অফিসিয়াল নোটিশ (${toBanglaDigits(notices.length)}টি প্রকাশিত)`
             )}
           </p>
         </div>
@@ -196,6 +197,7 @@ export default function StudentNoticesClient({ notices }: { notices: StudentNoti
                   {notice.published_at && (
                     <span className="text-[11px] font-medium text-slate-400">
                       {new Date(notice.published_at).toLocaleDateString("en-GB", {
+                        timeZone: DHAKA_TIMEZONE,
                         day: "2-digit",
                         month: "short",
                         year: "numeric",
@@ -286,6 +288,7 @@ export default function StudentNoticesClient({ notices }: { notices: StudentNoti
                 <p className="text-xs font-semibold text-slate-400">
                   {pick("Published:", "প্রকাশিত:")}{" "}
                   {new Date(activeNotice.published_at).toLocaleDateString("en-GB", {
+                    timeZone: DHAKA_TIMEZONE,
                     day: "2-digit",
                     month: "long",
                     year: "numeric",

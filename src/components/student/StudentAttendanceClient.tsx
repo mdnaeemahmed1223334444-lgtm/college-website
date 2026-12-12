@@ -9,7 +9,12 @@ import {
   StaggerReveal,
 } from "@/components/student/motion/MotionPrimitives";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
-import { localizeAttendanceStatus, localizeDayName } from "@/lib/i18n/translations";
+import {
+  formatLocaleNumber,
+  localizeAttendanceStatus,
+  localizeDayName,
+  toBanglaDigits,
+} from "@/lib/i18n/translations";
 
 export interface AttendanceRecordItem {
   id: string;
@@ -202,7 +207,7 @@ export default function StudentAttendanceClient({
                   : "bg-rose-50 text-rose-700 border border-rose-200"
               }`}
             >
-              {attendance.percentage}%{" "}
+              {formatLocaleNumber(locale, attendance.percentage)}%{" "}
               {isEligible ? pick("• Eligible", "• যোগ্য") : pick("• Low", "• কম")}
             </span>
           </div>
@@ -217,7 +222,9 @@ export default function StudentAttendanceClient({
           />
           <p className="text-[11px] text-slate-500">
             {pick("Total College Days Recorded:", "মোট নথিভুক্ত কলেজ দিবস:")}{" "}
-            <strong className="text-slate-800">{attendance.totalDays}</strong>
+            <strong className="text-slate-800">
+              {formatLocaleNumber(locale, attendance.totalDays)}
+            </strong>
           </p>
         </div>
       </StaggerReveal>
@@ -259,7 +266,7 @@ export default function StudentAttendanceClient({
             <h3 className="font-extrabold text-sm text-slate-900">
               {pick(
                 `Attendance History (${filteredRecords.length} records)`,
-                `উপস্থিতির ইতিহাস (${filteredRecords.length}টি রেকর্ড)`
+                `উপস্থিতির ইতিহাস (${toBanglaDigits(filteredRecords.length)}টি রেকর্ড)`
               )}
             </h3>
             <p className="text-[11px] text-slate-500">

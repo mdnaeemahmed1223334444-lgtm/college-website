@@ -3,6 +3,7 @@ import { getAuthenticatedStudent } from "@/features/students/auth";
 import { getStudentAttendanceSummary } from "@/features/attendance/queries";
 import { getNotices } from "@/features/content/queries";
 import { formatDhakaDate, getDhakaDate, formatDhakaDayOfWeek } from "@/lib/utils/datetime";
+import { DEFAULT_PERIODS } from "@/features/academic/routine-defaults";
 import { privateAdmin } from "@/lib/supabase/private-server";
 import StudentDashboardClient from "@/components/student/StudentDashboardClient";
 import type {
@@ -21,9 +22,9 @@ export default async function StudentDashboardPage() {
   const student = await getAuthenticatedStudent();
   if (!student) redirect("/student/login");
 
-  const today = formatDhakaDate(getDhakaDate());
-  const todayDay = formatDhakaDayOfWeek(getDhakaDate());
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayIso = getDhakaDate();
+  const today = formatDhakaDate(todayIso);
+  const todayDay = formatDhakaDayOfWeek(todayIso);
 
   const supabase = privateAdmin();
 
@@ -108,15 +109,10 @@ export default async function StudentDashboardPage() {
 
   if (todayClassesRaw.length === 0 && !["Friday", "Saturday"].includes(todayDay)) {
     const groupKey = student.study_group || "science";
-    const defaultPeriods = [
-      { start_time: "09:00", end_time: "09:45" },
-      { start_time: "09:45", end_time: "10:30" },
-      { start_time: "10:30", end_time: "11:15" },
-      { start_time: "11:15", end_time: "12:00" },
-      { start_time: "12:00", end_time: "12:45" },
-      { start_time: "12:45", end_time: "13:30" },
-      { start_time: "13:30", end_time: "14:10" },
-    ];
+    const defaultPeriods = DEFAULT_PERIODS.map((p) => ({
+      start_time: p.defaultStart,
+      end_time: p.defaultEnd,
+    }));
     const defaultSubjects: Record<string, Record<string, string[]>> = {
       science: {
         Sunday: ["Physics 1st Paper", "Chemistry 1st Paper", "Higher Math 1st Paper", "Biology 1st Paper", "Bangla 1st Paper", "English 1st Paper", "ICT"],
@@ -211,6 +207,7 @@ export default async function StudentDashboardPage() {
       }}
       todayLabel={today}
       todayDay={todayDay}
+      todayIso={todayIso}
       attendance={
         attendance
           ? {

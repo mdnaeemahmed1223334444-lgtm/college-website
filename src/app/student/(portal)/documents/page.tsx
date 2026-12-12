@@ -3,7 +3,7 @@ import Link from "next/link";
 import { getAuthenticatedStudent } from "@/features/students/auth";
 import { getDocuments } from "@/features/content/queries";
 import { getServerLocale } from "@/lib/i18n/server";
-import { pick } from "@/lib/i18n/translations";
+import { pick, toBanglaDigits } from "@/lib/i18n/translations";
 
 export const metadata = {
   title: "Download Documents | Student Portal",
@@ -82,7 +82,11 @@ export default async function StudentDocumentsPage() {
             {pick(locale, "College Documents & Forms", "কলেজের ডকুমেন্ট ও ফর্মসমূহ")}
           </h3>
           <span className="text-xs font-semibold text-gray-500">
-            {pick(locale, `${documents.length} files available`, `${documents.length}টি ফাইল উপলব্ধ`)}
+            {pick(
+              locale,
+              `${documents.length} files available`,
+              `${toBanglaDigits(documents.length)}টি ফাইল উপলব্ধ`
+            )}
           </span>
         </div>
 

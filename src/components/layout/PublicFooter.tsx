@@ -2,7 +2,12 @@ import Link from "next/link";
 import { getFooterSettings, getSocialLinksSettings, getBrandingSettings } from "@/features/website/queries";
 import type { BrandingSettings } from "@/features/website/types";
 import { getServerLocale } from "@/lib/i18n/server";
-import { localizeCollegeName, localizeMotto, pick } from "@/lib/i18n/translations";
+import {
+  localizeCollegeName,
+  localizeMotto,
+  pick,
+  toBanglaDigits,
+} from "@/lib/i18n/translations";
 
 export default async function PublicFooter({
   branding: propBranding,
@@ -30,23 +35,38 @@ export default async function PublicFooter({
       .replace(/Dhaka Model College/g, collegeName)
       .replace(/Haji Rahmatullah Model Degree College/g, collegeName);
 
+  const lowerAbout = (footer.aboutText || "").toLowerCase();
   const isDefaultAbout =
     !footer.aboutText ||
-    footer.aboutText.toLowerCase().includes("dedicated to academic excellence");
+    lowerAbout.includes("dedicated to academic excellence") ||
+    lowerAbout.includes("premier educational institution providing quality education");
 
   const aboutText =
     locale === "bn" && isDefaultAbout
-      ? `${collegeName}-এ উচ্চ মাধ্যমিক ও ডিগ্রি শিক্ষায় একাডেমিক উৎকর্ষতা, নৈতিক মূল্যবোধ এবং আধুনিক প্রযুক্তিগত দক্ষতা গড়ে তুলতে আমরা প্রতিশ্রুতিবদ্ধ।`
+      ? `${collegeName} একটি ঐতিহ্যবাহী ও মানসম্মত শিক্ষাপ্রতিষ্ঠান, যা উচ্চ মাধ্যমিক ও ডিগ্রি পর্যায়ে শিক্ষাগত উৎকর্ষতা, নৈতিক মূল্যবোধ এবং আধুনিক প্রযুক্তিগত দক্ষতা গড়ে তুলতে প্রতিশ্রুতিবদ্ধ।`
       : footer.aboutText
       ? sanitize(footer.aboutText)
       : `Dedicated to academic excellence, moral integrity, and technological competence for higher secondary education at ${collegeName}.`;
 
+  const currentYear = new Date().getFullYear();
   const copyrightText =
     locale === "bn"
-      ? `© ${new Date().getFullYear()} ${collegeName}। সর্বস্বত্ব সংরক্ষিত।`
+      ? `© ${toBanglaDigits(currentYear)} ${collegeName}। সর্বস্বত্ব সংরক্ষিত।`
       : footer.copyrightText
       ? sanitize(footer.copyrightText)
-      : `© ${new Date().getFullYear()} ${collegeName}. All rights reserved.`;
+      : `© ${currentYear} ${collegeName}. All rights reserved.`;
+
+  const rawAddress = (footer.address || "").trim();
+  const isDefaultKhilgaon =
+    rawAddress.includes("তিলপাপা") || rawAddress.toLowerCase().includes("tilpapara");
+  const isDefaultMirpurSeed = rawAddress.toLowerCase().includes("mirpur-12, dhaka-1216");
+  const displayAddress = !rawAddress
+    ? pick(locale, "Tilpapara, Khilgaon, Dhaka, Bangladesh", "তিলপাপাড়া, খিলগাঁও, ঢাকা")
+    : isDefaultKhilgaon
+    ? pick(locale, "Tilpapara, Khilgaon, Dhaka, Bangladesh", "তিলপাপাড়া, খিলগাঁও, ঢাকা")
+    : isDefaultMirpurSeed && locale === "bn"
+    ? "মিরপুর-১২, ঢাকা-১২১৬, বাংলাদেশ"
+    : rawAddress;
 
   return (
     <footer className="site-footer" id="contact">
@@ -69,11 +89,17 @@ export default async function PublicFooter({
                   <span>{initialLetter}</span>
                 </div>
               )}
-              <div className="logo-text">
+              <div className="logo-text min-w-0">
                 <strong className="font-serif text-xl font-medium tracking-tight block text-white leading-tight">
                   {collegeName}
                 </strong>
-                <small className="text-[#dfc89f] text-[9px] tracking-[2px] uppercase block font-semibold truncate max-w-[280px]">
+                <small
+                  className={`text-[#dfc89f] block font-semibold truncate max-w-[280px] ${
+                    locale === "bn"
+                      ? "text-[10px] tracking-normal normal-case"
+                      : "text-[9px] tracking-[2px] uppercase"
+                  }`}
+                >
                   {shortName && shortName !== collegeName ? `${shortName} • ` : ""}
                   {motto}
                 </small>
@@ -122,7 +148,7 @@ export default async function PublicFooter({
             <h4>{pick(locale, "Quick Links", "দ্রুত লিংক")}</h4>
             <Link href="/">{pick(locale, "Home", "হোম")}</Link>
             <Link href="/about/overview">{pick(locale, "About Us", "আমাদের সম্পর্কে")}</Link>
-            <Link href="/academic/courses">{pick(locale, "Academic Programs", "একাডেমিক প্রোগ্রাম")}</Link>
+            <Link href="/about/teachers">{pick(locale, "Faculty & Teachers", "শিক্ষকমণ্ডলী")}</Link>
             <Link href="/academic/class-routine">{pick(locale, "Class Routine", "ক্লাস রুটিন")}</Link>
             <Link href="/gallery">{pick(locale, "Campus Photo Gallery", "ক্যাম্পাস ফটো গ্যালারি")}</Link>
           </div>
@@ -141,7 +167,7 @@ export default async function PublicFooter({
           <div className="footer-col">
             <h4>{pick(locale, "Contact Campus", "ক্যাম্পাস যোগাযোগ")}</h4>
             <span className="block text-[#a7b0bc] text-xs mb-3 leading-relaxed">
-              {footer.address || "Mirpur-12, Dhaka-1216, Bangladesh"}
+              {displayAddress}
             </span>
             {footer.phone && (
               <a href={`tel:${footer.phone}`} className="!mb-2">
@@ -149,7 +175,7 @@ export default async function PublicFooter({
               </a>
             )}
             {footer.email && (
-              <a href={`mailto:${footer.email}`} className="!mb-2">
+              <a href={`mailto:${footer.email}`} className="!mb-2 break-all">
                 ✉️ {footer.email}
               </a>
             )}

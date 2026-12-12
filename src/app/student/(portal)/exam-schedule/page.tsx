@@ -3,7 +3,8 @@ import Link from "next/link";
 import { getAuthenticatedStudent } from "@/features/students/auth";
 import { privateAdmin } from "@/lib/supabase/private-server";
 import { getServerLocale } from "@/lib/i18n/server";
-import { pick } from "@/lib/i18n/translations";
+import { pick, toBanglaDigits } from "@/lib/i18n/translations";
+import { DHAKA_TIMEZONE, getDhakaDate } from "@/lib/utils/datetime";
 
 export const metadata = {
   title: "Exam Schedule | Student Portal",
@@ -52,24 +53,45 @@ export default async function ExamSchedulePage() {
     byExam.get(key)!.push(r);
   }
 
-  const formatDate = (raw?: string) =>
-    raw
-      ? new Date(raw).toLocaleDateString("en-GB", {
-          weekday: "short",
-          day: "2-digit",
-          month: "short",
-          year: "numeric",
-        })
-      : "—";
+  const formatDate = (raw?: string) => {
+    if (!raw) return "—";
+    const trimmed = raw.trim();
+    let d: Date;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+      const [y, m, day] = trimmed.split("-").map(Number);
+      d = new Date(Date.UTC(y, m - 1, day, 6, 0, 0));
+    } else {
+      d = new Date(trimmed);
+    }
+    if (Number.isNaN(d.getTime())) return "—";
+    return d.toLocaleDateString("en-GB", {
+      timeZone: DHAKA_TIMEZONE,
+      weekday: "short",
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    });
+  };
+
+  const toDayIndex = (isoYmd: string) => {
+    const [y, m, day] = isoYmd.split("-").map(Number);
+    return Math.floor(Date.UTC(y, m - 1, day) / (1000 * 60 * 60 * 24));
+  };
+
+  const todayDayIdx = toDayIndex(getDhakaDate());
 
   const getCountdown = (raw?: string) => {
     if (!raw) return null;
-    const target = new Date(raw);
-    if (Number.isNaN(target.getTime())) return null;
-    const now = new Date();
-    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-    const targetStart = new Date(target.getFullYear(), target.getMonth(), target.getDate()).getTime();
-    const diff = Math.round((targetStart - todayStart) / (1000 * 60 * 60 * 24));
+    const trimmed = raw.trim();
+    let targetIso: string;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+      targetIso = trimmed;
+    } else {
+      const parsed = new Date(trimmed);
+      if (Number.isNaN(parsed.getTime())) return null;
+      targetIso = getDhakaDate(parsed);
+    }
+    const diff = toDayIndex(targetIso) - todayDayIdx;
     if (diff === 0)
       return { text: pick(locale, "Today", "আজ"), style: "bg-rose-100 text-rose-800 border-rose-200" };
     if (diff === 1)
@@ -79,7 +101,7 @@ export default async function ExamSchedulePage() {
       };
     if (diff > 1)
       return {
-        text: pick(locale, `In ${diff}d`, `${diff} দিন বাকি`),
+        text: pick(locale, `In ${diff}d`, `${toBanglaDigits(diff)} দিন বাকি`),
         style: "bg-indigo-50 text-indigo-800 border-indigo-200",
       };
     return { text: pick(locale, "Past", "সম্পন্ন"), style: "bg-slate-100 text-slate-600 border-slate-200" };
@@ -134,7 +156,7 @@ export default async function ExamSchedulePage() {
                   {pick(
                     locale,
                     `${records.length} Paper${records.length === 1 ? "" : "s"}`,
-                    `${records.length}টি পরীক্ষা`
+                    `${toBanglaDigits(records.length)}টি পরীক্ষা`
                   )}
                 </span>
               </div>

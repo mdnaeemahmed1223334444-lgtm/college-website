@@ -150,7 +150,7 @@ export default async function WebsiteManagementOverviewPage() {
                 📌 Publish Notice / Circular
               </Link>
               <Link
-                href="/admin/content/news"
+                href="/admin/content/news-events"
                 className="inline-flex items-center gap-1 rounded bg-white px-2.5 py-1 text-xs font-semibold text-emerald-800 border border-emerald-300 hover:bg-emerald-100"
               >
                 📰 Post News & Events

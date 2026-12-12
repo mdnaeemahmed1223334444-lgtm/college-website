@@ -1,7 +1,13 @@
 import Link from "next/link";
 import { getNotices } from "@/features/content/queries";
 import { getServerLocale } from "@/lib/i18n/server";
-import { localizeNoticeCategory, pick } from "@/lib/i18n/translations";
+import {
+  localizeMonthShort,
+  localizeNoticeCategory,
+  pick,
+  toBanglaDigits,
+} from "@/lib/i18n/translations";
+import { DHAKA_TIMEZONE } from "@/lib/utils/datetime";
 
 export default async function HomeNotices() {
   const [notices, locale] = await Promise.all([
@@ -10,11 +16,27 @@ export default async function HomeNotices() {
   ]);
 
   function formatNoticeDate(dateStr?: string) {
-    if (!dateStr) return { day: "24", month: "NOV" };
-    const d = new Date(dateStr);
-    const day = String(d.getDate()).padStart(2, "0");
-    const month = d.toLocaleDateString("en-US", { month: "short" }).toUpperCase();
-    return { day, month };
+    let rawDay = "24";
+    let rawMonth = "NOV";
+    if (dateStr) {
+      const d = new Date(dateStr);
+      if (!Number.isNaN(d.getTime())) {
+        rawDay = new Intl.DateTimeFormat("en-US", {
+          timeZone: DHAKA_TIMEZONE,
+          day: "2-digit",
+        }).format(d);
+        rawMonth = new Intl.DateTimeFormat("en-US", {
+          timeZone: DHAKA_TIMEZONE,
+          month: "short",
+        })
+          .format(d)
+          .toUpperCase();
+      }
+    }
+    return {
+      day: locale === "bn" ? toBanglaDigits(rawDay) : rawDay,
+      month: localizeMonthShort(locale, rawMonth),
+    };
   }
 
   return (
@@ -63,8 +85,24 @@ export default async function HomeNotices() {
                 >
                   {/* Rotating date block */}
                   <div className="notice-date">
-                    <strong>{day}</strong>
-                    <small>{month}</small>
+                    <strong
+                      style={
+                        locale === "bn"
+                          ? { fontFamily: "'Hind Siliguri', 'DM Sans', sans-serif" }
+                          : undefined
+                      }
+                    >
+                      {day}
+                    </strong>
+                    <small
+                      style={
+                        locale === "bn"
+                          ? { letterSpacing: 0, textTransform: "none", fontSize: "11px" }
+                          : undefined
+                      }
+                    >
+                      {month}
+                    </small>
                   </div>
 
                   {/* Content */}

@@ -22,7 +22,10 @@ import {
   localizeAttendanceStatus,
   localizeDayName,
   localizeNoticeCategory,
+  localizeStudyGroup,
+  toBanglaDigits,
 } from "@/lib/i18n/translations";
+import { DHAKA_TIMEZONE, getDhakaDate } from "@/lib/utils/datetime";
 
 export interface DashboardStudentInfo {
   fullName: string;
@@ -93,18 +96,13 @@ interface StudentDashboardClientProps {
   student: DashboardStudentInfo;
   todayLabel: string;
   todayDay: string;
+  todayIso?: string;
   attendance: DashboardAttendance | null;
   todayClasses: DashboardClassItem[];
   recentNotices: DashboardNoticeItem[];
   upcomingExams: DashboardExamItem[];
   latestResult: DashboardResultSummary | null;
 }
-
-const studyGroupLabel: Record<string, string> = {
-  science: "Science",
-  business_studies: "Business Studies",
-  humanities: "Humanities",
-};
 
 const QUICK_LINKS = [
   {
@@ -163,16 +161,25 @@ const QUICK_LINKS = [
   },
 ];
 
-function getDaysUntil(dateStr: string, isBn: boolean): string {
-  const target = new Date(dateStr);
-  if (Number.isNaN(target.getTime())) return isBn ? "আসন্ন" : "Upcoming";
-  const now = new Date();
-  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  const startOfTarget = new Date(target.getFullYear(), target.getMonth(), target.getDate()).getTime();
-  const diffDays = Math.round((startOfTarget - startOfToday) / (1000 * 60 * 60 * 24));
+function toDayIndex(isoYmd: string): number {
+  const [y, m, d] = isoYmd.split("-").map(Number);
+  return Math.floor(Date.UTC(y, m - 1, d) / (1000 * 60 * 60 * 24));
+}
+
+function getDaysUntil(dateStr: string, todayIso: string, isBn: boolean): string {
+  const trimmed = dateStr.trim();
+  let targetIso: string;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    targetIso = trimmed;
+  } else {
+    const target = new Date(trimmed);
+    if (Number.isNaN(target.getTime())) return isBn ? "আসন্ন" : "Upcoming";
+    targetIso = getDhakaDate(target);
+  }
+  const diffDays = toDayIndex(targetIso) - toDayIndex(todayIso);
   if (diffDays === 0) return isBn ? "আজ" : "Today";
   if (diffDays === 1) return isBn ? "আগামীকাল" : "Tomorrow";
-  if (diffDays > 1) return isBn ? `${diffDays} দিন বাকি` : `In ${diffDays}d`;
+  if (diffDays > 1) return isBn ? `${toBanglaDigits(diffDays)} দিন বাকি` : `In ${diffDays}d`;
   return isBn ? "সম্পন্ন" : "Completed";
 }
 
@@ -180,6 +187,7 @@ export default function StudentDashboardClient({
   student,
   todayLabel,
   todayDay,
+  todayIso,
   attendance,
   todayClasses,
   recentNotices,
@@ -188,6 +196,7 @@ export default function StudentDashboardClient({
 }: StudentDashboardClientProps) {
   const { locale, isBn, pick } = useLanguage();
   const [selectedNotice, setSelectedNotice] = useState<DashboardNoticeItem | null>(null);
+  const resolvedTodayIso = todayIso || getDhakaDate();
 
   const firstName = student.fullName.split(" ")[0];
   const attendancePct = attendance ? Math.min(100, Math.max(0, attendance.percentage)) : 0;
@@ -284,9 +293,11 @@ export default function StudentDashboardClient({
             <div className="flex-1 min-w-0">
               <div className="hidden sm:flex items-center gap-2 mb-1">
                 <ShinyText
-                  text="HRMDC VERIFIED STUDENT"
+                  text={pick("HRMDC VERIFIED STUDENT", "এইচআরএমডিসি যাচাইকৃত শিক্ষার্থী")}
                   tone="gold"
-                  className="text-[10px] font-black tracking-[0.2em] uppercase"
+                  className={`text-[10px] font-black ${
+                    isBn ? "tracking-normal" : "tracking-[0.2em] uppercase"
+                  }`}
                 />
               </div>
               <div className="hidden sm:block">
@@ -308,7 +319,7 @@ export default function StudentDashboardClient({
                 )}
                 {student.studyGroup && (
                   <span className="inline-flex items-center bg-white/12 backdrop-blur-xs rounded-full px-2.5 sm:px-3 py-1 ring-1 ring-white/10">
-                    🔬 {studyGroupLabel[student.studyGroup] || student.studyGroup}
+                    🔬 {localizeStudyGroup(locale, student.studyGroup)}
                   </span>
                 )}
                 {student.roll != null && (
@@ -453,7 +464,7 @@ export default function StudentDashboardClient({
                   <p className="text-xs text-slate-500 mt-1">
                     {pick(
                       `${attendance.totalDays} total working days logged`,
-                      `মোট ${attendance.totalDays} কার্যদিবস সংরক্ষিত`
+                      `মোট ${toBanglaDigits(attendance.totalDays)} কার্যদিবস সংরক্ষিত`
                     )}
                   </p>
                 </div>
@@ -468,7 +479,7 @@ export default function StudentDashboardClient({
                     <p className="text-xs text-slate-500">
                       {pick(
                         `Minimum 75% attendance required • ${attendance.totalDays} total college days`,
-                        `ন্যূনতম ৭৫% উপস্থিতি আবশ্যক • মোট ${attendance.totalDays} কলেজ দিবস`
+                        `ন্যূনতম ৭৫% উপস্থিতি আবশ্যক • মোট ${toBanglaDigits(attendance.totalDays)} কলেজ দিবস`
                       )}
                     </p>
                   </div>
@@ -494,11 +505,11 @@ export default function StudentDashboardClient({
                 />
 
                 <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500">
-                  <span>0%</span>
+                  <span>{pick("0%", "০%")}</span>
                   <span className="text-slate-700 font-bold">
                     {pick("75% Threshold", "৭৫% ন্যূনতম সীমা")}
                   </span>
-                  <span>100%</span>
+                  <span>{pick("100%", "১০০%")}</span>
                 </div>
               </div>
             </StaggerReveal>
@@ -533,6 +544,7 @@ export default function StudentDashboardClient({
                           <AnimatedCounter
                             value={latestResult.avgGpa}
                             decimals={2}
+                            localizeDigits={false}
                             className="text-2xl font-black text-emerald-700"
                           />
                         </div>
@@ -544,6 +556,7 @@ export default function StudentDashboardClient({
                         <AnimatedCounter
                           value={latestResult.percentage}
                           suffix="%"
+                          localizeDigits={false}
                           className="text-2xl font-black text-blue-700"
                         />
                       </div>
@@ -617,7 +630,7 @@ export default function StudentDashboardClient({
             <p className="text-[11px] text-slate-400 sm:hidden -mt-1.5">
               {pick(
                 `Swipe left/right to browse all ${todayClasses.length} periods →`,
-                `সবগুলো ${todayClasses.length}টি ক্লাস দেখতে ডানে-বামে সোয়াইপ করুন →`
+                `সবগুলো ${toBanglaDigits(todayClasses.length)}টি ক্লাস দেখতে ডানে-বামে সোয়াইপ করুন →`
               )}
             </p>
             <div className="flex overflow-x-auto snap-x snap-mandatory gap-3 pb-1 -mx-3.5 px-3.5 no-scrollbar sm:mx-0 sm:px-0 sm:pb-0 sm:grid sm:grid-cols-2 lg:grid-cols-3">
@@ -704,6 +717,7 @@ export default function StudentDashboardClient({
                     {n.publishedAt && (
                       <span className="text-[10px] font-mono text-slate-400 shrink-0">
                         {new Date(n.publishedAt).toLocaleDateString("en-GB", {
+                          timeZone: DHAKA_TIMEZONE,
                           day: "2-digit",
                           month: "short",
                         })}
@@ -760,11 +774,11 @@ export default function StudentDashboardClient({
                     </p>
                     <p className="text-[11px] text-slate-500 mt-0.5 truncate">
                       {ex.examName} • {ex.startTime}
-                      {ex.room ? ` • Room ${ex.room}` : ""}
+                      {ex.room ? ` • ${pick("Room", "কক্ষ")} ${ex.room}` : ""}
                     </p>
                   </div>
                   <span className="shrink-0 rounded-xl bg-indigo-50 border border-indigo-200 px-2.5 py-1 text-[11px] font-extrabold text-indigo-800 font-mono">
-                    {getDaysUntil(ex.examDate, isBn)}
+                    {getDaysUntil(ex.examDate, resolvedTodayIso, isBn)}
                   </span>
                 </div>
               ))
@@ -918,6 +932,7 @@ export default function StudentDashboardClient({
                 <p className="text-xs font-semibold text-slate-400">
                   {pick("Published:", "প্রকাশিত:")}{" "}
                   {new Date(selectedNotice.publishedAt).toLocaleDateString("en-GB", {
+                    timeZone: DHAKA_TIMEZONE,
                     day: "2-digit",
                     month: "long",
                     year: "numeric",

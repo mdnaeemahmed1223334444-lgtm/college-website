@@ -9,7 +9,7 @@ import {
   StaggerReveal,
 } from "@/components/student/motion/MotionPrimitives";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
-import { localizeStudyGroup } from "@/lib/i18n/translations";
+import { localizeStudyGroup, toBanglaDigits } from "@/lib/i18n/translations";
 
 export interface ResultSubjectRow {
   id: string;
@@ -132,7 +132,10 @@ export default function StudentResultsClient({
                     : "text-slate-600 hover:bg-slate-100"
                 }`}
               >
-                {pick(`All Exams (${groups.length})`, `সকল পরীক্ষা (${groups.length})`)}
+                {pick(
+                  `All Exams (${groups.length})`,
+                  `সকল পরীক্ষা (${toBanglaDigits(groups.length)})`
+                )}
               </button>
               {groups.map((g) => (
                 <button
@@ -167,7 +170,10 @@ export default function StudentResultsClient({
                     </h2>
                     <p className="text-xs text-blue-200 mt-0.5">
                       {batchName} • {localizeStudyGroup(locale, studyGroup) || studyGroup?.replace("_", " ").toUpperCase()} •{" "}
-                      {pick(`${group.items.length} Subjects`, `${group.items.length}টি বিষয়`)}
+                      {pick(
+                        `${group.items.length} Subjects`,
+                        `${toBanglaDigits(group.items.length)}টি বিষয়`
+                      )}
                     </p>
                   </div>
 
@@ -177,7 +183,8 @@ export default function StudentResultsClient({
                         {pick("Total Score", "মোট নম্বর")}
                       </div>
                       <div className="text-sm sm:text-base font-black font-mono">
-                        <AnimatedCounter value={group.totalObtained} /> / {group.totalPossible}
+                        <AnimatedCounter value={group.totalObtained} localizeDigits={false} /> /{" "}
+                        {group.totalPossible}
                       </div>
                     </div>
 
@@ -187,7 +194,11 @@ export default function StudentResultsClient({
                           {pick("GPA", "জিপিএ")}
                         </div>
                         <div className="text-sm sm:text-base font-black font-mono text-white">
-                          <AnimatedCounter value={group.avgGpa} decimals={2} />
+                          <AnimatedCounter
+                            value={group.avgGpa}
+                            decimals={2}
+                            localizeDigits={false}
+                          />
                         </div>
                       </div>
                     )}
@@ -198,6 +209,7 @@ export default function StudentResultsClient({
                         size={56}
                         strokeWidth={6}
                         colorClass={group.percentage >= 60 ? "text-emerald-500" : "text-amber-500"}
+                        localizeDigits={false}
                       />
                     </div>
                   </div>

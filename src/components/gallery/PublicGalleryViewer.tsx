@@ -2,6 +2,8 @@
 
 import { useState, useEffect } from "react";
 import { isMeaningfulTitle } from "@/features/content/types";
+import { useLanguage } from "@/lib/i18n/LanguageProvider";
+import { toBanglaDigits } from "@/lib/i18n/translations";
 
 interface PhotoItem {
   id: string;
@@ -19,6 +21,7 @@ function Lightbox({
   onClose: () => void;
 }) {
   const [current, setCurrent] = useState(startIndex);
+  const { locale, pick } = useLanguage();
 
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
@@ -41,7 +44,7 @@ function Lightbox({
       <div className="relative max-w-5xl w-full mx-4" onClick={(e) => e.stopPropagation()}>
         <button
           onClick={onClose}
-          aria-label="Close photo preview"
+          aria-label={pick("Close photo preview", "ছবির প্রিভিউ বন্ধ করুন")}
           className="absolute -top-10 right-0 text-white/70 hover:text-white text-3xl font-light transition z-10 cursor-pointer"
         >
           ✕
@@ -58,7 +61,9 @@ function Lightbox({
             <div className="absolute bottom-0 left-0 right-0 bg-[#101f32]/90 backdrop-blur-sm px-6 py-4 border-t border-[#c5a46d]/30">
               <p className="text-white text-sm font-medium font-serif">{activePhoto.title}</p>
               <p className="text-[#dfc89f] text-xs mt-0.5">
-                {current + 1} of {images.length}
+                {locale === "bn"
+                  ? `${toBanglaDigits(current + 1)} / ${toBanglaDigits(images.length)}`
+                  : `${current + 1} of ${images.length}`}
               </p>
             </div>
           )}
@@ -68,14 +73,14 @@ function Lightbox({
           <>
             <button
               onClick={() => setCurrent((c) => (c - 1 + images.length) % images.length)}
-              aria-label="Previous photo"
+              aria-label={pick("Previous photo", "পূর্ববর্তী ছবি")}
               className="absolute left-3 top-1/2 -translate-y-1/2 bg-[#101f32]/80 border border-[#c5a46d] text-[#c5a46d] hover:bg-[#c5a46d] hover:text-[#101f32] w-11 h-11 flex items-center justify-center transition text-xl cursor-pointer"
             >
               ‹
             </button>
             <button
               onClick={() => setCurrent((c) => (c + 1) % images.length)}
-              aria-label="Next photo"
+              aria-label={pick("Next photo", "পরবর্তী ছবি")}
               className="absolute right-3 top-1/2 -translate-y-1/2 bg-[#101f32]/80 border border-[#c5a46d] text-[#c5a46d] hover:bg-[#c5a46d] hover:text-[#101f32] w-11 h-11 flex items-center justify-center transition text-xl cursor-pointer"
             >
               ›
@@ -89,14 +94,20 @@ function Lightbox({
 
 export default function PublicGalleryViewer({ initialPhotos }: { initialPhotos: PhotoItem[] }) {
   const [lightbox, setLightbox] = useState<{ open: boolean; idx: number }>({ open: false, idx: 0 });
+  const { pick } = useLanguage();
 
   if (initialPhotos.length === 0) {
     return (
       <div className="rounded-xl border border-[#e9e5dc] bg-white p-16 text-center shadow-xs space-y-3">
         <span className="text-4xl block">🖼️</span>
-        <h3 className="font-serif text-lg font-semibold text-[#101f32]">No Photos in Gallery Yet</h3>
+        <h3 className="font-serif text-lg font-semibold text-[#101f32]">
+          {pick("No Photos in Gallery Yet", "গ্যালারিতে এখনো কোনো ছবি নেই")}
+        </h3>
         <p className="text-xs text-[#7b8490] max-w-md mx-auto">
-          Our photo gallery is currently being updated. Please check back soon for campus highlights and event moments.
+          {pick(
+            "Our photo gallery is currently being updated. Please check back soon for campus highlights and event moments.",
+            "আমাদের ফটো গ্যালারি বর্তমানে হালনাগাদ করা হচ্ছে। ক্যাম্পাসের স্মরণীয় মুহূর্ত ও অনুষ্ঠানের ছবি দেখতে শীঘ্রই আবার আসুন।"
+          )}
         </p>
       </div>
     );

@@ -1,7 +1,13 @@
 import Link from "next/link";
 import { getNotices } from "@/features/content/queries";
 import { getServerLocale } from "@/lib/i18n/server";
-import { localizeNoticeCategory, pick } from "@/lib/i18n/translations";
+import {
+  localizeMonthShort,
+  localizeNoticeCategory,
+  pick,
+  toBanglaDigits,
+} from "@/lib/i18n/translations";
+import { DHAKA_TIMEZONE } from "@/lib/utils/datetime";
 
 export const metadata = {
   title: "Notices & Circulars",
@@ -19,12 +25,33 @@ export default async function PublicNoticesPage({
   const categories = ["all", "Academic", "Admission", "Examination", "General", "Administrative"];
 
   function formatNoticeDate(dateStr?: string) {
-    if (!dateStr) return { day: "24", month: "NOV", year: "2026" };
-    const d = new Date(dateStr);
-    const day = String(d.getDate()).padStart(2, "0");
-    const month = d.toLocaleDateString("en-US", { month: "short" }).toUpperCase();
-    const year = d.getFullYear();
-    return { day, month, year };
+    let rawDay = "24";
+    let rawMonth = "NOV";
+    let rawYear = "2026";
+    if (dateStr) {
+      const d = new Date(dateStr);
+      if (!Number.isNaN(d.getTime())) {
+        rawDay = new Intl.DateTimeFormat("en-US", {
+          timeZone: DHAKA_TIMEZONE,
+          day: "2-digit",
+        }).format(d);
+        rawMonth = new Intl.DateTimeFormat("en-US", {
+          timeZone: DHAKA_TIMEZONE,
+          month: "short",
+        })
+          .format(d)
+          .toUpperCase();
+        rawYear = new Intl.DateTimeFormat("en-US", {
+          timeZone: DHAKA_TIMEZONE,
+          year: "numeric",
+        }).format(d);
+      }
+    }
+    return {
+      day: locale === "bn" ? toBanglaDigits(rawDay) : rawDay,
+      month: localizeMonthShort(locale, rawMonth),
+      year: locale === "bn" ? toBanglaDigits(rawYear) : rawYear,
+    };
   }
 
   return (
@@ -64,7 +91,9 @@ export default async function PublicNoticesPage({
             <Link
               key={c}
               href={c === "all" ? "/notices" : `/notices?category=${encodeURIComponent(c)}`}
-              className={`px-4 py-2 text-xs font-bold uppercase tracking-wider transition cursor-pointer ${
+              className={`whitespace-nowrap px-4 py-2 text-xs font-bold transition cursor-pointer ${
+                locale === "bn" ? "tracking-normal normal-case" : "uppercase tracking-wider"
+              } ${
                 isActive
                   ? "bg-[#c5a46d] text-[#101f32] shadow-md"
                   : "bg-white border border-[#e9e5dc] text-[#283444] hover:border-[#c5a46d] hover:text-[#c5a46d]"
@@ -104,7 +133,7 @@ export default async function PublicNoticesPage({
                 {/* Rotating date block */}
                 <div className="notice-date">
                   <strong>{day}</strong>
-                  <small>{month}</small>
+                  <small style={locale === "bn" ? { fontSize: "11px" } : undefined}>{month}</small>
                 </div>
 
                 <div className="notice-content flex-1 min-w-0">

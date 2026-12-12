@@ -18,7 +18,9 @@ import {
   localizeCollegeName,
   localizeDayName,
   localizeNoticeCategory,
+  toBanglaDigits,
 } from "@/lib/i18n/translations";
+import { DHAKA_TIMEZONE } from "@/lib/utils/datetime";
 
 interface TeacherDashboardClientProps {
   teacherName: string;
@@ -191,7 +193,10 @@ export default function TeacherDashboardClient({
             key: "total-students",
             label: pick("Total Students", "মোট শিক্ষার্থী"),
             value: totalStudents,
-            sub: pick(`${activeStudents} active enrolled`, `${activeStudents} জন সক্রিয় শিক্ষার্থী`),
+            sub: pick(
+              `${activeStudents} active enrolled`,
+              `${toBanglaDigits(activeStudents)} জন সক্রিয় শিক্ষার্থী`
+            ),
             icon: "🎓",
             spotlight: "rgba(16, 185, 129, 0.2)",
           },
@@ -199,7 +204,10 @@ export default function TeacherDashboardClient({
             key: "present-today",
             label: pick("Present Today", "আজ উপস্থিত"),
             value: presentToday,
-            sub: pick(`${lateToday} late check-ins`, `${lateToday} জন বিলম্বে উপস্থিত`),
+            sub: pick(
+              `${lateToday} late check-ins`,
+              `${toBanglaDigits(lateToday)} জন বিলম্বে উপস্থিত`
+            ),
             icon: "✅",
             spotlight: "rgba(20, 184, 166, 0.2)",
           },
@@ -323,6 +331,7 @@ export default function TeacherDashboardClient({
                       {n.publishedAt && (
                         <span className="text-[10px] font-mono text-slate-400">
                           {new Date(n.publishedAt).toLocaleDateString("en-GB", {
+                            timeZone: DHAKA_TIMEZONE,
                             day: "2-digit",
                             month: "short",
                           })}

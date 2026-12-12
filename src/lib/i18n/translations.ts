@@ -13,6 +13,56 @@ export function pick(locale: Locale, en: string, bn: string): string {
   return locale === "bn" ? bn : en;
 }
 
+const BANGLA_DIGITS = ["০", "১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯"] as const;
+
+/**
+ * Converts ASCII digits (0-9) in a string or number to Bangla digits (০-৯).
+ */
+export function toBanglaDigits(input: string | number): string {
+  return String(input).replace(/[0-9]/g, (digit) => BANGLA_DIGITS[digit.charCodeAt(0) - 48] ?? digit);
+}
+
+/**
+ * Formats a number (using standard en-US grouping) or numeric string,
+ * converting ASCII digits to Bangla digits (০-৯) when locale is "bn".
+ */
+export function formatLocaleNumber(
+  locale: Locale,
+  value: number | string,
+  options?: Intl.NumberFormatOptions
+): string {
+  const formatted =
+    typeof value === "number"
+      ? value.toLocaleString("en-US", options)
+      : String(value);
+  return locale === "bn" ? toBanglaDigits(formatted) : formatted;
+}
+
+const MONTH_SHORT_BN_MAP: Record<string, string> = {
+  JAN: "জানু",
+  FEB: "ফেব",
+  MAR: "মার্চ",
+  APR: "এপ্রি",
+  MAY: "মে",
+  JUN: "জুন",
+  JUL: "জুলা",
+  AUG: "আগ",
+  SEP: "সেপ্ট",
+  SEPT: "সেপ্ট",
+  OCT: "অক্টো",
+  NOV: "নভে",
+  DEC: "ডিসে",
+};
+
+/**
+ * Localizes English short month names (JAN..DEC) to Bangla abbreviations when locale is "bn".
+ */
+export function localizeMonthShort(locale: Locale, monthShort: string): string {
+  if (!monthShort || locale !== "bn") return monthShort;
+  const key = monthShort.trim().toUpperCase();
+  return MONTH_SHORT_BN_MAP[key] || MONTH_SHORT_BN_MAP[key.slice(0, 3)] || monthShort;
+}
+
 /**
  * Localizes the default HRMDC college name into Bangla when switched to Bangla.
  * Custom institutional names entered by an admin are preserved gracefully.

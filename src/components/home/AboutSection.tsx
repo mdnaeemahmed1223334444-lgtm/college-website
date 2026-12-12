@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getBrandingSettings, getHomepageSettings } from "@/features/website/queries";
 import { getServerLocale } from "@/lib/i18n/server";
-import { localizeCollegeName, pick } from "@/lib/i18n/translations";
+import { localizeCollegeName, pick, toBanglaDigits } from "@/lib/i18n/translations";
 
 export default async function AboutSection() {
   const [branding, homepage, locale] = await Promise.all([
@@ -17,6 +17,7 @@ export default async function AboutSection() {
     !isNaN(estYear) && estYear > 1900 && estYear <= currentYear
       ? currentYear - estYear
       : 28;
+  const displayLegacyYears = locale === "bn" ? toBanglaDigits(legacyYears) : legacyYears;
 
   const mainPhoto =
     homepage.aboutMainImageUrl ||
@@ -61,8 +62,24 @@ export default async function AboutSection() {
           />
 
           <div className="about-badge">
-            <strong>{legacyYears}+</strong>
-            <small>{pick(locale, "Years of Legacy", "বছরের ঐতিহ্য")}</small>
+            <strong
+              style={
+                locale === "bn"
+                  ? { fontFamily: "'Hind Siliguri', 'DM Sans', sans-serif" }
+                  : undefined
+              }
+            >
+              {displayLegacyYears}+
+            </strong>
+            <small
+              style={
+                locale === "bn"
+                  ? { letterSpacing: 0, textTransform: "none", fontSize: "11px" }
+                  : undefined
+              }
+            >
+              {pick(locale, "Years of Legacy", "বছরের ঐতিহ্য")}
+            </small>
           </div>
         </div>
 

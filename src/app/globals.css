@@ -47,8 +47,8 @@ html[lang="bn"] .footer-col h4 {
 }
 
 html[lang="bn"] .eyebrow {
-  letter-spacing: 0.5px;
-  text-transform: none;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
   font-size: 12px;
 }
 
@@ -56,6 +56,27 @@ html[lang="bn"] .scroll-expand__title {
   font-family: 'Hind Siliguri', sans-serif !important;
   letter-spacing: 0 !important;
   line-height: 1.25;
+}
+
+html[lang="bn"] .stat strong,
+html[lang="bn"] .about-badge strong,
+html[lang="bn"] .notice-date strong {
+  font-family: 'Hind Siliguri', 'DM Sans', sans-serif !important;
+}
+
+html[lang="bn"] .topbar,
+html[lang="bn"] .nav-apply,
+html[lang="bn"] .btn,
+html[lang="bn"] .hero-scroll,
+html[lang="bn"] .intro-item span,
+html[lang="bn"] .about-badge small,
+html[lang="bn"] .academic-card a.explore-link,
+html[lang="bn"] .academic-card:hover a.explore-link,
+html[lang="bn"] .notice-date small,
+html[lang="bn"] .notice-content small,
+html[lang="bn"] .stat span {
+  letter-spacing: 0 !important;
+  text-transform: none !important;
 }
 
 .font-serif {

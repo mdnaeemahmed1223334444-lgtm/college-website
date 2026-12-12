@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
+import { formatLocaleNumber } from "@/lib/i18n/translations";
 
 interface StatItem {
   target: number;
@@ -19,7 +20,7 @@ const STATS: StatItem[] = [
 ];
 
 export default function StatsCounter() {
-  const { isBn } = useLanguage();
+  const { locale, isBn } = useLanguage();
   const containerRef = useRef<HTMLDivElement>(null);
   const hasAnimatedRef = useRef(false);
   const [counts, setCounts] = useState<number[]>(() => STATS.map(() => 0));
@@ -86,11 +87,25 @@ export default function StatsCounter() {
       <div className="max-w-7xl mx-auto px-4 stats-grid">
         {STATS.map((stat, idx) => (
           <div key={stat.label} className={`stat reveal ${stat.delayClass}`}>
-            <strong>
-              {counts[idx].toLocaleString()}
+            <strong
+              style={
+                isBn
+                  ? { fontFamily: "'Hind Siliguri', 'DM Sans', sans-serif" }
+                  : undefined
+              }
+            >
+              {formatLocaleNumber(locale, counts[idx])}
               {stat.suffix}
             </strong>
-            <span>{isBn ? stat.labelBn : stat.label}</span>
+            <span
+              style={
+                isBn
+                  ? { letterSpacing: 0, textTransform: "none", fontSize: "13px" }
+                  : undefined
+              }
+            >
+              {isBn ? stat.labelBn : stat.label}
+            </span>
           </div>
         ))}
       </div>

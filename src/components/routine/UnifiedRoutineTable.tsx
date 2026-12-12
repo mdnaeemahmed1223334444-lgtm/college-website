@@ -1,8 +1,19 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import type { PeriodSlot, BreakSlot } from "@/features/academic/routine-defaults";
 import { downloadRoutineAsPdf } from "@/lib/pdf/routine-pdf";
+import { useLanguage } from "@/lib/i18n/LanguageProvider";
+import {
+  localizeCollegeName,
+  localizeDayName,
+  localizeStudyGroup,
+  pick,
+  toBanglaDigits,
+  type Locale,
+} from "@/lib/i18n/translations";
+import { DHAKA_TIMEZONE } from "@/lib/utils/datetime";
 
 export interface RoutineCellData {
   periodNumber: number;
@@ -19,6 +30,8 @@ export interface RoutineCellData {
 export interface UnifiedRoutineTableProps {
   title?: string;
   subtitle?: string;
+  pdfTitle?: string;
+  pdfSubtitle?: string;
   institutionName?: string;
   todayName: string;
   periods: PeriodSlot[];
@@ -29,12 +42,18 @@ export interface UnifiedRoutineTableProps {
   selectedGroup?: string;
   onGroupChange?: (group: string) => void;
   showTeacherName?: boolean;
-  userRole?: "student" | "teacher" | "admin";
+  userRole?: "student" | "teacher" | "admin" | "public";
+}
+
+function hasNonAscii(text?: string): boolean {
+  return Boolean(text && /[^\x00-\x7F]/.test(text));
 }
 
 export default function UnifiedRoutineTable({
-  title = "7-Period Academic Class Routine",
+  title,
   subtitle,
+  pdfTitle,
+  pdfSubtitle,
   institutionName = "Hedayet Rashida Memorial Degree College (HRMDC)",
   todayName,
   periods,
@@ -47,22 +66,69 @@ export default function UnifiedRoutineTable({
   showTeacherName = true,
   userRole = "student",
 }: UnifiedRoutineTableProps) {
-  const [activeGroup, setActiveGroup] = useState(selectedGroup || "all");
+  const { locale } = useLanguage();
+  const pathname = usePathname();
+  const isAdmin = userRole === "admin" || Boolean(pathname?.startsWith("/admin"));
+  const effectiveLocale: Locale = isAdmin ? "en" : locale;
+  const isBn = effectiveLocale === "bn";
+
+  const [internalGroup, setInternalGroup] = useState(selectedGroup || "all");
+  const activeGroup = selectedGroup ?? internalGroup;
+
   const [mobileDay, setMobileDay] = useState(
     collegeDays.includes(todayName) ? todayName : collegeDays[0] || "Sunday"
   );
   const [mobileViewMode, setMobileViewMode] = useState<"cards" | "table">("cards");
+  const [printedDate, setPrintedDate] = useState<string>("");
+
+  // Populate print timestamp on client only using Asia/Dhaka timezone to avoid React hydration mismatches
+  useEffect(() => {
+    const formatted = new Intl.DateTimeFormat("en-GB", {
+      timeZone: DHAKA_TIMEZONE,
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+    }).format(new Date());
+    setPrintedDate(formatted);
+  }, []);
+
+  const displayTitle =
+    title ||
+    pick(
+      effectiveLocale,
+      "7-Period Academic Class Routine",
+      "৭-পিরিয়ড একাডেমিক ক্লাস রুটিন"
+    );
+
+  const displayInstitutionName = localizeCollegeName(effectiveLocale, institutionName);
+
+  const formatPeriodLabel = (periodNumber: number) =>
+    isBn ? `পিরিয়ড ${toBanglaDigits(periodNumber)}` : `Period ${periodNumber}`;
+
+  const formatGroupLabel = (grp: { id: string; label: string }) => {
+    if (!isBn) return grp.label;
+    const key = grp.id.toLowerCase();
+    if (key === "science" || key === "business_studies" || key === "humanities") {
+      return localizeStudyGroup("bn", key);
+    }
+    return grp.label;
+  };
 
   const handleGroupSelect = (group: string) => {
-    setActiveGroup(group);
+    setInternalGroup(group);
     if (onGroupChange) onGroupChange(group);
   };
 
   const handleDownloadPdf = () => {
     downloadRoutineAsPdf({
-      institutionName,
-      title,
-      subtitle,
+      institutionName: hasNonAscii(institutionName)
+        ? "Hedayet Rashida Memorial Degree College (HRMDC)"
+        : institutionName,
+      title:
+        pdfTitle ||
+        (hasNonAscii(displayTitle) ? "7-Period Academic Class Routine" : displayTitle),
+      subtitle:
+        pdfSubtitle || (hasNonAscii(subtitle) ? undefined : subtitle),
       periods,
       tiffinBreak,
       collegeDays,
@@ -82,6 +148,9 @@ export default function UnifiedRoutineTable({
   // Periods before and after tiffin break
   const morningPeriods = periods.filter((p) => p.number <= tiffinBreak.afterPeriod);
   const afternoonPeriods = periods.filter((p) => p.number > tiffinBreak.afterPeriod);
+
+  const displayTodayName = localizeDayName(effectiveLocale, todayName);
+  const displayMobileDay = localizeDayName(effectiveLocale, mobileDay);
 
   return (
     <div className="space-y-4">
@@ -148,29 +217,45 @@ export default function UnifiedRoutineTable({
 
       {/* Official Print Header (Visible only when printing or saving as PDF) */}
       <div className="print-only text-center pb-3 border-b-2 border-gray-900 mb-4">
-        <h1 className="text-xl font-black text-gray-900 uppercase tracking-wide">
-          {institutionName}
+        <h1
+          className={`text-xl font-black text-gray-900 ${
+            isBn ? "" : "uppercase tracking-wide"
+          }`}
+        >
+          {displayInstitutionName}
         </h1>
-        <p className="text-sm font-bold text-gray-800 mt-0.5">{title}</p>
+        <p className="text-sm font-bold text-gray-800 mt-0.5">{displayTitle}</p>
         {subtitle && <p className="text-xs text-gray-600 mt-0.5">{subtitle}</p>}
         <div className="flex items-center justify-between text-[11px] text-gray-500 mt-2 px-2">
-          <span>Official 7-Period Timetable (Recess / Tiffin after 3rd Period)</span>
-          <span>Printed on: {new Date().toLocaleDateString("en-GB")}</span>
+          <span>
+            {pick(
+              effectiveLocale,
+              "Official 7-Period Timetable (Recess / Tiffin after 3rd Period)",
+              "অফিসিয়াল ৭-পিরিয়ড সময়সূচী (৩য় পিরিয়ডের পর টিফিন বিরতি)"
+            )}
+          </span>
+          {printedDate && (
+            <span>
+              {pick(effectiveLocale, "Printed on:", "মুদ্রণের তারিখ:")}{" "}
+              {isBn ? toBanglaDigits(printedDate) : printedDate}
+            </span>
+          )}
         </div>
       </div>
 
       {/* Screen Controls Header */}
       <div className="no-print flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white p-4 rounded-xl border border-gray-200 shadow-xs">
         <div>
-          <div className="flex items-center gap-2">
-            <h2 className="text-lg font-bold text-gray-900">{title}</h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-lg font-bold text-gray-900">{displayTitle}</h2>
             {isWeekendToday ? (
               <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-800">
-                🎉 Weekend Off-Day
+                {pick(effectiveLocale, "🎉 Weekend Off-Day", "🎉 সাপ্তাহিক ছুটি")}
               </span>
             ) : (
               <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-bold text-blue-800 flex items-center gap-1">
-                <span>📅 Today:</span> <strong>{todayName}</strong>
+                <span>{pick(effectiveLocale, "📅 Today:", "📅 আজ:")}</span>{" "}
+                <strong>{displayTodayName}</strong>
               </span>
             )}
           </div>
@@ -191,7 +276,7 @@ export default function UnifiedRoutineTable({
                       : "text-gray-600 hover:text-gray-900"
                   }`}
                 >
-                  {grp.label}
+                  {formatGroupLabel(grp)}
                 </button>
               ))}
             </div>
@@ -201,7 +286,11 @@ export default function UnifiedRoutineTable({
             type="button"
             onClick={handleDownloadPdf}
             className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition-all active:scale-95 cursor-pointer"
-            title="Download PDF directly to your device"
+            title={pick(
+              effectiveLocale,
+              "Download PDF directly to your device",
+              "আপনার ডিভাইসে সরাসরি PDF ডাউনলোড করুন"
+            )}
           >
             <svg
               className="w-4 h-4"
@@ -217,14 +306,18 @@ export default function UnifiedRoutineTable({
                 d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
               />
             </svg>
-            <span>📥 Download PDF</span>
+            <span>{pick(effectiveLocale, "📥 Download PDF", "📥 PDF ডাউনলোড")}</span>
           </button>
 
           <button
             type="button"
             onClick={handlePrint}
             className="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white hover:bg-gray-50 px-3 py-2 text-xs font-bold text-gray-700 shadow-2xs transition-all active:scale-95 cursor-pointer"
-            title="Open browser print dialog"
+            title={pick(
+              effectiveLocale,
+              "Open browser print dialog",
+              "ব্রাউজারের প্রিন্ট ডায়ালগ খুলুন"
+            )}
           >
             <svg
               className="w-4 h-4"
@@ -240,7 +333,7 @@ export default function UnifiedRoutineTable({
                 d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"
               />
             </svg>
-            <span>🖨️ Print</span>
+            <span>{pick(effectiveLocale, "🖨️ Print", "🖨️ প্রিন্ট")}</span>
           </button>
         </div>
       </div>
@@ -249,23 +342,43 @@ export default function UnifiedRoutineTable({
       <div className="no-print rounded-xl border border-blue-100 bg-gradient-to-r from-blue-50/80 to-indigo-50/80 p-3.5 text-xs text-blue-900 flex items-start gap-2.5 shadow-xs">
         <span className="text-lg shrink-0">ℹ️</span>
         <div className="leading-relaxed">
-          <p className="font-bold">7-Period Academic Routine Structure:</p>
-          <p className="text-blue-800 mt-0.5">
-            • <strong>Morning Theory:</strong> Period 1 to 3 (09:00 AM – 11:15 AM)
-            <br />
-            • <strong>Tiffin Break (Recess):</strong> 11:15 AM – 11:45 AM (30 minutes break after 3 periods)
-            <br />
-            • <strong>Afternoon Theory & Lab:</strong> Period 4 to 7 (11:45 AM – 02:35 PM)
-            <br />
-            • <strong>Special Exemptions:</strong> Physical Training (PT) and Practical classes are non-mandatory dismissal activities; departing before or during them does not flag early departure.
+          <p className="font-bold">
+            {pick(
+              effectiveLocale,
+              "7-Period Academic Routine Structure:",
+              "৭-পিরিয়ড একাডেমিক রুটিন কাঠামো:"
+            )}
           </p>
+          {isBn ? (
+            <p className="text-blue-800 mt-0.5">
+              • <strong>সকালের তত্ত্বীয় ক্লাস:</strong> পিরিয়ড ১ থেকে ৩ (09:00 AM – 11:15 AM)
+              <br />
+              • <strong>টিফিন বিরতি:</strong> 11:15 AM – 11:45 AM (৩টি পিরিয়ডের পর ৩০ মিনিটের বিরতি)
+              <br />
+              • <strong>দুপুরের তত্ত্বীয় ও ব্যবহারিক ক্লাস:</strong> পিরিয়ড ৪ থেকে ৭ (11:45 AM – 02:35 PM)
+              <br />
+              • <strong>বিশেষ ছাড়:</strong> পিটি (PT) এবং ব্যবহারিক (Practical) ক্লাস বাধ্যতামূলক প্রস্থান কার্যক্রমের আওতাভুক্ত নয়; এগুলোর আগে বা চলাকালে প্রস্থান করলে আগেই প্রস্থান হিসেবে চিহ্নিত হয় না।
+            </p>
+          ) : (
+            <p className="text-blue-800 mt-0.5">
+              • <strong>Morning Theory:</strong> Period 1 to 3 (09:00 AM – 11:15 AM)
+              <br />
+              • <strong>Tiffin Break (Recess):</strong> 11:15 AM – 11:45 AM (30 minutes break after 3 periods)
+              <br />
+              • <strong>Afternoon Theory &amp; Lab:</strong> Period 4 to 7 (11:45 AM – 02:35 PM)
+              <br />
+              • <strong>Special Exemptions:</strong> Physical Training (PT) and Practical classes are non-mandatory dismissal activities; departing before or during them does not flag early departure.
+            </p>
+          )}
         </div>
       </div>
 
       {/* Mobile View Toggle & Day Tabs (Mobile Only) */}
       <div className="no-print block md:hidden space-y-3">
         <div className="flex items-center justify-between gap-2 bg-gray-100 p-1.5 rounded-xl text-xs font-bold">
-          <span className="text-gray-600 pl-1">Mobile View:</span>
+          <span className="text-gray-600 pl-1">
+            {pick(effectiveLocale, "Mobile View:", "মোবাইল ভিউ:")}
+          </span>
           <div className="flex items-center gap-1">
             <button
               type="button"
@@ -276,7 +389,7 @@ export default function UnifiedRoutineTable({
                   : "bg-transparent text-gray-700 hover:bg-gray-200"
               }`}
             >
-              📱 Day Cards
+              {pick(effectiveLocale, "📱 Day Cards", "📱 দিনভিত্তিক কার্ড")}
             </button>
             <button
               type="button"
@@ -287,7 +400,7 @@ export default function UnifiedRoutineTable({
                   : "bg-transparent text-gray-700 hover:bg-gray-200"
               }`}
             >
-              📊 Full Grid
+              {pick(effectiveLocale, "📊 Full Grid", "📊 সম্পূর্ণ টেবিল")}
             </button>
           </div>
         </div>
@@ -311,14 +424,14 @@ export default function UnifiedRoutineTable({
                         : "bg-white text-gray-700 border border-gray-200 hover:bg-gray-50"
                     }`}
                   >
-                    <span>{d}</span>
+                    <span>{localizeDayName(effectiveLocale, d)}</span>
                     {isToday && (
                       <span
                         className={`text-[9px] px-1 py-0.2 rounded font-black ${
                           isSelected ? "bg-white text-blue-900" : "bg-blue-100 text-blue-800"
                         }`}
                       >
-                        TODAY
+                        {pick(effectiveLocale, "TODAY", "আজ")}
                       </span>
                     )}
                   </button>
@@ -332,20 +445,28 @@ export default function UnifiedRoutineTable({
               className="profile-panel-switch bg-white rounded-xl border border-gray-200 p-3 shadow-xs flex items-center justify-between"
             >
               <div>
-                <span className="text-xs font-bold text-gray-500 uppercase tracking-wider block">
-                  Selected Day Schedule
+                <span
+                  className={`text-xs font-bold text-gray-500 block ${
+                    isBn ? "" : "uppercase tracking-wider"
+                  }`}
+                >
+                  {pick(effectiveLocale, "Selected Day Schedule", "নির্বাচিত দিনের সময়সূচী")}
                 </span>
                 <span className="text-base font-black text-gray-900 flex items-center gap-1.5">
-                  <span>📅 {mobileDay}</span>
+                  <span>📅 {displayMobileDay}</span>
                   {mobileDay === todayName && (
                     <span className="bg-emerald-100 text-emerald-800 text-[10px] font-black px-2 py-0.5 rounded-full">
-                      Active Today
+                      {pick(effectiveLocale, "Active Today", "আজকের ক্লাস")}
                     </span>
                   )}
                 </span>
               </div>
               <span className="text-xs font-bold text-gray-500">
-                7 Periods + Recess
+                {pick(
+                  effectiveLocale,
+                  `${periods.length} Periods + Recess`,
+                  `${toBanglaDigits(periods.length)} পিরিয়ড + বিরতি`
+                )}
               </span>
             </div>
 
@@ -373,7 +494,7 @@ export default function UnifiedRoutineTable({
                     <div className="flex items-center justify-between mb-1.5">
                       <div className="flex items-center gap-1.5">
                         <span className="rounded-md bg-slate-900 text-white font-mono font-bold text-[10px] px-2 py-0.5">
-                          Period {slot.number}
+                          {formatPeriodLabel(slot.number)}
                         </span>
                         <span className="text-xs font-mono font-semibold text-gray-600">
                           {slot.defaultStart} – {slot.defaultEnd}
@@ -381,13 +502,21 @@ export default function UnifiedRoutineTable({
                       </div>
                       <div className="flex items-center gap-1">
                         {isPT && (
-                          <span className="rounded bg-orange-200 text-orange-900 px-1.5 py-0.5 text-[9px] font-black uppercase">
-                            🏃 PT Class
+                          <span
+                            className={`rounded bg-orange-200 text-orange-900 px-1.5 py-0.5 text-[9px] font-black ${
+                              isBn ? "" : "uppercase"
+                            }`}
+                          >
+                            {pick(effectiveLocale, "🏃 PT Class", "🏃 পিটি ক্লাস")}
                           </span>
                         )}
                         {isPractical && (
-                          <span className="rounded bg-purple-200 text-purple-900 px-1.5 py-0.5 text-[9px] font-black uppercase">
-                            🔬 Practical Lab
+                          <span
+                            className={`rounded bg-purple-200 text-purple-900 px-1.5 py-0.5 text-[9px] font-black ${
+                              isBn ? "" : "uppercase"
+                            }`}
+                          >
+                            {pick(effectiveLocale, "🔬 Practical Lab", "🔬 ব্যবহারিক ল্যাব")}
                           </span>
                         )}
                       </div>
@@ -399,7 +528,7 @@ export default function UnifiedRoutineTable({
 
                     {showTeacherName && cell?.teacherName && (
                       <div className="mt-1.5 text-xs text-gray-600 flex items-center gap-1">
-                        <span>👨‍🏫 Faculty:</span>
+                        <span>{pick(effectiveLocale, "👨‍🏫 Faculty:", "👨‍🏫 শিক্ষক:")}</span>
                         <span className="font-medium text-gray-800">{cell.teacherName}</span>
                       </div>
                     )}
@@ -412,15 +541,24 @@ export default function UnifiedRoutineTable({
                 <span className="text-2xl">🥪</span>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between">
-                    <span className="font-extrabold text-xs text-amber-950 uppercase tracking-wider">
-                      Tiffin Break (Recess)
+                    <span
+                      className={`font-extrabold text-xs text-amber-950 ${
+                        isBn ? "" : "uppercase tracking-wider"
+                      }`}
+                    >
+                      {pick(effectiveLocale, "Tiffin Break (Recess)", "টিফিন বিরতি")}
                     </span>
                     <span className="font-mono text-xs font-bold text-amber-900">
-                      30 Min
+                      {pick(effectiveLocale, "30 Min", "৩০ মিনিট")}
                     </span>
                   </div>
                   <p className="text-xs text-amber-800 mt-0.5 font-medium">
-                    {tiffinBreak.defaultStart} – {tiffinBreak.defaultEnd} • Campus lunch & recess interval
+                    {tiffinBreak.defaultStart} – {tiffinBreak.defaultEnd} •{" "}
+                    {pick(
+                      effectiveLocale,
+                      "Campus lunch & recess interval",
+                      "ক্যাম্পাস টিফিন ও বিশ্রাম বিরতি"
+                    )}
                   </p>
                 </div>
               </div>
@@ -447,7 +585,7 @@ export default function UnifiedRoutineTable({
                     <div className="flex items-center justify-between mb-1.5">
                       <div className="flex items-center gap-1.5">
                         <span className="rounded-md bg-slate-900 text-white font-mono font-bold text-[10px] px-2 py-0.5">
-                          Period {slot.number}
+                          {formatPeriodLabel(slot.number)}
                         </span>
                         <span className="text-xs font-mono font-semibold text-gray-600">
                           {slot.defaultStart} – {slot.defaultEnd}
@@ -455,13 +593,21 @@ export default function UnifiedRoutineTable({
                       </div>
                       <div className="flex items-center gap-1">
                         {isPT && (
-                          <span className="rounded bg-orange-200 text-orange-900 px-1.5 py-0.5 text-[9px] font-black uppercase">
-                            🏃 PT Class
+                          <span
+                            className={`rounded bg-orange-200 text-orange-900 px-1.5 py-0.5 text-[9px] font-black ${
+                              isBn ? "" : "uppercase"
+                            }`}
+                          >
+                            {pick(effectiveLocale, "🏃 PT Class", "🏃 পিটি ক্লাস")}
                           </span>
                         )}
                         {isPractical && (
-                          <span className="rounded bg-purple-200 text-purple-900 px-1.5 py-0.5 text-[9px] font-black uppercase">
-                            🔬 Practical Lab
+                          <span
+                            className={`rounded bg-purple-200 text-purple-900 px-1.5 py-0.5 text-[9px] font-black ${
+                              isBn ? "" : "uppercase"
+                            }`}
+                          >
+                            {pick(effectiveLocale, "🔬 Practical Lab", "🔬 ব্যবহারিক ল্যাব")}
                           </span>
                         )}
                       </div>
@@ -473,7 +619,7 @@ export default function UnifiedRoutineTable({
 
                     {showTeacherName && cell?.teacherName && (
                       <div className="mt-1.5 text-xs text-gray-600 flex items-center gap-1">
-                        <span>👨‍🏫 Faculty:</span>
+                        <span>{pick(effectiveLocale, "👨‍🏫 Faculty:", "👨‍🏫 শিক্ষক:")}</span>
                         <span className="font-medium text-gray-800">{cell.teacherName}</span>
                       </div>
                     )}
@@ -495,15 +641,21 @@ export default function UnifiedRoutineTable({
           <table className="routine-table w-full text-left border-collapse text-xs min-w-[760px]">
             <thead>
               <tr className="bg-slate-900 text-white font-bold border-b border-slate-800">
-                <th className="px-2 py-3 border-r border-slate-800 uppercase tracking-wider w-20 text-center shrink-0">
-                  Day
+                <th
+                  className={`px-2 py-3 border-r border-slate-800 w-20 text-center shrink-0 ${
+                    isBn ? "" : "uppercase tracking-wider"
+                  }`}
+                >
+                  {pick(effectiveLocale, "Day", "বার")}
                 </th>
                 {morningPeriods.map((slot) => (
                   <th
                     key={slot.number}
                     className="px-2 py-2.5 border-r border-slate-800 text-center min-w-[95px] lg:min-w-[110px]"
                   >
-                    <div className="font-black text-xs text-white">Period {slot.number}</div>
+                    <div className="font-black text-xs text-white">
+                      {formatPeriodLabel(slot.number)}
+                    </div>
                     <div className="text-[10px] text-blue-200 font-mono mt-0.5">
                       {slot.defaultStart} – {slot.defaultEnd}
                     </div>
@@ -514,13 +666,17 @@ export default function UnifiedRoutineTable({
                 <th className="break-column px-1.5 py-2.5 border-r border-amber-300 bg-amber-500 text-slate-900 text-center w-20 min-w-[75px] shrink-0">
                   <div className="flex items-center justify-center gap-1 font-black text-[11px] text-slate-950">
                     <span>☕</span>
-                    <span>TIFFIN</span>
+                    <span>{pick(effectiveLocale, "TIFFIN", "টিফিন")}</span>
                   </div>
                   <div className="text-[9px] font-mono font-bold text-slate-900 mt-0.5 whitespace-nowrap">
                     {tiffinBreak.defaultStart}–{tiffinBreak.defaultEnd}
                   </div>
-                  <div className="text-[8px] uppercase tracking-wider font-extrabold text-amber-950">
-                    (Break)
+                  <div
+                    className={`text-[8px] font-extrabold text-amber-950 ${
+                      isBn ? "" : "uppercase tracking-wider"
+                    }`}
+                  >
+                    {pick(effectiveLocale, "(Break)", "(বিরতি)")}
                   </div>
                 </th>
 
@@ -529,7 +685,9 @@ export default function UnifiedRoutineTable({
                     key={slot.number}
                     className="px-2 py-2.5 border-r border-slate-800 text-center min-w-[95px] lg:min-w-[110px] last:border-0"
                   >
-                    <div className="font-black text-xs text-white">Period {slot.number}</div>
+                    <div className="font-black text-xs text-white">
+                      {formatPeriodLabel(slot.number)}
+                    </div>
                     <div className="text-[10px] text-blue-200 font-mono mt-0.5">
                       {slot.defaultStart} – {slot.defaultEnd}
                     </div>
@@ -558,10 +716,20 @@ export default function UnifiedRoutineTable({
                       }`}
                     >
                       <div className="flex flex-col items-center justify-center gap-1">
-                        <span className="text-xs uppercase tracking-wide">{day}</span>
+                        <span
+                          className={`text-xs ${
+                            isBn ? "" : "uppercase tracking-wide"
+                          }`}
+                        >
+                          {localizeDayName(effectiveLocale, day)}
+                        </span>
                         {isToday && (
-                          <span className="rounded bg-blue-600 text-white text-[9px] font-black px-1.5 py-0.5 uppercase tracking-wider animate-pulse">
-                            ⭐ TODAY
+                          <span
+                            className={`rounded bg-blue-600 text-white text-[9px] font-black px-1.5 py-0.5 animate-pulse ${
+                              isBn ? "" : "uppercase tracking-wider"
+                            }`}
+                          >
+                            {pick(effectiveLocale, "⭐ TODAY", "⭐ আজ")}
                           </span>
                         )}
                       </div>
@@ -592,12 +760,12 @@ export default function UnifiedRoutineTable({
                               </span>
                               {isPT && (
                                 <span className="shrink-0 rounded bg-orange-100 text-orange-900 border border-orange-300 px-1 py-0.2 text-[9px] font-black">
-                                  🏃 PT
+                                  {pick(effectiveLocale, "🏃 PT", "🏃 পিটি")}
                                 </span>
                               )}
                               {isPractical && (
                                 <span className="shrink-0 rounded bg-purple-100 text-purple-900 border border-purple-300 px-1 py-0.2 text-[9px] font-black">
-                                  🔬 Lab
+                                  {pick(effectiveLocale, "🔬 Lab", "🔬 ল্যাব")}
                                 </span>
                               )}
                             </div>
@@ -623,11 +791,15 @@ export default function UnifiedRoutineTable({
                     <td className="break-column px-2 py-2.5 border-r border-amber-300 bg-amber-50/70 text-center align-middle">
                       <div className="flex flex-col items-center justify-center text-amber-900">
                         <span className="text-sm">🥪</span>
-                        <span className="text-[9px] font-extrabold uppercase tracking-tight">
-                          Recess
+                        <span
+                          className={`text-[9px] font-extrabold ${
+                            isBn ? "" : "uppercase tracking-tight"
+                          }`}
+                        >
+                          {pick(effectiveLocale, "Recess", "বিরতি")}
                         </span>
                         <span className="text-[9px] text-amber-700 font-mono">
-                          30 Min
+                          {pick(effectiveLocale, "30 Min", "৩০ মিনিট")}
                         </span>
                       </div>
                     </td>
@@ -657,12 +829,12 @@ export default function UnifiedRoutineTable({
                               </span>
                               {isPT && (
                                 <span className="shrink-0 rounded bg-orange-100 text-orange-900 border border-orange-300 px-1 py-0.2 text-[9px] font-black">
-                                  🏃 PT
+                                  {pick(effectiveLocale, "🏃 PT", "🏃 পিটি")}
                                 </span>
                               )}
                               {isPractical && (
                                 <span className="shrink-0 rounded bg-purple-100 text-purple-900 border border-purple-300 px-1 py-0.2 text-[9px] font-black">
-                                  🔬 Lab
+                                  {pick(effectiveLocale, "🔬 Lab", "🔬 ল্যাব")}
                                 </span>
                               )}
                             </div>
@@ -695,24 +867,32 @@ export default function UnifiedRoutineTable({
           <div className="flex items-center gap-3 flex-wrap">
             <span className="flex items-center gap-1 font-bold text-gray-700">
               <span className="inline-block w-2.5 h-2.5 rounded-full bg-blue-600"></span>
-              Blue Highlight: Today's Classes
+              {pick(effectiveLocale, "Blue Highlight: Today's Classes", "নীল রঙ: আজকের ক্লাস")}
             </span>
             <span className="flex items-center gap-1">
               <span className="inline-block w-2.5 h-2.5 rounded-full bg-orange-400"></span>
-              🏃 PT: Physical Training
+              {pick(effectiveLocale, "🏃 PT: Physical Training", "🏃 পিটি: শারীরিক শিক্ষা (PT)")}
             </span>
             <span className="flex items-center gap-1">
               <span className="inline-block w-2.5 h-2.5 rounded-full bg-purple-400"></span>
-              🔬 Lab: Practical Class
+              {pick(effectiveLocale, "🔬 Lab: Practical Class", "🔬 ল্যাব: ব্যবহারিক ক্লাস")}
             </span>
             <span className="flex items-center gap-1">
               <span className="inline-block w-2.5 h-2.5 rounded-full bg-amber-400"></span>
-              ☕ Recess: Tiffin Break (11:15–11:45 AM)
+              {pick(
+                effectiveLocale,
+                "☕ Recess: Tiffin Break (11:15–11:45 AM)",
+                "☕ বিরতি: টিফিন বিরতি (11:15–11:45 AM)"
+              )}
             </span>
           </div>
 
           <div className="font-medium text-gray-600">
-            🎉 Friday & Saturday are official weekly college holidays.
+            {pick(
+              effectiveLocale,
+              "🎉 Friday & Saturday are official weekly college holidays.",
+              "🎉 শুক্রবার ও শনিবার কলেজের সরকারি সাপ্তাহিক ছুটি।"
+            )}
           </div>
         </div>
       </div>
