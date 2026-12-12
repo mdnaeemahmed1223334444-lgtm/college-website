@@ -17,6 +17,12 @@ import {
   SpotlightCard,
   StarBorder,
 } from "@/components/ui/reactbits";
+import { useLanguage } from "@/lib/i18n/LanguageProvider";
+import {
+  localizeAttendanceStatus,
+  localizeDayName,
+  localizeNoticeCategory,
+} from "@/lib/i18n/translations";
 
 export interface DashboardStudentInfo {
   fullName: string;
@@ -104,58 +110,70 @@ const QUICK_LINKS = [
   {
     href: "/student/attendance",
     label: "Attendance",
+    labelBn: "উপস্থিতি",
     icon: "🪪",
     accent: "bg-emerald-50 text-emerald-700 ring-emerald-200/70",
     description: "Gate check-in & departure logs",
+    descriptionBn: "গেট চেক-ইন ও প্রস্থানের রেকর্ড",
   },
   {
     href: "/student/class-routine",
     label: "Class Routine",
+    labelBn: "ক্লাস রুটিন",
     icon: "📅",
     accent: "bg-blue-50 text-blue-700 ring-blue-200/70",
     description: "Weekly schedule & PDF download",
+    descriptionBn: "সাপ্তাহিক সময়সূচী ও পিডিএফ ডাউনলোড",
   },
   {
     href: "/student/exam-schedule",
     label: "Exam Schedule",
+    labelBn: "পরীক্ষার সময়সূচী",
     icon: "📝",
     accent: "bg-indigo-50 text-indigo-700 ring-indigo-200/70",
     description: "Upcoming exam dates & rooms",
+    descriptionBn: "আসন্ন পরীক্ষার তারিখ ও কক্ষ নম্বর",
   },
   {
     href: "/student/results",
     label: "Exam Results",
+    labelBn: "পরীক্ষার ফলাফল",
     icon: "🏆",
     accent: "bg-amber-50 text-amber-700 ring-amber-200/70",
     description: "Subject marks, grades & GPA",
+    descriptionBn: "বিষয়ভিত্তিক নম্বর, গ্রেড ও জিপিএ",
   },
   {
     href: "/student/notices",
     label: "Notices",
+    labelBn: "নোটিশ বোর্ড",
     icon: "📢",
     accent: "bg-rose-50 text-rose-700 ring-rose-200/70",
     description: "Official college announcements",
+    descriptionBn: "কলেজের অফিসিয়াল ঘোষণা ও বিজ্ঞপ্তি",
   },
   {
     href: "/student/id-card",
     label: "Digital ID Card",
+    labelBn: "ডিজিটাল আইডি কার্ড",
     icon: "🎓",
     accent: "bg-purple-50 text-purple-700 ring-purple-200/70",
     description: "Campus smart identity pass",
+    descriptionBn: "ক্যাম্পাস স্মার্ট পরিচয়পত্র",
   },
 ];
 
-function getDaysUntil(dateStr: string): string {
+function getDaysUntil(dateStr: string, isBn: boolean): string {
   const target = new Date(dateStr);
-  if (Number.isNaN(target.getTime())) return "Upcoming";
+  if (Number.isNaN(target.getTime())) return isBn ? "আসন্ন" : "Upcoming";
   const now = new Date();
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   const startOfTarget = new Date(target.getFullYear(), target.getMonth(), target.getDate()).getTime();
   const diffDays = Math.round((startOfTarget - startOfToday) / (1000 * 60 * 60 * 24));
-  if (diffDays === 0) return "Today";
-  if (diffDays === 1) return "Tomorrow";
-  if (diffDays > 1) return `In ${diffDays}d`;
-  return "Completed";
+  if (diffDays === 0) return isBn ? "আজ" : "Today";
+  if (diffDays === 1) return isBn ? "আগামীকাল" : "Tomorrow";
+  if (diffDays > 1) return isBn ? `${diffDays} দিন বাকি` : `In ${diffDays}d`;
+  return isBn ? "সম্পন্ন" : "Completed";
 }
 
 export default function StudentDashboardClient({
@@ -168,11 +186,13 @@ export default function StudentDashboardClient({
   upcomingExams,
   latestResult,
 }: StudentDashboardClientProps) {
+  const { locale, isBn, pick } = useLanguage();
   const [selectedNotice, setSelectedNotice] = useState<DashboardNoticeItem | null>(null);
 
   const firstName = student.fullName.split(" ")[0];
   const attendancePct = attendance ? Math.min(100, Math.max(0, attendance.percentage)) : 0;
   const isEligible = attendancePct >= 75;
+  const localizedDay = localizeDayName(locale, todayDay);
 
   return (
     <div className="space-y-5 sm:space-y-7 w-full max-w-full">
@@ -182,12 +202,12 @@ export default function StudentDashboardClient({
           <p className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-bold uppercase tracking-wider text-indigo-700">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
             <span>
-              {todayDay} • {todayLabel}
+              {localizedDay} • {todayLabel}
             </span>
           </p>
           <BlurText
             as="h2"
-            text={`Welcome back, ${firstName}!`}
+            text={pick(`Welcome back, ${firstName}!`, `স্বাগতম, ${firstName}!`)}
             className="text-xl sm:text-2xl lg:text-3xl font-black tracking-tight text-slate-900 mt-0.5"
           />
         </div>
@@ -199,7 +219,7 @@ export default function StudentDashboardClient({
               prefetch={false}
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white/90 backdrop-blur-xs px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-white hover:border-indigo-300 shadow-2xs active:scale-95 transition-all"
             >
-              🪪 Digital ID Card
+              🪪 {pick("Digital ID Card", "ডিজিটাল আইডি কার্ড")}
             </Link>
           </Magnet>
           <StarBorder glowColor="#c5a46d" radiusClass="rounded-xl">
@@ -209,7 +229,7 @@ export default function StudentDashboardClient({
               className="inline-flex items-center gap-1.5 rounded-[10.5px] bg-[#0f172a] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#1e293b] active:scale-95 transition-all"
             >
               <span>👤</span>
-              <ShinyText text="My Profile" tone="gold" className="font-extrabold" />
+              <ShinyText text={pick("My Profile", "আমার প্রোফাইল")} tone="gold" className="font-extrabold" />
             </Link>
           </StarBorder>
         </div>
@@ -310,14 +330,14 @@ export default function StudentDashboardClient({
                   prefetch={false}
                   className="flex items-center justify-center gap-1.5 h-10 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-xs font-bold text-white active:scale-95 transition-all"
                 >
-                  🪪 View ID Card
+                  🪪 {pick("View ID Card", "আইডি কার্ড")}
                 </Link>
                 <Link
                   href="/student/profile"
                   prefetch={false}
                   className="flex items-center justify-center gap-1.5 h-10 rounded-xl bg-[#c5a46d] text-[#0f172a] text-xs font-extrabold active:scale-95 transition-all"
                 >
-                  👤 My Profile
+                  👤 {pick("My Profile", "আমার প্রোফাইল")}
                 </Link>
               </div>
             </div>
@@ -330,14 +350,14 @@ export default function StudentDashboardClient({
         <section className="space-y-3">
           <StaggerReveal delayMs={110} className="flex items-center justify-between">
             <h3 className="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-slate-500">
-              Attendance &amp; Eligibility Overview
+              {pick("Attendance & Eligibility Overview", "উপস্থিতি ও পরীক্ষার যোগ্যতা")}
             </h3>
             <Link
               href="/student/attendance"
               prefetch={false}
               className="group inline-flex items-center gap-1 text-xs font-bold text-blue-700 hover:text-blue-900 transition-colors"
             >
-              <span>Full History</span>
+              <span>{pick("Full History", "সম্পূর্ণ ইতিহাস")}</span>
               <span className="transition-transform duration-200 group-hover:translate-x-0.5">→</span>
             </Link>
           </StaggerReveal>
@@ -345,31 +365,31 @@ export default function StudentDashboardClient({
           <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5 lg:grid-cols-4">
             {[
               {
-                label: "Present",
+                label: pick("Present", "উপস্থিত"),
                 value: attendance.presentDays,
-                unit: "Days",
+                unit: pick("Days", "দিন"),
                 icon: "✅",
                 spotlight: "rgba(16, 185, 129, 0.2)",
                 color: "border-emerald-200/80 bg-white/95 text-emerald-950",
               },
               {
-                label: "Late",
+                label: pick("Late", "বিলম্বে উপস্থিত"),
                 value: attendance.lateDays,
-                unit: "Days",
+                unit: pick("Days", "দিন"),
                 icon: "⏰",
                 spotlight: "rgba(245, 158, 11, 0.2)",
                 color: "border-amber-200/80 bg-white/95 text-amber-950",
               },
               {
-                label: "Absent",
+                label: pick("Absent", "অনুপস্থিত"),
                 value: attendance.absentDays,
-                unit: "Days",
+                unit: pick("Days", "দিন"),
                 icon: "❌",
                 spotlight: "rgba(244, 63, 94, 0.18)",
                 color: "border-rose-200/80 bg-white/95 text-rose-950",
               },
               {
-                label: "Attendance Rate",
+                label: pick("Attendance Rate", "উপস্থিতির হার"),
                 value: attendance.percentage,
                 unit: "%",
                 icon: isEligible ? "📊" : "⚠️",
@@ -414,7 +434,7 @@ export default function StudentDashboardClient({
                   size={84}
                   strokeWidth={8}
                   colorClass={isEligible ? "text-emerald-500" : "text-rose-500"}
-                  sublabel="Rate"
+                  sublabel={pick("Rate", "হার")}
                 />
                 <div className="sm:hidden">
                   <span
@@ -424,10 +444,13 @@ export default function StudentDashboardClient({
                         : "bg-rose-50 text-rose-700 border border-rose-200"
                     }`}
                   >
-                    {isEligible ? "✓ Exam Eligible" : "⚠ Below 75%"}
+                    {isEligible ? pick("✓ Exam Eligible", "✓ পরীক্ষার যোগ্য") : pick("⚠ Below 75%", "⚠ ৭৫%-এর নিচে")}
                   </span>
                   <p className="text-xs text-slate-500 mt-1">
-                    {attendance.totalDays} total working days logged
+                    {pick(
+                      `${attendance.totalDays} total working days logged`,
+                      `মোট ${attendance.totalDays} কার্যদিবস সংরক্ষিত`
+                    )}
                   </p>
                 </div>
               </div>
@@ -436,10 +459,13 @@ export default function StudentDashboardClient({
                 <div className="hidden sm:flex items-center justify-between gap-2">
                   <div>
                     <p className="text-sm font-extrabold text-slate-900">
-                      Exam Eligibility Progress
+                      {pick("Exam Eligibility Progress", "পরীক্ষার যোগ্যতার অগ্রগতি")}
                     </p>
                     <p className="text-xs text-slate-500">
-                      Minimum 75% attendance required • {attendance.totalDays} total college days
+                      {pick(
+                        `Minimum 75% attendance required • ${attendance.totalDays} total college days`,
+                        `ন্যূনতম ৭৫% উপস্থিতি আবশ্যক • মোট ${attendance.totalDays} কলেজ দিবস`
+                      )}
                     </p>
                   </div>
                   <span
@@ -449,7 +475,7 @@ export default function StudentDashboardClient({
                         : "bg-rose-50 text-rose-700 border border-rose-200"
                     }`}
                   >
-                    {isEligible ? "✓ Eligible" : "⚠ Action Needed"}
+                    {isEligible ? pick("✓ Eligible", "✓ যোগ্য") : pick("⚠ Action Needed", "⚠ মনোযোগ প্রয়োজন")}
                   </span>
                 </div>
 
@@ -465,7 +491,9 @@ export default function StudentDashboardClient({
 
                 <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500">
                   <span>0%</span>
-                  <span className="text-slate-700 font-bold">75% Threshold</span>
+                  <span className="text-slate-700 font-bold">
+                    {pick("75% Threshold", "৭৫% ন্যূনতম সীমা")}
+                  </span>
                   <span>100%</span>
                 </div>
               </div>
@@ -480,7 +508,7 @@ export default function StudentDashboardClient({
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
-                    Academic Snapshot
+                    {pick("Academic Snapshot", "একাডেমিক সারসংক্ষেপ")}
                   </span>
                   <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-100/80 text-base transition-transform duration-200 group-hover:scale-110">
                     🏆
@@ -507,7 +535,7 @@ export default function StudentDashboardClient({
                       )}
                       <div>
                         <span className="text-[10px] font-bold uppercase text-slate-400 block">
-                          Overall Score
+                          {pick("Overall Score", "মোট নম্বর (%)")}
                         </span>
                         <AnimatedCounter
                           value={latestResult.percentage}
@@ -524,15 +552,20 @@ export default function StudentDashboardClient({
                   </div>
                 ) : (
                   <div className="mt-3">
-                    <p className="text-sm font-bold text-slate-800">Marksheet Ready</p>
+                    <p className="text-sm font-bold text-slate-800">
+                      {pick("Marksheet Ready", "মার্কশিট প্রস্তুত")}
+                    </p>
                     <p className="text-xs text-slate-500 mt-1">
-                      Published exam grades and GPA trends appear here automatically.
+                      {pick(
+                        "Published exam grades and GPA trends appear here automatically.",
+                        "প্রকাশিত পরীক্ষার গ্রেড ও জিপিএ স্বয়ংক্রিয়ভাবে এখানে প্রদর্শিত হবে।"
+                      )}
                     </p>
                   </div>
                 )}
 
                 <span className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-blue-700">
-                  <span>View Results</span>
+                  <span>{pick("View Results", "ফলাফল দেখুন")}</span>
                   <span className="transition-transform duration-200 group-hover:translate-x-1">→</span>
                 </span>
               </Link>
@@ -545,15 +578,15 @@ export default function StudentDashboardClient({
       <section className="space-y-3">
         <StaggerReveal delayMs={340} className="flex items-center justify-between gap-2">
           <h3 className="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-            <span>📅</span> Today&apos;s Classes —{" "}
-            <span className="text-blue-700">{todayDay}</span>
+            <span>📅</span> {pick("Today's Classes —", "আজকের ক্লাস —")}{" "}
+            <span className="text-blue-700">{localizedDay}</span>
           </h3>
           <Link
             href="/student/class-routine"
             prefetch={false}
             className="group inline-flex items-center gap-1 text-xs font-bold text-blue-700 hover:text-blue-900 shrink-0 transition-colors"
           >
-            <span>Full Routine</span>
+            <span>{pick("Full Routine", "সম্পূর্ণ রুটিন")}</span>
             <span className="transition-transform duration-200 group-hover:translate-x-0.5">→</span>
           </Link>
         </StaggerReveal>
@@ -565,16 +598,23 @@ export default function StudentDashboardClient({
           >
             {["Friday", "Saturday"].includes(todayDay) ? (
               <p className="font-semibold text-slate-700">
-                🎉 Today is a weekend off-day. Enjoy your break and stay prepared!
+                🎉{" "}
+                {pick(
+                  "Today is a weekend off-day. Enjoy your break and stay prepared!",
+                  "আজ সাপ্তাহিক ছুটি। বিশ্রাম নিন এবং আগামী ক্লাসের জন্য প্রস্তুত থাকুন!"
+                )}
               </p>
             ) : (
-              <p>No classes scheduled for today.</p>
+              <p>{pick("No classes scheduled for today.", "আজকের জন্য কোনো ক্লাস নির্ধারিত নেই।")}</p>
             )}
           </StaggerReveal>
         ) : (
           <>
             <p className="text-[11px] text-slate-400 sm:hidden -mt-1.5">
-              Swipe left/right to browse all {todayClasses.length} periods →
+              {pick(
+                `Swipe left/right to browse all ${todayClasses.length} periods →`,
+                `সবগুলো ${todayClasses.length}টি ক্লাস দেখতে ডানে-বামে সোয়াইপ করুন →`
+              )}
             </p>
             <div className="flex overflow-x-auto snap-x snap-mandatory gap-3 pb-1 -mx-3.5 px-3.5 no-scrollbar sm:mx-0 sm:px-0 sm:pb-0 sm:grid sm:grid-cols-2 lg:grid-cols-3">
               {todayClasses.map((c, i) => (
@@ -619,14 +659,14 @@ export default function StudentDashboardClient({
         >
           <div className="bg-gradient-to-r from-slate-50 to-white border-b border-slate-200/80 px-4 sm:px-5 py-3.5 flex items-center justify-between">
             <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 flex items-center gap-2">
-              <span>📢</span> Recent Notices
+              <span>📢</span> {pick("Recent Notices", "সাম্প্রতিক নোটিশ")}
             </h3>
             <Link
               href="/student/notices"
               prefetch={false}
               className="group inline-flex items-center gap-1 text-xs font-bold text-blue-700 hover:text-blue-900"
             >
-              <span>View All</span>
+              <span>{pick("View All", "সব দেখুন")}</span>
               <span className="transition-transform duration-200 group-hover:translate-x-0.5">→</span>
             </Link>
           </div>
@@ -634,7 +674,7 @@ export default function StudentDashboardClient({
           <div className="p-3.5 sm:p-4 space-y-2.5 flex-1">
             {recentNotices.length === 0 ? (
               <div className="py-6 text-center text-xs text-slate-500">
-                No recent notices published yet.
+                {pick("No recent notices published yet.", "এখনও কোনো সাম্প্রতিক নোটিশ প্রকাশিত হয়নি।")}
               </div>
             ) : (
               recentNotices.map((n) => (
@@ -648,12 +688,12 @@ export default function StudentDashboardClient({
                     <div className="flex items-center gap-1.5 flex-wrap">
                       {n.isUrgent && (
                         <span className="rounded-full bg-rose-100 text-rose-700 px-2 py-0.5 text-[10px] font-extrabold uppercase">
-                          🚨 Urgent
+                          🚨 {pick("Urgent", "জরুরি")}
                         </span>
                       )}
                       {n.category && (
                         <span className="rounded-full bg-blue-50 text-blue-700 border border-blue-200/70 px-2 py-0.5 text-[10px] font-bold">
-                          {n.category}
+                          {localizeNoticeCategory(locale, n.category)}
                         </span>
                       )}
                     </div>
@@ -684,7 +724,9 @@ export default function StudentDashboardClient({
             <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-700 flex items-center gap-2">
               <span>{upcomingExams.length > 0 ? "📝" : "🕒"}</span>
               <span>
-                {upcomingExams.length > 0 ? "Upcoming Examinations" : "Recent Gate Activity"}
+                {upcomingExams.length > 0
+                  ? pick("Upcoming Examinations", "আসন্ন পরীক্ষাসমূহ")
+                  : pick("Recent Gate Activity", "সাম্প্রতিক গেট উপস্থিতি")}
               </span>
             </h3>
             <Link
@@ -692,7 +734,11 @@ export default function StudentDashboardClient({
               prefetch={false}
               className="group inline-flex items-center gap-1 text-xs font-bold text-blue-700 hover:text-blue-900"
             >
-              <span>{upcomingExams.length > 0 ? "Full Schedule" : "All Logs"}</span>
+              <span>
+                {upcomingExams.length > 0
+                  ? pick("Full Schedule", "সম্পূর্ণ সময়সূচী")
+                  : pick("All Logs", "সব রেকর্ড")}
+              </span>
               <span className="transition-transform duration-200 group-hover:translate-x-0.5">→</span>
             </Link>
           </div>
@@ -714,7 +760,7 @@ export default function StudentDashboardClient({
                     </p>
                   </div>
                   <span className="shrink-0 rounded-xl bg-indigo-50 border border-indigo-200 px-2.5 py-1 text-[11px] font-extrabold text-indigo-800 font-mono">
-                    {getDaysUntil(ex.examDate)}
+                    {getDaysUntil(ex.examDate, isBn)}
                   </span>
                 </div>
               ))
@@ -727,11 +773,13 @@ export default function StudentDashboardClient({
                   <div className="min-w-0">
                     <p className="text-xs font-mono font-bold text-slate-900">
                       {log.date}{" "}
-                      <span className="font-sans font-medium text-slate-500">({log.day})</span>
+                      <span className="font-sans font-medium text-slate-500">
+                        ({localizeDayName(locale, log.day)})
+                      </span>
                     </p>
                     <p className="text-[11px] font-mono text-slate-500 mt-0.5">
-                      In: <strong className="text-slate-800">{log.inTime}</strong> • Out:{" "}
-                      <strong className="text-slate-800">{log.outTime}</strong>
+                      {pick("In", "প্রবেশ")}: <strong className="text-slate-800">{log.inTime}</strong> •{" "}
+                      {pick("Out", "প্রস্থান")}: <strong className="text-slate-800">{log.outTime}</strong>
                     </p>
                   </div>
                   <span
@@ -743,13 +791,16 @@ export default function StudentDashboardClient({
                         : "bg-rose-100 text-rose-800"
                     }`}
                   >
-                    {log.status}
+                    {localizeAttendanceStatus(locale, log.status)}
                   </span>
                 </div>
               ))
             ) : (
               <div className="py-6 text-center text-xs text-slate-500">
-                No upcoming exams or recent gate activity recorded yet.
+                {pick(
+                  "No upcoming exams or recent gate activity recorded yet.",
+                  "কোনো আসন্ন পরীক্ষা বা সাম্প্রতিক গেট রেকর্ড পাওয়া যায়নি।"
+                )}
               </div>
             )}
           </div>
@@ -760,7 +811,7 @@ export default function StudentDashboardClient({
       <section className="space-y-3">
         <StaggerReveal delayMs={500}>
           <h3 className="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-slate-500">
-            Quick Access
+            {pick("Quick Access", "দ্রুত সেবা")}
           </h3>
         </StaggerReveal>
         <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5 sm:grid-cols-3">
@@ -782,10 +833,10 @@ export default function StudentDashboardClient({
                   </span>
                   <div className="min-w-0">
                     <p className="text-xs sm:text-sm font-extrabold text-slate-900 group-hover:text-indigo-700 transition-colors leading-snug">
-                      {q.label}
+                      {isBn ? q.labelBn : q.label}
                     </p>
                     <p className="text-[11px] sm:text-xs text-slate-500 mt-0.5 line-clamp-2 leading-relaxed">
-                      {q.description}
+                      {isBn ? q.descriptionBn : q.description}
                     </p>
                   </div>
                 </Link>
@@ -801,11 +852,17 @@ export default function StudentDashboardClient({
           <div className="rounded-2xl border border-indigo-200/80 bg-gradient-to-r from-indigo-50/80 to-blue-50/60 p-4 text-xs text-indigo-950 flex items-start gap-3 shadow-2xs">
             <span className="text-xl shrink-0">🪪</span>
             <div className="min-w-0 leading-relaxed">
-              <span className="font-extrabold">Smart RFID Card Active:</span> Card ID{" "}
+              <span className="font-extrabold">
+                {pick("Smart RFID Card Active:", "স্মার্ট আরএফআইডি কার্ড সক্রিয়:")}
+              </span>{" "}
+              {pick("Card ID", "কার্ড আইডি")}{" "}
               <code className="font-mono font-bold bg-white/80 px-1.5 py-0.5 rounded border border-indigo-200 break-all">
                 {student.rfidCardId}
               </code>{" "}
-              is linked to your account. Tap at Gate 01 to record attendance automatically.
+              {pick(
+                "is linked to your account. Tap at Gate 01 to record attendance automatically.",
+                "আপনার অ্যাকাউন্টের সাথে যুক্ত। স্বয়ংক্রিয় উপস্থিতির জন্য গেট ০১-এ কার্ড ট্যাপ করুন।"
+              )}
             </div>
           </div>
         </StaggerReveal>
@@ -829,12 +886,12 @@ export default function StudentDashboardClient({
                 <div className="flex items-center gap-2 mb-1">
                   {selectedNotice.isUrgent && (
                     <span className="rounded-full bg-rose-500/90 px-2 py-0.5 text-[10px] font-extrabold uppercase">
-                      Urgent
+                      {pick("Urgent", "জরুরি")}
                     </span>
                   )}
                   {selectedNotice.category && (
                     <span className="rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-bold">
-                      {selectedNotice.category}
+                      {localizeNoticeCategory(locale, selectedNotice.category)}
                     </span>
                   )}
                 </div>
@@ -884,7 +941,7 @@ export default function StudentDashboardClient({
                     download
                     className="inline-flex items-center gap-1.5 h-10 px-4 rounded-xl bg-blue-50 border border-blue-200 text-xs font-bold text-blue-700 hover:bg-blue-100 active:scale-95 transition"
                   >
-                    📎 Download Attachment
+                    📎 {pick("Download Attachment", "সংযুক্তি ডাউনলোড")}
                   </a>
                 ) : (
                   <span />
@@ -894,7 +951,7 @@ export default function StudentDashboardClient({
                   onClick={() => setSelectedNotice(null)}
                   className="h-10 px-4 rounded-xl bg-[#101f32] text-white text-xs font-bold hover:bg-[#1a3354] active:scale-95 transition cursor-pointer"
                 >
-                  Close
+                  {pick("Close", "বন্ধ করুন")}
                 </button>
               </div>
             </div>

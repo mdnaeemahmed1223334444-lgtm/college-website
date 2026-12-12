@@ -3,12 +3,14 @@
 import { useActionState, useState } from "react";
 import { studentLoginAction } from "@/features/students/auth-actions";
 import type { StudentAuthFeedback } from "@/features/students/auth-actions";
+import { useLanguage } from "@/lib/i18n/LanguageProvider";
 
 const initialState: StudentAuthFeedback = {};
 
 export default function StudentLoginForm() {
   const [state, formAction, isPending] = useActionState(studentLoginAction, initialState);
   const [showPassword, setShowPassword] = useState(false);
+  const { pick } = useLanguage();
 
   return (
     <form action={formAction} className="space-y-4 sm:space-y-5">
@@ -29,7 +31,7 @@ export default function StudentLoginForm() {
           htmlFor="student_id"
           className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5"
         >
-          Student ID
+          {pick("Student ID", "শিক্ষার্থী আইডি (Student ID)")}
         </label>
         <input
           id="student_id"
@@ -52,7 +54,7 @@ export default function StudentLoginForm() {
           htmlFor="password"
           className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5"
         >
-          Password
+          {pick("Password", "পাসওয়ার্ড")}
         </label>
         <div className="relative">
           <input
@@ -61,7 +63,7 @@ export default function StudentLoginForm() {
             type={showPassword ? "text" : "password"}
             autoComplete="current-password"
             required
-            placeholder="Enter your password"
+            placeholder={pick("Enter your password", "আপনার পাসওয়ার্ড লিখুন")}
             className="w-full h-12 rounded-xl border border-slate-300 bg-white pl-4 pr-12 text-base sm:text-sm text-slate-900 placeholder-slate-400 focus:border-[#101f32] focus:outline-none focus:ring-2 focus:ring-blue-200 transition"
           />
           <button
@@ -96,15 +98,18 @@ export default function StudentLoginForm() {
               <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
               <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
             </svg>
-            Signing In…
+            {pick("Signing In…", "সাইন-ইন হচ্ছে…")}
           </span>
         ) : (
-          "Sign In to Student Portal"
+          pick("Sign In to Student Portal", "শিক্ষার্থী পোর্টালে সাইন-ইন করুন")
         )}
       </button>
 
       <p className="text-center text-xs text-slate-400 pt-1">
-        No self-registration. Accounts are issued by College Administration.
+        {pick(
+          "No self-registration. Accounts are issued by College Administration.",
+          "স্ব-নিবন্ধন প্রযোজ্য নয়। কলেজ প্রশাসন কর্তৃক অ্যাকাউন্ট প্রদান করা হয়।"
+        )}
       </p>
     </form>
   );

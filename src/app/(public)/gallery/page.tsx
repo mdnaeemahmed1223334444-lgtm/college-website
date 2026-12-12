@@ -2,16 +2,20 @@ import Link from "next/link";
 import { getAllGalleryItems, getGalleryAlbums } from "@/features/content/queries";
 import { getBrandingSettings } from "@/features/website/queries";
 import PublicGalleryViewer from "@/components/gallery/PublicGalleryViewer";
+import { getServerLocale } from "@/lib/i18n/server";
+import { localizeCollegeName, pick } from "@/lib/i18n/translations";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 export default async function PublicGalleryPage() {
-  const [items, albums, branding] = await Promise.all([
+  const [items, albums, branding, locale] = await Promise.all([
     getAllGalleryItems(),
     getGalleryAlbums(),
     getBrandingSettings(),
+    getServerLocale(),
   ]);
+  const collegeName = localizeCollegeName(locale, branding.collegeName);
 
   const pool: { id: string; url: string; title: string | null }[] = [];
   const seenUrls = new Set<string>();
@@ -52,19 +56,24 @@ export default async function PublicGalleryPage() {
         <div className="relative z-10">
           <nav className="flex items-center gap-2 text-xs text-gray-400 mb-4">
             <Link href="/" className="hover:text-white transition">
-              Home
+              {pick(locale, "Home", "হোম")}
             </Link>
             <span>/</span>
-            <span className="text-[#dfc89f] font-semibold">Photo &amp; Media Gallery</span>
+            <span className="text-[#dfc89f] font-semibold">
+              {pick(locale, "Photo & Media Gallery", "ফটো ও মিডিয়া গ্যালারি")}
+            </span>
           </nav>
 
-          <span className="eyebrow text-[#dfc89f]">Visual Archive</span>
+          <span className="eyebrow text-[#dfc89f]">
+            {pick(locale, "Visual Archive", "ক্যাম্পাস আর্কাইভ")}
+          </span>
           <h1 className="font-serif text-3xl sm:text-5xl font-normal leading-tight text-white mb-3">
-            Photo &amp; Media Gallery
+            {pick(locale, "Photo & Media Gallery", "ফটো ও মিডিয়া গ্যালারি")}
           </h1>
           <p className="text-[#aeb8c4] text-sm sm:text-base max-w-2xl leading-relaxed">
-            Capturing the vibrant spirit of {branding.collegeName || "our college"} &mdash; academic excellence,
-            scientific innovations, campus life, sports tournaments, and milestone celebrations.
+            {locale === "bn"
+              ? `${collegeName}-এর প্রাণবন্ত মুহূর্তসমূহ — একাডেমিক কার্যক্রম, বিজ্ঞান মেলা, ক্যাম্পাস জীবন, ক্রীড়া ও সাংস্কৃতিক অনুষ্ঠান।`
+              : `Capturing the vibrant spirit of ${collegeName} — academic excellence, scientific innovations, campus life, sports tournaments, and milestone celebrations.`}
           </p>
           <div className="gold-line" />
         </div>

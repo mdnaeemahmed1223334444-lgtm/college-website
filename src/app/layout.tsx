@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { getBrandingSettings, getSeoSettings } from "@/features/website/queries";
+import { getServerLocale } from "@/lib/i18n/server";
+import { LanguageProvider } from "@/lib/i18n/LanguageProvider";
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -65,10 +67,13 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const locale = await getServerLocale();
   return (
-    <html lang="en">
-      <body>{children}</body>
+    <html lang={locale}>
+      <body>
+        <LanguageProvider initialLocale={locale}>{children}</LanguageProvider>
+      </body>
     </html>
   );
 }

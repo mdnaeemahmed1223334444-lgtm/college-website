@@ -2,14 +2,17 @@ import Link from "next/link";
 import { getRandomGalleryPhotos } from "@/features/content/queries";
 import { getBrandingSettings } from "@/features/website/queries";
 import { isMeaningfulTitle } from "@/features/content/types";
+import { getServerLocale } from "@/lib/i18n/server";
+import { localizeCollegeName, pick } from "@/lib/i18n/translations";
 
 export default async function CampusGallery() {
-  const [photos, branding] = await Promise.all([
+  const [photos, branding, locale] = await Promise.all([
     getRandomGalleryPhotos(6),
     getBrandingSettings(),
+    getServerLocale(),
   ]);
 
-  const collegeName = branding.collegeName || "Hedayet Rashida Memorial Degree College";
+  const collegeName = localizeCollegeName(locale, branding.collegeName);
 
   const fallbackPhotos = [
     {
@@ -46,18 +49,25 @@ export default async function CampusGallery() {
         {/* Section Heading with Explore Button */}
         <div className="flex flex-col md:flex-row md:items-end justify-between mb-12">
           <div className="section-heading reveal mb-0">
-            <span className="eyebrow">Life at {collegeName}</span>
-            <h2 className="section-title">More Than Just a Classroom</h2>
+            <span className="eyebrow">
+              {pick(locale, `Life at ${collegeName}`, `${collegeName}-এ ক্যাম্পাস জীবন`)}
+            </span>
+            <h2 className="section-title">
+              {pick(locale, "More Than Just a Classroom", "শ্রেণিকক্ষের বাইরেও প্রাণবন্ত ক্যাম্পাস")}
+            </h2>
             <p className="section-description">
-              A place where friendships grow, ideas flourish, and unforgettable memories are created
-              every single day.
+              {pick(
+                locale,
+                "A place where friendships grow, ideas flourish, and unforgettable memories are created every single day.",
+                "যেখানে বন্ধুত্ব গড়ে ওঠে, সৃজনশীল চিন্তার বিকাশ ঘটে এবং প্রতিদিন তৈরি হয় অবিস্মরণীয় স্মৃতি।"
+              )}
             </p>
             <div className="gold-line" />
           </div>
 
           <div className="mt-6 md:mt-0 reveal">
             <Link href="/gallery" className="btn btn-primary">
-              EXPLORE FULL GALLERY ↗
+              {pick(locale, "EXPLORE FULL GALLERY ↗", "সম্পূর্ণ গ্যালারি দেখুন ↗")}
             </Link>
           </div>
         </div>

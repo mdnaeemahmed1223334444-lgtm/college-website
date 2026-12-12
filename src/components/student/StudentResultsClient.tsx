@@ -8,6 +8,7 @@ import {
   CircularProgressRing,
   StaggerReveal,
 } from "@/components/student/motion/MotionPrimitives";
+import { useLanguage } from "@/lib/i18n/LanguageProvider";
 
 export interface ResultSubjectRow {
   id: string;
@@ -62,6 +63,7 @@ export default function StudentResultsClient({
   groups: ExamResultGroup[];
 }) {
   const [selectedExam, setSelectedExam] = useState<string>("all");
+  const { pick } = useLanguage();
 
   const visibleGroups =
     selectedExam === "all" ? groups : groups.filter((g) => g.examName === selectedExam);
@@ -72,10 +74,11 @@ export default function StudentResultsClient({
       <StaggerReveal className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900">
-            Examination Results
+            {pick("Examination Results", "পরীক্ষার ফলাফল")}
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-            Official academic performance for <strong>{studentName}</strong> (ID:{" "}
+            {pick("Official academic performance for", "অফিসিয়াল একাডেমিক ফলাফল:")}{" "}
+            <strong>{studentName}</strong> (ID:{" "}
             <span className="font-mono text-blue-700 font-bold">{studentCode}</span>)
           </p>
         </div>
@@ -84,7 +87,7 @@ export default function StudentResultsClient({
           prefetch={false}
           className="inline-flex items-center justify-center h-10 sm:h-9 rounded-xl border border-slate-300 bg-white px-4 text-xs font-bold text-slate-700 hover:bg-slate-50 shadow-2xs self-start active:scale-95 transition"
         >
-          ← Dashboard
+          {pick("← Dashboard", "← ড্যাশবোর্ড")}
         </Link>
       </StaggerReveal>
 
@@ -94,13 +97,21 @@ export default function StudentResultsClient({
           className="rounded-2xl border border-slate-200 bg-white p-10 sm:p-12 text-center shadow-2xs"
         >
           <p className="text-5xl mb-4">🏆</p>
-          <h2 className="text-lg font-extrabold text-slate-900">No Published Results Found</h2>
+          <h2 className="text-lg font-extrabold text-slate-900">
+            {pick("No Published Results Found", "কোনো প্রকাশিত ফলাফল পাওয়া যায়নি")}
+          </h2>
           <p className="text-sm text-slate-500 mt-2 max-w-md mx-auto">
-            Your examination marks have not been published yet. Once the examination cell verifies
-            and publishes the grades, they will appear here automatically.
+            {pick(
+              "Your examination marks have not been published yet. Once the examination cell verifies and publishes the grades, they will appear here automatically.",
+              "আপনার পরীক্ষার ফলাফল এখনো প্রকাশিত হয়নি। পরীক্ষা নিয়ন্ত্রক শাখা নম্বর প্রকাশ করলে তা স্বয়ংক্রিয়ভাবে এখানে প্রদর্শিত হবে।"
+            )}
           </p>
           <div className="mt-6 inline-flex items-center gap-2 rounded-xl bg-blue-50 border border-blue-200 px-4 py-2 text-xs font-semibold text-blue-800">
-            ℹ️ Inquiries regarding examination marks can be directed to the Academic Office.
+            ℹ️{" "}
+            {pick(
+              "Inquiries regarding examination marks can be directed to the Academic Office.",
+              "পরীক্ষার নম্বর সংক্রান্ত যেকোনো তথ্যের জন্য একাডেমিক অফিসে যোগাযোগ করুন।"
+            )}
           </div>
         </StaggerReveal>
       ) : (

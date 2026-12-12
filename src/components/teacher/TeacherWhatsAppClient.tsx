@@ -12,6 +12,7 @@ import {
 } from "@/features/communication/whatsapp-types";
 import { sendTeacherGuidedWhatsAppAction } from "@/features/communication/whatsapp-service";
 import WhatsAppQrScannerCard from "@/components/shared/WhatsAppQrScannerCard";
+import { useLanguage } from "@/lib/i18n/LanguageProvider";
 
 interface Props {
   activeTeacher: StaffProfileRecord;
@@ -50,6 +51,7 @@ export default function TeacherWhatsAppClient({
   const [searchQuery, setSearchQuery] = useState("");
   const [toast, setToast] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [isPending, startTransition] = useTransition();
+  const { pick } = useLanguage();
 
   const showToast = (type: "success" | "error", text: string) => {
     setToast({ type, text });
@@ -145,10 +147,13 @@ export default function TeacherWhatsAppClient({
           </span>
           <div>
             <h1 className="text-xl font-extrabold text-gray-900 tracking-tight">
-              Guide Teacher WhatsApp &amp; Students
+              {pick("Guide Teacher WhatsApp & Students", "গাইড শিক্ষক হোয়াটসঅ্যাপ ও শিক্ষার্থী")}
             </h1>
             <p className="text-xs text-gray-500">
-              Link your WhatsApp right here by scanning the QR code. Automated attendance alerts &amp; notices for students under your guidance will send from your linked WhatsApp.
+              {pick(
+                "Link your WhatsApp right here by scanning the QR code or using an 8-digit phone code. Automated attendance alerts & notices for students under your guidance will send from your linked WhatsApp.",
+                "এখান থেকেই QR কোড স্ক্যান করে বা ৮ সংখ্যার ফোন কোডের মাধ্যমে আপনার হোয়াটসঅ্যাপ যুক্ত করুন। আপনার তত্ত্বাবধানে থাকা শিক্ষার্থীদের উপস্থিতির অ্যালার্ট ও নোটিশ আপনার হোয়াটসঅ্যাপ থেকেই যাবে।"
+              )}
             </p>
           </div>
         </div>
@@ -202,10 +207,13 @@ export default function TeacherWhatsAppClient({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-sm font-extrabold text-gray-900">
-                🎓 Students Under My Guidance ({guidedStudents.length})
+                🎓 {pick(`Students Under My Guidance (${guidedStudents.length})`, `আমার তত্ত্বাবধানে শিক্ষার্থী (${guidedStudents.length})`)}
               </h2>
               <p className="text-[11px] text-gray-500">
-                Assigned by College Admin. Checked students will receive your message below.
+                {pick(
+                  "Assigned by College Admin. Checked students will receive your message below.",
+                  "কলেজ অ্যাডমিন কর্তৃক নির্ধারিত। টিক দেওয়া শিক্ষার্থীদের নোটিফিকেশন কন্টাক্টে বার্তা যাবে।"
+                )}
               </p>
             </div>
             {guidedStudents.length > 0 && (
@@ -300,18 +308,26 @@ export default function TeacherWhatsAppClient({
         <div className="lg:col-span-6 bg-white p-5 rounded-2xl border border-gray-200 shadow-xs space-y-4">
           <div>
             <h2 className="text-sm font-extrabold text-gray-900">
-              ✉️ Send Message From My WhatsApp
+              ✉️ {pick("Send Message From My WhatsApp", "আমার হোয়াটসঅ্যাপ থেকে বার্তা পাঠান")}
             </h2>
             <p className="text-[11px] text-gray-500">
-              Messages are sent directly from your own linked WhatsApp number to your selected guided students.
+              {pick(
+                "Messages are sent directly from your own linked WhatsApp number to your selected guided students.",
+                "আপনার যুক্ত হোয়াটসঅ্যাপ নম্বর থেকেই নির্বাচিত গাইড শিক্ষার্থীদের বার্তা পাঠানো হবে।"
+              )}
             </p>
           </div>
 
           <form onSubmit={handleSend} className="space-y-4">
             <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-xs text-emerald-900">
-              <div className="font-bold">🔔 Delivery Target: Notification Contacts Only</div>
+              <div className="font-bold">
+                🔔 {pick("Delivery Target: Notification Contacts Only", "বার্তা প্রেরণ: শুধুমাত্র নোটিফিকেশন কন্টাক্টে")}
+              </div>
               <p className="text-[11px] text-emerald-800 mt-0.5">
-                Messages are sent exclusively to each student&apos;s designated Notification WhatsApp contact. Students without one are skipped automatically.
+                {pick(
+                  "Messages are sent exclusively to each student's designated Notification WhatsApp contact. Students without one are skipped automatically.",
+                  "শুধুমাত্র শিক্ষার্থীর নির্ধারিত Notification WhatsApp নম্বরেই বার্তা যাবে। নম্বর না থাকলে স্বয়ংক্রিয়ভাবে বাদ যাবে।"
+                )}
               </p>
             </div>
 
@@ -357,10 +373,15 @@ export default function TeacherWhatsAppClient({
               className="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-gray-300 text-white font-extrabold text-xs shadow-sm transition cursor-pointer"
             >
               {isPending
-                ? "⏳ Sending from your WhatsApp..."
-                : `💬 Send to ${selectedStudentIds.length} Guided Student(s) ${
-                    isConnected ? "(Ready)" : "(Link QR First)"
-                  }`}
+                ? pick("⏳ Sending from your WhatsApp...", "⏳ আপনার হোয়াটসঅ্যাপ থেকে পাঠানো হচ্ছে...")
+                : pick(
+                    `💬 Send to ${selectedStudentIds.length} Guided Student(s) ${
+                      isConnected ? "(Ready)" : "(Link QR First)"
+                    }`,
+                    `💬 ${selectedStudentIds.length} জন গাইড শিক্ষার্থীকে পাঠান ${
+                      isConnected ? "(প্রস্তুত)" : "(প্রথমে হোয়াটসঅ্যাপ যুক্ত করুন)"
+                    }`
+                  )}
             </button>
           </form>
         </div>

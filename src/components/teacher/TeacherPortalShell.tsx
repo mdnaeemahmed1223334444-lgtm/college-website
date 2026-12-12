@@ -6,6 +6,9 @@ import { usePathname } from "next/navigation";
 import type { NavNode } from "@/types/navigation";
 import { logoutAction } from "@/features/auth/actions";
 import { ShinyText } from "@/components/ui/reactbits";
+import { useLanguage } from "@/lib/i18n/LanguageProvider";
+import { localizeCollegeName, localizeNavTitle } from "@/lib/i18n/translations";
+import LanguageSwitcher from "@/components/common/LanguageSwitcher";
 
 interface TeacherPortalShellProps {
   nav: NavNode[];
@@ -97,6 +100,8 @@ export default function TeacherPortalShell({
   children,
 }: TeacherPortalShellProps) {
   const pathname = usePathname();
+  const { locale, pick } = useLanguage();
+  const localizedCollegeName = localizeCollegeName(locale, collegeName);
   const [collapsed, setCollapsed] = useState(false);
   const [drawerMounted, setDrawerMounted] = useState(false);
   const [drawerVisible, setDrawerVisible] = useState(false);
@@ -158,19 +163,22 @@ export default function TeacherPortalShell({
     for (const item of nav) {
       if (item.children) {
         for (const c of item.children) {
-          if (pathname === c.href || pathname.startsWith(c.href + "/")) return c.title;
+          if (pathname === c.href || pathname.startsWith(c.href + "/")) {
+            return localizeNavTitle(c.href, c.title, locale);
+          }
         }
       }
       if (pathname === item.href || (item.href !== "/teacher" && pathname.startsWith(item.href + "/"))) {
-        return item.title;
+        return localizeNavTitle(item.href, item.title, locale);
       }
     }
-    return "Teacher Portal";
-  }, [nav, pathname]);
+    return pick("Teacher Portal", "শিক্ষক পোর্টাল");
+  }, [nav, pathname, locale, pick]);
 
   const renderLinks = (isMobile = false, isCollapsed = false) => (
     <ul className="space-y-1">
       {nav.map((item) => {
+        const itemLabel = localizeNavTitle(item.href, item.title, locale);
         const hasChildren = Boolean(item.children && item.children.length > 0);
         const isExact = pathname === item.href;
         const isChild = Boolean(
@@ -186,7 +194,7 @@ export default function TeacherPortalShell({
               <Link
                 href={item.href}
                 prefetch={false}
-                title={isCollapsed ? item.title : undefined}
+                title={isCollapsed ? itemLabel : undefined}
                 onClick={() => handleNavClick(item.href)}
                 className={`group relative flex-1 flex items-center ${
                   isCollapsed ? "justify-center px-2" : "gap-3 px-3"
@@ -212,7 +220,7 @@ export default function TeacherPortalShell({
                     isActive ? "text-[#f3dfb6]" : "text-emerald-300/75 group-hover:text-white"
                   }`}
                 />
-                {!isCollapsed && <span className="truncate">{item.title}</span>}
+                {!isCollapsed && <span className="truncate">{itemLabel}</span>}
               </Link>
 
               {hasChildren && !isCollapsed && (
@@ -259,7 +267,7 @@ export default function TeacherPortalShell({
                                 : "text-emerald-100/80 hover:bg-white/10 hover:text-white font-medium"
                             }`}
                           >
-                            {child.title}
+                            {localizeNavTitle(child.href, child.title, locale)}
                           </Link>
                         </li>
                       );
@@ -316,12 +324,14 @@ export default function TeacherPortalShell({
             )}
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <p className="text-xs font-extrabold text-white truncate">{shortName} Faculty</p>
+                <p className="text-xs font-extrabold text-white truncate">
+                  {pick(`${shortName} Faculty`, `${shortName} শিক্ষক পোর্টাল`)}
+                </p>
                 <span className="rounded bg-emerald-400/20 border border-emerald-300/35 px-1.5 py-0.2">
                   <ShinyText text="EDU" tone="emerald" className="text-[9px] font-black uppercase" />
                 </span>
               </div>
-              <p className="text-[10px] text-emerald-200/75 truncate mt-0.5">{collegeName}</p>
+              <p className="text-[10px] text-emerald-200/75 truncate mt-0.5">{localizedCollegeName}</p>
             </div>
           </Link>
 
@@ -355,7 +365,9 @@ export default function TeacherPortalShell({
               </div>
               <div className="min-w-0 flex-1">
                 <p className="text-xs font-bold text-white truncate">{userName}</p>
-                <p className="text-[10px] text-emerald-200 font-semibold">Faculty Workspace</p>
+                <p className="text-[10px] text-emerald-200 font-semibold">
+                  {pick("Faculty Workspace", "শিক্ষক ওয়ার্কস্পেস")}
+                </p>
               </div>
             </div>
           )}
@@ -365,14 +377,14 @@ export default function TeacherPortalShell({
               target="_blank"
               className="flex-1 inline-flex items-center justify-center rounded-xl bg-white/10 border border-white/10 px-2.5 py-2 text-[11px] font-bold text-emerald-50 hover:bg-white/18 active:scale-95 transition"
             >
-              {collapsed ? "↗" : "Website ↗"}
+              {collapsed ? "↗" : pick("Website ↗", "ওয়েবসাইট ↗")}
             </Link>
             <form action={logoutAction} className="flex-1">
               <button
                 type="submit"
                 className="w-full inline-flex items-center justify-center rounded-xl bg-rose-500/20 border border-rose-300/30 px-2.5 py-2 text-[11px] font-bold text-rose-100 hover:bg-rose-500/35 active:scale-95 transition cursor-pointer"
               >
-                {collapsed ? "⏻" : "Logout"}
+                {collapsed ? "⏻" : pick("Logout", "লগআউট")}
               </button>
             </form>
           </div>
@@ -399,12 +411,14 @@ export default function TeacherPortalShell({
                   {currentTitle}
                 </h1>
                 <p className="text-[10px] sm:text-xs text-emerald-800/75 truncate hidden sm:block">
-                  {collegeName} • {userName}
+                  {localizedCollegeName} • {userName}
                 </p>
               </div>
             </div>
 
             <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+              <LanguageSwitcher variant="teacher" />
+
               <Link
                 href="/teacher/whatsapp"
                 prefetch={false}
@@ -412,7 +426,7 @@ export default function TeacherPortalShell({
                 className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 hover:bg-emerald-100 text-xs font-bold active:scale-95 transition"
               >
                 <span>💬</span>
-                <span className="hidden sm:inline">Guide WhatsApp</span>
+                <span className="hidden sm:inline">{pick("Guide WhatsApp", "গাইড হোয়াটসঅ্যাপ")}</span>
               </Link>
               <Link
                 href="/teacher/attendance"
@@ -421,14 +435,14 @@ export default function TeacherPortalShell({
                 className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3 rounded-xl bg-[#064e3b] text-white hover:bg-[#053b2c] text-xs font-bold active:scale-95 transition"
               >
                 <span>✓</span>
-                <span>Attendance</span>
+                <span>{pick("Attendance", "উপস্থিতি")}</span>
               </Link>
               <form action={logoutAction} className="lg:hidden">
                 <button
                   type="submit"
                   className="inline-flex items-center justify-center h-9 px-2.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 active:scale-95 transition cursor-pointer"
                 >
-                  Exit
+                  {pick("Exit", "লগআউট")}
                 </button>
               </form>
             </div>
@@ -463,7 +477,9 @@ export default function TeacherPortalShell({
           >
             <div className="flex items-center justify-between px-4 py-3.5 border-b border-white/10">
               <div className="min-w-0">
-                <p className="text-xs font-extrabold text-white truncate">{shortName} Faculty Portal</p>
+                <p className="text-xs font-extrabold text-white truncate">
+                  {pick(`${shortName} Faculty Portal`, `${shortName} শিক্ষক পোর্টাল`)}
+                </p>
                 <p className="text-[10px] text-emerald-200 truncate">{userName}</p>
               </div>
               <button
@@ -483,14 +499,14 @@ export default function TeacherPortalShell({
                 target="_blank"
                 className="flex-1 inline-flex items-center justify-center h-11 rounded-xl bg-white/10 text-xs font-bold text-white"
               >
-                Website ↗
+                {pick("Website ↗", "ওয়েবসাইট ↗")}
               </Link>
               <form action={logoutAction} className="flex-1">
                 <button
                   type="submit"
                   className="w-full h-11 rounded-xl bg-rose-500/25 border border-rose-300/35 text-xs font-bold text-rose-100 cursor-pointer"
                 >
-                  Sign Out
+                  {pick("Sign Out", "লগআউট")}
                 </button>
               </form>
             </div>
@@ -505,10 +521,10 @@ export default function TeacherPortalShell({
       >
         <div className="grid grid-cols-5 gap-1 max-w-lg mx-auto">
           {[
-            { href: "/teacher", label: "Home", active: pathname === "/teacher" },
-            { href: "/teacher/attendance", label: "Attend", active: pathname.startsWith("/teacher/attendance") },
-            { href: "/teacher/marks", label: "Marks", active: pathname.startsWith("/teacher/marks") },
-            { href: "/teacher/whatsapp", label: "WhatsApp", active: pathname.startsWith("/teacher/whatsapp") },
+            { href: "/teacher", label: pick("Home", "হোম"), active: pathname === "/teacher" },
+            { href: "/teacher/attendance", label: pick("Attend", "উপস্থিতি"), active: pathname.startsWith("/teacher/attendance") },
+            { href: "/teacher/marks", label: pick("Marks", "নম্বর"), active: pathname.startsWith("/teacher/marks") },
+            { href: "/teacher/whatsapp", label: pick("WhatsApp", "হোয়াটসঅ্যাপ"), active: pathname.startsWith("/teacher/whatsapp") },
           ].map((tab) => (
             <Link
               key={tab.href}
@@ -543,7 +559,7 @@ export default function TeacherPortalShell({
             <svg className="h-5 w-5 mb-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
             </svg>
-            <span className="text-[10px] leading-tight">More</span>
+            <span className="text-[10px] leading-tight">{pick("More", "আরও")}</span>
           </button>
         </div>
       </nav>

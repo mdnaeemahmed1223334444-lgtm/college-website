@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,600&family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,600&family=Hind+Siliguri:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -26,18 +26,33 @@ html {
 }
 
 body {
-  font-family: 'DM Sans', sans-serif;
+  font-family: 'DM Sans', 'Hind Siliguri', sans-serif;
   color: var(--text);
   background: var(--cream);
   overflow-x: hidden;
 }
 
+html[lang="bn"] body {
+  font-family: 'Hind Siliguri', 'DM Sans', sans-serif;
+}
+
+html[lang="bn"] .font-serif,
+html[lang="bn"] .section-title {
+  font-family: 'Hind Siliguri', 'Playfair Display', serif !important;
+}
+
+html[lang="bn"] .eyebrow {
+  letter-spacing: 0.5px;
+  text-transform: none;
+  font-size: 12px;
+}
+
 .font-serif {
-  font-family: 'Playfair Display', serif !important;
+  font-family: 'Playfair Display', 'Hind Siliguri', serif !important;
 }
 
 .font-sans {
-  font-family: 'DM Sans', sans-serif !important;
+  font-family: 'DM Sans', 'Hind Siliguri', sans-serif !important;
 }
 
 /* Force all input boxes, textareas, and dropdown selects to stay crisp white with clear dark text */

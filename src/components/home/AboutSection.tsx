@@ -1,13 +1,16 @@
 import Link from "next/link";
 import { getBrandingSettings, getHomepageSettings } from "@/features/website/queries";
+import { getServerLocale } from "@/lib/i18n/server";
+import { localizeCollegeName, pick } from "@/lib/i18n/translations";
 
 export default async function AboutSection() {
-  const [branding, homepage] = await Promise.all([
+  const [branding, homepage, locale] = await Promise.all([
     getBrandingSettings(),
     getHomepageSettings(),
+    getServerLocale(),
   ]);
 
-  const collegeName = branding.collegeName || "Hedayet Rashida Memorial Degree College";
+  const collegeName = localizeCollegeName(locale, branding.collegeName);
   const estYear = parseInt(branding.establishedYear, 10);
   const currentYear = new Date().getFullYear();
   const legacyYears =
@@ -23,12 +26,20 @@ export default async function AboutSection() {
     homepage.aboutSecondaryImageUrl ||
     "https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=600&q=85";
 
-  const points = [
-    "Dedicated Faculty",
-    "Modern Laboratories",
-    "Student Development",
-    "Academic Excellence",
-  ];
+  const points =
+    locale === "bn"
+      ? [
+          "অভিজ্ঞ শিক্ষকমণ্ডলী",
+          "আধুনিক গবেষণাগার",
+          "শিক্ষার্থীর সার্বিক বিকাশ",
+          "একাডেমিক উৎকর্ষতা",
+        ]
+      : [
+          "Dedicated Faculty",
+          "Modern Laboratories",
+          "Student Development",
+          "Academic Excellence",
+        ];
 
   return (
     <section className="section" id="about">
@@ -51,28 +62,30 @@ export default async function AboutSection() {
 
           <div className="about-badge">
             <strong>{legacyYears}+</strong>
-            <small>Years of Legacy</small>
+            <small>{pick(locale, "Years of Legacy", "বছরের ঐতিহ্য")}</small>
           </div>
         </div>
 
         {/* Right: Text Content */}
         <div className="about-text reveal-right">
           <div className="section-heading">
-            <span className="eyebrow">About Our Institution</span>
-            <h2 className="section-title">Shaping Tomorrow&apos;s Leaders Today</h2>
+            <span className="eyebrow">{pick(locale, "About Our Institution", "আমাদের প্রতিষ্ঠান সম্পর্কে")}</span>
+            <h2 className="section-title">
+              {pick(locale, "Shaping Tomorrow's Leaders Today", "আগামীর দক্ষ নেতৃত্ব গড়ে তোলার প্রত্যয়ে")}
+            </h2>
             <div className="gold-line" />
           </div>
 
           <p className="text-[#7b8490] text-sm leading-[1.9] mb-5">
-            At {collegeName}, we believe every student has the potential to achieve
-            something extraordinary. Our institution provides an environment where curiosity is
-            encouraged, discipline is cultivated, and knowledge is valued above all.
+            {locale === "bn"
+              ? `${collegeName}-এ আমরা বিশ্বাস করি প্রতিটি শিক্ষার্থীর মধ্যেই অসাধারণ কিছু অর্জনের সম্ভাবনা রয়েছে। আমাদের প্রতিষ্ঠান এমন একটি শিক্ষাবান্ধব পরিবেশ নিশ্চিত করে যেখানে কৌতূহল উৎসাহিত হয়, শৃঙ্খলা চর্চা হয় এবং জ্ঞানার্জন সর্বোচ্চ গুরুত্ব পায়।`
+              : `At ${collegeName}, we believe every student has the potential to achieve something extraordinary. Our institution provides an environment where curiosity is encouraged, discipline is cultivated, and knowledge is valued above all.`}
           </p>
 
           <p className="text-[#7b8490] text-sm leading-[1.9] mb-7">
-            Through dedicated educators, modern multimedia classrooms, advanced science and computer
-            labs, and a vibrant co-curricular culture, we guide students to become confident,
-            responsible, and accomplished leaders of the nation.
+            {locale === "bn"
+              ? "নিবেদিতপ্রাণ শিক্ষকমণ্ডলী, আধুনিক মাল্টিমিডিয়া শ্রেণিকক্ষ, উন্নত বিজ্ঞান ও কম্পিউটার ল্যাব এবং সমৃদ্ধ সহশিক্ষা কার্যক্রমের মাধ্যমে আমরা শিক্ষার্থীদের আত্মবিশ্বাসী, দায়িত্বশীল ও সফল নাগরিক হিসেবে গড়ে তুলি।"
+              : "Through dedicated educators, modern multimedia classrooms, advanced science and computer labs, and a vibrant co-curricular culture, we guide students to become confident, responsible, and accomplished leaders of the nation."}
           </p>
 
           <div className="grid grid-cols-2 gap-4 mb-9 about-points">
@@ -85,7 +98,7 @@ export default async function AboutSection() {
           </div>
 
           <Link href="/about/overview" className="btn btn-primary">
-            DISCOVER OUR STORY ↗
+            {pick(locale, "DISCOVER OUR STORY ↗", "আমাদের সম্পর্কে আরও জানুন ↗")}
           </Link>
         </div>
       </div>

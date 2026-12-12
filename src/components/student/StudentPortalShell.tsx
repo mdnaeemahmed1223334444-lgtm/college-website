@@ -4,6 +4,9 @@ import { useState, useEffect, useMemo, useCallback } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { NavNode } from "@/types/navigation";
+import { useLanguage } from "@/lib/i18n/LanguageProvider";
+import { localizeCollegeName, localizeNavTitle } from "@/lib/i18n/translations";
+import LanguageSwitcher from "@/components/common/LanguageSwitcher";
 
 export interface StudentShellUser {
   fullName: string;
@@ -120,6 +123,8 @@ export default function StudentPortalShell({
   children,
 }: StudentPortalShellProps) {
   const pathname = usePathname();
+  const { locale, pick } = useLanguage();
+  const localizedCollegeName = localizeCollegeName(locale, collegeName);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   // Animated mobile drawer mount/visible state for smooth slide-in AND slide-out
@@ -200,7 +205,7 @@ export default function StudentPortalShell({
       if (item.children) {
         for (const child of item.children) {
           if (pathname === child.href || pathname.startsWith(child.href + "/")) {
-            return child.title;
+            return localizeNavTitle(child.href, child.title, locale);
           }
         }
       }
@@ -209,11 +214,11 @@ export default function StudentPortalShell({
         (item.href === "/student" && pathname === "/student/dashboard") ||
         (item.href !== "/student" && pathname.startsWith(item.href + "/"))
       ) {
-        return item.title;
+        return localizeNavTitle(item.href, item.title, locale);
       }
     }
-    return "Student Portal";
-  }, [nav, pathname]);
+    return pick("Student Portal", "শিক্ষার্থী পোর্টাল");
+  }, [nav, pathname, locale, pick]);
 
   const toggleGroup = (href: string) => {
     setOpenGroups((prev) => ({ ...prev, [href]: !prev[href] }));
@@ -225,6 +230,7 @@ export default function StudentPortalShell({
     <ul className="space-y-1">
       {nav.map((item) => {
         const targetHref = item.href === "/student" ? "/student/dashboard" : item.href;
+        const itemLabel = localizeNavTitle(item.href, item.title, locale);
         const hasChildren = Boolean(item.children && item.children.length > 0);
         const isExactActive =
           pathname === targetHref ||
@@ -244,7 +250,7 @@ export default function StudentPortalShell({
               <Link
                 href={targetHref}
                 prefetch={false}
-                title={collapsed ? item.title : undefined}
+                title={collapsed ? itemLabel : undefined}
                 onClick={() => handleNavClick(targetHref)}
                 className={`group relative flex-1 flex items-center ${
                   collapsed ? "justify-center px-2" : "gap-3 px-3"
@@ -277,7 +283,7 @@ export default function StudentPortalShell({
                   }`}
                 />
 
-                {!collapsed && <span className="truncate">{item.title}</span>}
+                {!collapsed && <span className="truncate">{itemLabel}</span>}
               </Link>
 
               {hasChildren && !collapsed && (
@@ -327,7 +333,7 @@ export default function StudentPortalShell({
                                 : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 font-medium"
                             }`}
                           >
-                            {child.title}
+                            {localizeNavTitle(child.href, child.title, locale)}
                           </Link>
                         </li>
                       );
@@ -419,9 +425,9 @@ export default function StudentPortalShell({
             )}
             <div className="min-w-0">
               <p className="text-xs font-extrabold text-[#101f32] truncate leading-tight">
-                {shortName} Student Portal
+                {pick(`${shortName} Student Portal`, `${shortName} শিক্ষার্থী পোর্টাল`)}
               </p>
-              <p className="text-[10px] text-slate-500 truncate mt-0.5">{collegeName}</p>
+              <p className="text-[10px] text-slate-500 truncate mt-0.5">{localizedCollegeName}</p>
             </div>
           </div>
 
@@ -469,12 +475,12 @@ export default function StudentPortalShell({
             title="Open College Website"
             className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 active:scale-95 transition-all"
           >
-            {sidebarCollapsed ? <span>↗</span> : <><span>Website</span><span>↗</span></>}
+            {sidebarCollapsed ? <span>↗</span> : <><span>{pick("Website", "ওয়েবসাইট")}</span><span>↗</span></>}
           </Link>
           <form action={logoutAction} className="flex-1">
             <button
               type="submit"
-              title="Sign Out"
+              title={pick("Sign Out", "লগআউট")}
               className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100 active:scale-95 transition-all cursor-pointer"
             >
               {sidebarCollapsed ? (
@@ -482,7 +488,7 @@ export default function StudentPortalShell({
                   <path strokeLinecap="round" strokeLinejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
                 </svg>
               ) : (
-                <span>Sign Out</span>
+                <span>{pick("Sign Out", "লগআউট")}</span>
               )}
             </button>
           </form>
@@ -523,22 +529,24 @@ export default function StudentPortalShell({
                   {currentTitle}
                 </h1>
                 <p className="text-[10px] sm:text-xs text-slate-500 truncate hidden sm:block">
-                  {collegeName} • {student.studentCode}
+                  {localizedCollegeName} • {student.studentCode}
                 </p>
               </div>
             </div>
 
             {/* Right Quick Actions */}
             <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+              <LanguageSwitcher variant="student" />
+
               <Link
                 href="/student/id-card"
                 prefetch={false}
                 onClick={() => handleNavClick("/student/id-card")}
-                title="Digital Student ID Card"
+                title={pick("Digital Student ID Card", "ডিজিটাল স্টুডেন্ট আইডি কার্ড")}
                 className="inline-flex items-center gap-1.5 h-9 px-2.5 sm:px-3 rounded-xl border border-blue-200/90 bg-blue-50/90 text-blue-800 hover:bg-blue-100 hover:border-blue-300 text-xs font-bold transition-all active:scale-95"
               >
                 <StudentNavIcon href="/student/id-card" className="h-4 w-4" />
-                <span className="hidden sm:inline">ID Card</span>
+                <span className="hidden sm:inline">{pick("ID Card", "আইডি কার্ড")}</span>
               </Link>
 
               <Link
@@ -585,7 +593,7 @@ export default function StudentPortalShell({
                   type="submit"
                   className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-200 hover:text-rose-700 text-xs font-bold text-slate-700 active:scale-95 transition-all cursor-pointer"
                 >
-                  Logout
+                  {pick("Logout", "লগআউট")}
                 </button>
               </form>
             </div>
@@ -638,8 +646,10 @@ export default function StudentPortalShell({
                   </div>
                 )}
                 <div className="min-w-0">
-                  <p className="text-xs font-extrabold text-[#101f32] truncate">{shortName} Portal</p>
-                  <p className="text-[10px] text-slate-500 truncate">{collegeName}</p>
+                  <p className="text-xs font-extrabold text-[#101f32] truncate">
+                    {pick(`${shortName} Portal`, `${shortName} পোর্টাল`)}
+                  </p>
+                  <p className="text-[10px] text-slate-500 truncate">{localizedCollegeName}</p>
                 </div>
               </div>
               <button
@@ -669,14 +679,14 @@ export default function StudentPortalShell({
                 target="_blank"
                 className="flex-1 inline-flex items-center justify-center gap-1 h-11 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 active:scale-95 transition-all"
               >
-                Website ↗
+                {pick("Website ↗", "ওয়েবসাইট ↗")}
               </Link>
               <form action={logoutAction} className="flex-1">
                 <button
                   type="submit"
                   className="w-full h-11 rounded-xl border border-rose-200 bg-rose-50 text-xs font-bold text-rose-700 active:scale-95 transition-all cursor-pointer"
                 >
-                  Sign Out
+                  {pick("Sign Out", "লগআউট")}
                 </button>
               </form>
             </div>
@@ -693,25 +703,25 @@ export default function StudentPortalShell({
           {[
             {
               href: "/student/dashboard",
-              label: "Home",
+              label: pick("Home", "হোম"),
               iconHref: "/student/dashboard",
               active: isHomeActive,
             },
             {
               href: "/student/class-routine",
-              label: "Routine",
+              label: pick("Routine", "রুটিন"),
               iconHref: "/student/class-routine",
               active: pathname.includes("/class-routine"),
             },
             {
               href: "/student/attendance",
-              label: "Attendance",
+              label: pick("Attendance", "উপস্থিতি"),
               iconHref: "/student/attendance",
               active: pathname.includes("/attendance"),
             },
             {
               href: "/student/results",
-              label: "Results",
+              label: pick("Results", "ফলাফল"),
               iconHref: "/student/results",
               active: pathname.includes("/results"),
             },
@@ -756,7 +766,7 @@ export default function StudentPortalShell({
             <svg className="h-5 w-5 mb-0.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
             </svg>
-            <span className="text-[10px] leading-tight">More</span>
+            <span className="text-[10px] leading-tight">{pick("More", "আরও")}</span>
           </button>
         </div>
       </nav>

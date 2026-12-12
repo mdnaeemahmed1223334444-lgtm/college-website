@@ -3,6 +3,8 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { StaggerReveal } from "@/components/student/motion/MotionPrimitives";
+import { useLanguage } from "@/lib/i18n/LanguageProvider";
+import { localizeNoticeCategory } from "@/lib/i18n/translations";
 
 export interface StudentNoticeRecord {
   id: string;
@@ -31,6 +33,7 @@ export default function StudentNoticesClient({ notices }: { notices: StudentNoti
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
   const [search, setSearch] = useState("");
   const [activeNotice, setActiveNotice] = useState<StudentNoticeRecord | null>(null);
+  const { locale, pick } = useLanguage();
 
   const categories = useMemo(() => {
     const set = new Set<string>(["All"]);
@@ -62,10 +65,13 @@ export default function StudentNoticesClient({ notices }: { notices: StudentNoti
       <StaggerReveal className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h2 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900">
-            Notices &amp; Announcements
+            {pick("Notices & Announcements", "নোটিশ ও ঘোষণা")}
           </h2>
           <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-            Official notices from college administration ({notices.length} published)
+            {pick(
+              `Official notices from college administration (${notices.length} published)`,
+              `কলেজ প্রশাসনের অফিসিয়াল নোটিশ (${notices.length}টি প্রকাশিত)`
+            )}
           </p>
         </div>
         <Link
@@ -73,7 +79,7 @@ export default function StudentNoticesClient({ notices }: { notices: StudentNoti
           prefetch={false}
           className="inline-flex items-center justify-center h-10 sm:h-9 rounded-xl border border-slate-300 bg-white px-4 text-xs font-bold text-slate-700 hover:bg-slate-50 shadow-2xs self-start active:scale-95 transition"
         >
-          ← Dashboard
+          {pick("← Dashboard", "← ড্যাশবোর্ড")}
         </Link>
       </StaggerReveal>
 
@@ -85,7 +91,7 @@ export default function StudentNoticesClient({ notices }: { notices: StudentNoti
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search notices by title or keyword..."
+              placeholder={pick("Search notices by title or keyword...", "শিরোনাম বা কীওয়ার্ড দিয়ে নোটিশ খুঁজুন...")}
               className="w-full h-11 rounded-2xl border border-slate-200/90 bg-white pl-10 pr-4 text-base sm:text-sm text-slate-900 placeholder-slate-400 shadow-2xs transition"
             />
             <svg
@@ -117,7 +123,7 @@ export default function StudentNoticesClient({ notices }: { notices: StudentNoti
                       : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-100"
                   }`}
                 >
-                  {cat}
+                  {cat === "Urgent" ? pick("Urgent", "জরুরি") : localizeNoticeCategory(locale, cat)}
                 </button>
               );
             })}

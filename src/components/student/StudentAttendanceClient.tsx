@@ -8,6 +8,8 @@ import {
   CircularProgressRing,
   StaggerReveal,
 } from "@/components/student/motion/MotionPrimitives";
+import { useLanguage } from "@/lib/i18n/LanguageProvider";
+import { localizeAttendanceStatus } from "@/lib/i18n/translations";
 
 export interface AttendanceRecordItem {
   id: string;
@@ -45,6 +47,7 @@ export default function StudentAttendanceClient({
   rfidCardId?: string | null;
 }) {
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("all");
+  const { locale, pick } = useLanguage();
 
   const filteredRecords = useMemo(() => {
     if (!attendance) return [];
@@ -58,10 +61,13 @@ export default function StudentAttendanceClient({
         <StaggerReveal className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
             <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900">
-              My Attendance Records
+              {pick("My Attendance Records", "আমার উপস্থিতির রেকর্ড")}
             </h1>
             <p className="text-xs sm:text-sm text-slate-500 mt-1">
-              Complete campus gate check-in &amp; departure history — Asia/Dhaka
+              {pick(
+                "Complete campus gate check-in & departure history — Asia/Dhaka",
+                "ক্যাম্পাস গেটে প্রবেশ ও প্রস্থানের সম্পূর্ণ ইতিহাস — বাংলাদেশ সময়"
+              )}
             </p>
           </div>
           <Link
@@ -69,7 +75,7 @@ export default function StudentAttendanceClient({
             prefetch={false}
             className="inline-flex items-center justify-center h-10 sm:h-9 rounded-xl border border-slate-300 bg-white px-4 text-xs font-bold text-slate-700 hover:bg-slate-50 shadow-2xs self-start active:scale-95 transition"
           >
-            ← Dashboard
+            {pick("← Dashboard", "← ড্যাশবোর্ড")}
           </Link>
         </StaggerReveal>
 
@@ -78,9 +84,14 @@ export default function StudentAttendanceClient({
           className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-slate-500 shadow-2xs"
         >
           <p className="text-4xl mb-3">📊</p>
-          <p className="font-bold text-slate-900">No attendance data available</p>
+          <p className="font-bold text-slate-900">
+            {pick("No attendance data available", "কোনো উপস্থিতির তথ্য পাওয়া যায়নি")}
+          </p>
           <p className="text-sm mt-1">
-            Your attendance records will appear here after your ID card is scanned at the campus gate.
+            {pick(
+              "Your attendance records will appear here after your ID card is scanned at the campus gate.",
+              "ক্যাম্পাস গেটে আপনার আইডি কার্ড স্ক্যান করার পর এখানে উপস্থিতির রেকর্ড দেখা যাবে।"
+            )}
           </p>
         </StaggerReveal>
       </div>
@@ -95,10 +106,13 @@ export default function StudentAttendanceClient({
       <StaggerReveal className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900">
-            My Attendance Records
+            {pick("My Attendance Records", "আমার উপস্থিতির রেকর্ড")}
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-            Complete campus gate check-in &amp; departure history — Bangladesh Standard Time (Asia/Dhaka)
+            {pick(
+              "Complete campus gate check-in & departure history — Bangladesh Standard Time (Asia/Dhaka)",
+              "ক্যাম্পাস গেটে প্রবেশ ও প্রস্থানের সম্পূর্ণ ইতিহাস — বাংলাদেশ স্ট্যান্ডার্ড সময়"
+            )}
           </p>
         </div>
         <Link
@@ -106,7 +120,7 @@ export default function StudentAttendanceClient({
           prefetch={false}
           className="inline-flex items-center justify-center h-10 sm:h-9 rounded-xl border border-slate-300 bg-white px-4 text-xs font-bold text-slate-700 hover:bg-slate-50 shadow-2xs self-start active:scale-95 transition"
         >
-          ← Back to Dashboard
+          {pick("← Back to Dashboard", "← ড্যাশবোর্ডে ফিরে যান")}
         </Link>
       </StaggerReveal>
 
@@ -114,9 +128,9 @@ export default function StudentAttendanceClient({
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
           {
-            label: "Present",
+            label: localizeAttendanceStatus(locale, "present"),
             value: attendance.presentDays,
-            sub: "Days",
+            sub: pick("Days", "দিন"),
             style: "border-emerald-200/80 bg-gradient-to-br from-emerald-50 to-white text-emerald-900",
           },
           {

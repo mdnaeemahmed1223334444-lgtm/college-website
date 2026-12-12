@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { findNode, findParent } from "@/config/navigation";
+import { getServerLocale } from "@/lib/i18n/server";
+import { localizeNavTitle, pick } from "@/lib/i18n/translations";
 
 type Props = {
   href: string;
@@ -12,13 +14,22 @@ type Props = {
 
 /**
  * Clean, responsive Module Hub page used for category index pages and planned feature routes.
+ * Admin routes (/admin/*) always stay strictly in English.
  */
-export default function PlaceholderPage({ href, title, sections, backHref, backLabel }: Props) {
+export default async function PlaceholderPage({ href, title, sections, backHref, backLabel }: Props) {
+  const isAdminRoute = href.startsWith("/admin");
+  const locale = isAdminRoute ? "en" : await getServerLocale();
+
   const node = findNode(href);
   const parent = findParent(href);
-  const back = backHref ? { href: backHref, title: backLabel ?? "Back" } : parent;
+  const back = backHref
+    ? { href: backHref, title: backLabel ?? pick(locale, "Back", "ফিরে যান") }
+    : parent
+    ? { href: parent.href, title: localizeNavTitle(parent.href, parent.title, locale) }
+    : null;
   const shownSections = sections ?? node?.sections;
-  const pageTitle = title ?? node?.title ?? href;
+  const rawTitle = title ?? node?.title ?? href;
+  const pageTitle = title ? rawTitle : localizeNavTitle(href, rawTitle, locale);
   const hasChildren = Boolean(node?.children && node.children.length > 0);
 
   return (
@@ -32,7 +43,7 @@ export default function PlaceholderPage({ href, title, sections, backHref, backL
             className="inline-flex items-center gap-1.5 text-xs font-bold text-[#dfc89f] hover:text-white mb-2.5 transition-colors"
           >
             <span>←</span>
-            <span>Back to {back.title}</span>
+            <span>{pick(locale, `Back to ${back.title}`, `${back.title}-এ ফিরে যান`)}</span>
           </Link>
         )}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -44,11 +55,11 @@ export default function PlaceholderPage({ href, title, sections, backHref, backL
           </div>
           {hasChildren ? (
             <span className="self-start sm:self-auto rounded-full bg-white/15 border border-white/20 px-3 py-1 text-xs font-bold text-blue-100">
-              {node!.children!.length} Sub-modules
+              {node!.children!.length} {pick(locale, "Sub-modules", "টি উপ-বিভাগ")}
             </span>
           ) : (
             <span className="self-start sm:self-auto rounded-full bg-[#c5a46d]/25 border border-[#c5a46d]/40 px-3 py-1 text-xs font-bold text-[#f0d9ad]">
-              Module Ready for Configuration
+              {pick(locale, "Module Ready for Configuration", "মডিউল প্রস্তুত রয়েছে")}
             </span>
           )}
         </div>
@@ -67,7 +78,7 @@ export default function PlaceholderPage({ href, title, sections, backHref, backL
             >
               <div className="min-w-0">
                 <p className="text-sm font-extrabold text-slate-900 group-hover:text-blue-700 transition-colors leading-snug">
-                  {c.title}
+                  {localizeNavTitle(c.href, c.title, locale)}
                 </p>
                 <p className="text-[11px] text-slate-400 font-mono truncate mt-1">{c.href}</p>
               </div>
@@ -83,7 +94,7 @@ export default function PlaceholderPage({ href, title, sections, backHref, backL
       {shownSections && shownSections.length > 0 && (
         <div className="sp-enter rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs">
           <h2 className="text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-3">
-            Included Module Capabilities
+            {pick(locale, "Included Module Capabilities", "অন্তর্ভুক্ত সুবিধাসমূহ")}
           </h2>
           <ul className="grid gap-2 sm:grid-cols-2">
             {shownSections.map((s) => (

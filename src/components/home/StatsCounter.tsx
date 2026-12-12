@@ -1,22 +1,25 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { useLanguage } from "@/lib/i18n/LanguageProvider";
 
 interface StatItem {
   target: number;
   suffix: string;
   label: string;
+  labelBn: string;
   delayClass: string;
 }
 
 const STATS: StatItem[] = [
-  { target: 28, suffix: "+", label: "Years of Excellence", delayClass: "" },
-  { target: 3000, suffix: "+", label: "Enrolled Students", delayClass: "reveal-delay-1" },
-  { target: 120, suffix: "+", label: "Faculty Members", delayClass: "reveal-delay-2" },
-  { target: 98, suffix: "%", label: "Board Success Rate", delayClass: "reveal-delay-3" },
+  { target: 28, suffix: "+", label: "Years of Excellence", labelBn: "বছরের গৌরবময় ঐতিহ্য", delayClass: "" },
+  { target: 3000, suffix: "+", label: "Enrolled Students", labelBn: "অধ্যয়নরত শিক্ষার্থী", delayClass: "reveal-delay-1" },
+  { target: 120, suffix: "+", label: "Faculty Members", labelBn: "অভিজ্ঞ শিক্ষকমণ্ডলী", delayClass: "reveal-delay-2" },
+  { target: 98, suffix: "%", label: "Board Success Rate", labelBn: "বোর্ড পরীক্ষায় পাসের হার", delayClass: "reveal-delay-3" },
 ];
 
 export default function StatsCounter() {
+  const { isBn } = useLanguage();
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -70,7 +73,7 @@ export default function StatsCounter() {
             <strong data-target={stat.target} data-suffix={stat.suffix}>
               0
             </strong>
-            <span>{stat.label}</span>
+            <span>{isBn ? stat.labelBn : stat.label}</span>
           </div>
         ))}
       </div>

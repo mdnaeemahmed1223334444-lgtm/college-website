@@ -6,12 +6,15 @@ import {
   getBrandingSettings,
   getHomepageSettings,
 } from "@/features/website/queries";
+import { getServerLocale } from "@/lib/i18n/server";
+import { localizeCollegeName, pick } from "@/lib/i18n/translations";
 
 export default async function ScrollExpandHero() {
-  const [expandSettings, branding, homepage] = await Promise.all([
+  const [expandSettings, branding, homepage, locale] = await Promise.all([
     getScrollExpandHeroSettings(),
     getBrandingSettings(),
     getHomepageSettings(),
+    getServerLocale(),
   ]);
 
   // If administrator turned off ScrollExpand, smoothly fall back to classic HeroSection
@@ -19,23 +22,45 @@ export default async function ScrollExpandHero() {
     return <HeroSection />;
   }
 
-  const collegeName = branding.collegeName || "Hedayet Rashida Memorial Degree College";
+  const collegeName = localizeCollegeName(locale, branding.collegeName);
   const heroImage =
     expandSettings.heroImage ||
     homepage.bannerImageUrl ||
     "https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&w=2000&q=90";
 
-  const heroTitle = expandSettings.heroTitle || homepage.heroTitle || "Where Minds Meet Possibilities";
-  const heroSubtitle =
+  const rawTitle = expandSettings.heroTitle || homepage.heroTitle || "Where Minds Meet Possibilities";
+  const rawSubtitle =
     expandSettings.heroSubtitle ||
     homepage.heroSubtitle ||
     "Building knowledge, character, and a brighter future through academic excellence and modern innovation.";
 
-  const ctaText = expandSettings.ctaText || homepage.heroCtaText || "DISCOVER ADMISSION ↗";
+  const heroTitle =
+    locale === "bn" && rawTitle.toLowerCase().includes("where minds meet")
+      ? "যেখানে মেধা ও সম্ভাবনার মিলন ঘটে"
+      : rawTitle;
+  const heroSubtitle =
+    locale === "bn" &&
+    (rawSubtitle.toLowerCase().includes("building knowledge") ||
+      rawSubtitle.toLowerCase().includes("education is more than"))
+      ? "একাডেমিক উৎকর্ষতা, নৈতিক চরিত্র ও আধুনিক উদ্ভাবনের মাধ্যমে জ্ঞানসমৃদ্ধ এবং উজ্জ্বল ভবিষ্যৎ বিনির্মাণ।"
+      : rawSubtitle;
+
+  const rawCta = expandSettings.ctaText || homepage.heroCtaText || "DISCOVER ADMISSION ↗";
+  const ctaText =
+    locale === "bn" && rawCta.toLowerCase().includes("admission")
+      ? "ভর্তি তথ্য দেখুন ↗"
+      : rawCta;
   const ctaLink = expandSettings.ctaLink || homepage.heroCtaLink || "/admission/apply";
-  const secondaryCtaText = expandSettings.secondaryCtaText || homepage.heroSecondaryText || "EXPLORE ACADEMICS";
+  const rawSecondary = expandSettings.secondaryCtaText || homepage.heroSecondaryText || "EXPLORE ACADEMICS";
+  const secondaryCtaText =
+    locale === "bn" && rawSecondary.toLowerCase().includes("academic")
+      ? "একাডেমিক কার্যক্রম"
+      : rawSecondary;
   const secondaryCtaLink = expandSettings.secondaryCtaLink || homepage.heroSecondaryLink || "/academic/courses";
-  const scrollHint = expandSettings.scrollHint || "Scroll to explore";
+  const scrollHint =
+    locale === "bn"
+      ? "নিচে স্ক্রোল করুন"
+      : expandSettings.scrollHint || "Scroll to explore";
 
   return (
     <div id="home" className="relative w-full">
@@ -58,7 +83,7 @@ export default async function ScrollExpandHero() {
       >
         <div className="max-w-4xl mx-auto px-4 text-center space-y-4">
           <div className="eyebrow text-[#dfc89f] tracking-[4px] font-bold text-[11px] uppercase mb-2">
-            WELCOME TO {collegeName.toUpperCase()}
+            {pick(locale, `WELCOME TO ${collegeName.toUpperCase()}`, `${collegeName}-এ স্বাগতম`)}
           </div>
           <h2 className="font-serif text-3xl sm:text-5xl md:text-6xl font-normal leading-tight text-white drop-shadow-md">
             {heroTitle}

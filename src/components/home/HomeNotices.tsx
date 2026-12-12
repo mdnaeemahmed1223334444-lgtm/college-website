@@ -1,8 +1,13 @@
 import Link from "next/link";
 import { getNotices } from "@/features/content/queries";
+import { getServerLocale } from "@/lib/i18n/server";
+import { localizeNoticeCategory, pick } from "@/lib/i18n/translations";
 
 export default async function HomeNotices() {
-  const notices = await getNotices({ limit: 4 });
+  const [notices, locale] = await Promise.all([
+    getNotices({ limit: 4 }),
+    getServerLocale(),
+  ]);
 
   function formatNoticeDate(dateStr?: string) {
     if (!dateStr) return { day: "24", month: "NOV" };
@@ -18,17 +23,23 @@ export default async function HomeNotices() {
         {/* Section Heading */}
         <div className="flex flex-col md:flex-row md:items-end justify-between mb-12">
           <div className="section-heading reveal mb-0">
-            <span className="eyebrow">Stay Informed</span>
-            <h2 className="section-title">Latest News &amp; Announcements</h2>
+            <span className="eyebrow">{pick(locale, "Stay Informed", "সর্বশেষ আপডেট")}</span>
+            <h2 className="section-title">
+              {pick(locale, "Latest News & Announcements", "সাম্প্রতিক নোটিশ ও ঘোষণা")}
+            </h2>
             <p className="section-description">
-              Keep up with official circulars, examination routines, and academic notices.
+              {pick(
+                locale,
+                "Keep up with official circulars, examination routines, and academic notices.",
+                "সরকারি বিজ্ঞপ্তি, পরীক্ষার রুটিন এবং একাডেমিক নোটিশ সম্পর্কে সর্বদা অবগত থাকুন।"
+              )}
             </p>
             <div className="gold-line" />
           </div>
 
           <div className="mt-6 md:mt-0 reveal">
             <Link href="/notices" className="btn btn-outline !border-[#101f32]/30 !text-[#101f32] hover:!bg-[#101f32] hover:!text-white">
-              VIEW ALL NOTICES ↗
+              {pick(locale, "VIEW ALL NOTICES ↗", "সকল নোটিশ দেখুন ↗")}
             </Link>
           </div>
         </div>
@@ -37,7 +48,7 @@ export default async function HomeNotices() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5 notice-grid">
           {notices.length === 0 ? (
             <div className="col-span-full bg-white p-12 text-center text-gray-500 border border-dashed border-[#e9e5dc]">
-              No active notices published at this moment.
+              {pick(locale, "No active notices published at this moment.", "এই মুহূর্তে কোনো নোটিশ প্রকাশিত হয়নি।")}
             </div>
           ) : (
             notices.map((n, i) => {
@@ -59,10 +70,10 @@ export default async function HomeNotices() {
                   {/* Content */}
                   <div className="notice-content flex-1 min-w-0">
                     <div className="flex items-center gap-2">
-                      <small>{n.category || "General Announcement"}</small>
+                      <small>{localizeNoticeCategory(locale, n.category)}</small>
                       {n.is_urgent && (
                         <span className="rounded bg-red-100 px-1.5 py-0.5 text-[9px] font-bold text-red-700 animate-pulse">
-                          Urgent
+                          {pick(locale, "Urgent", "জরুরি")}
                         </span>
                       )}
                       {isPdf && (

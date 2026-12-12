@@ -5,6 +5,13 @@ import { useState } from "react";
 import { usePathname } from "next/navigation";
 import { publicNav } from "@/config/navigation/public";
 import type { BrandingSettings } from "@/features/website/types";
+import { useLanguage } from "@/lib/i18n/LanguageProvider";
+import {
+  localizeCollegeName,
+  localizeMotto,
+  localizeNavTitle,
+} from "@/lib/i18n/translations";
+import LanguageSwitcher from "@/components/common/LanguageSwitcher";
 
 interface NavNode {
   title: string;
@@ -20,15 +27,17 @@ export default function PublicHeader({
 }) {
   const pathname = usePathname();
   const isHome = pathname === "/";
+  const { locale, pick } = useLanguage();
 
   const [mobileOpen, setMobileOpen] = useState(false);
   const [expandedMenu, setExpandedMenu] = useState<string | null>(null);
 
-  const collegeName = branding?.collegeName || "Hedayet Rashida Memorial Degree College";
+  const rawCollegeName = branding?.collegeName || "Hedayet Rashida Memorial Degree College";
+  const collegeName = localizeCollegeName(locale, rawCollegeName);
   const shortName = branding?.shortName || "HRMDC";
   const logoUrl = branding?.logoUrl;
-  const motto = branding?.motto || "Excellence in Education, Character, and Innovation";
-  const initialLetter = (shortName || collegeName || "H").charAt(0).toUpperCase();
+  const motto = localizeMotto(locale, branding?.motto);
+  const initialLetter = (shortName || rawCollegeName || "H").charAt(0).toUpperCase();
 
   const nav = (publicNav as NavNode[]).filter((n) => !n.hidden);
 
@@ -36,13 +45,16 @@ export default function PublicHeader({
     <>
       {/* ─── TOP BAR ─── */}
       <div className="topbar">
-        <div className="max-w-7xl mx-auto px-4 flex items-center justify-between">
-          <span className="font-medium text-xs truncate max-w-[60%] sm:max-w-none">
-            Welcome to {collegeName}
+        <div className="max-w-7xl mx-auto px-4 flex items-center justify-between gap-2">
+          <span className="font-medium text-xs truncate max-w-[58%] sm:max-w-none">
+            {pick(`Welcome to ${collegeName}`, `${collegeName}-এ স্বাগতম`)}
           </span>
-          <span className="text-[#c5a46d] font-semibold tracking-wide text-xs hidden sm:inline truncate max-w-[40%]">
-            {motto}
-          </span>
+          <div className="flex items-center gap-3 shrink-0">
+            <span className="text-[#c5a46d] font-semibold tracking-wide text-xs hidden md:inline truncate max-w-[360px]">
+              {motto}
+            </span>
+            <LanguageSwitcher variant="topbar" />
+          </div>
         </div>
       </div>
 
@@ -81,56 +93,69 @@ export default function PublicHeader({
           </Link>
 
           {/* Desktop Nav Links */}
-          <nav className="hidden lg:flex items-center gap-7">
-            {nav.map((item) => (
-              <div key={item.href} className="relative group">
-                <Link href={item.href} className="nav-link-item block py-2">
-                  {item.title}
-                </Link>
+          <nav className="hidden lg:flex items-center gap-6">
+            {nav.map((item) => {
+              const itemTitle = localizeNavTitle(item.href, item.title, locale, {
+                allowAdminLinkLabel: true,
+              });
+              return (
+                <div key={item.href} className="relative group">
+                  <Link href={item.href} className="nav-link-item block py-2">
+                    {itemTitle}
+                  </Link>
 
-                {item.children && (
-                  <div className="invisible opacity-0 group-hover:visible group-hover:opacity-100 absolute left-0 top-full pt-2 transition-all duration-300 z-50">
-                    <div className="min-w-[230px] bg-[#101f32]/95 backdrop-blur-md border border-[#c5a46d]/30 shadow-2xl py-2">
-                      {item.children.map((child) => (
-                        <div key={child.href}>
-                          <Link
-                            href={child.href}
-                            prefetch={false}
-                            className="block px-4 py-2 text-xs font-semibold text-gray-200 hover:text-[#dfc89f] hover:bg-white/5 transition-colors"
-                          >
-                            {child.title}
-                          </Link>
-                          {child.children?.map((sub) => (
-                            <Link
-                              key={sub.href}
-                              href={sub.href}
-                              prefetch={false}
-                              className="block py-1 pl-7 pr-4 text-[11px] text-gray-400 hover:text-white transition-colors"
-                            >
-                              ↳ {sub.title}
-                            </Link>
-                          ))}
-                        </div>
-                      ))}
+                  {item.children && (
+                    <div className="invisible opacity-0 group-hover:visible group-hover:opacity-100 absolute left-0 top-full pt-2 transition-all duration-300 z-50">
+                      <div className="min-w-[230px] bg-[#101f32]/95 backdrop-blur-md border border-[#c5a46d]/30 shadow-2xl py-2">
+                        {item.children.map((child) => {
+                          const childTitle = localizeNavTitle(child.href, child.title, locale, {
+                            allowAdminLinkLabel: true,
+                          });
+                          return (
+                            <div key={child.href}>
+                              <Link
+                                href={child.href}
+                                prefetch={false}
+                                className="block px-4 py-2 text-xs font-semibold text-gray-200 hover:text-[#dfc89f] hover:bg-white/5 transition-colors"
+                              >
+                                {childTitle}
+                              </Link>
+                              {child.children?.map((sub) => (
+                                <Link
+                                  key={sub.href}
+                                  href={sub.href}
+                                  prefetch={false}
+                                  className="block py-1 pl-7 pr-4 text-[11px] text-gray-400 hover:text-white transition-colors"
+                                >
+                                  ↳ {localizeNavTitle(sub.href, sub.title, locale)}
+                                </Link>
+                              ))}
+                            </div>
+                          );
+                        })}
+                      </div>
                     </div>
-                  </div>
-                )}
-              </div>
-            ))}
+                  )}
+                </div>
+              );
+            })}
 
             <Link href="/admission/apply" className="nav-apply">
-              ADMISSIONS ↗
+              {pick("ADMISSIONS ↗", "ভর্তি ↗")}
             </Link>
           </nav>
 
-          {/* Mobile Menu Button */}
-          <button
-            onClick={() => setMobileOpen(!mobileOpen)}
-            className="lg:hidden text-white text-2xl p-2 focus:outline-none transition-transform active:scale-90"
-            aria-label="Toggle navigation"
-          >
-            {mobileOpen ? "✕" : "☰"}
-          </button>
+          {/* Mobile Controls (Language + Menu Button) */}
+          <div className="lg:hidden flex items-center gap-2 shrink-0">
+            <LanguageSwitcher variant="header" />
+            <button
+              onClick={() => setMobileOpen(!mobileOpen)}
+              className="text-white text-2xl p-2 focus:outline-none transition-transform active:scale-90"
+              aria-label="Toggle navigation"
+            >
+              {mobileOpen ? "✕" : "☰"}
+            </button>
+          </div>
         </div>
 
         {/* Mobile Dropdown Menu */}
@@ -155,49 +180,56 @@ export default function PublicHeader({
             </div>
 
             <div className="flex flex-col space-y-1">
-              {nav.map((item) => (
-                <div key={item.href} className="border-b border-white/5 pb-1">
-                  {item.children ? (
-                    <div>
-                      <button
-                        onClick={() =>
-                          setExpandedMenu(expandedMenu === item.href ? null : item.href)
-                        }
-                        className="w-full flex items-center justify-between py-2 text-sm font-semibold text-white hover:text-[#dfc89f]"
-                      >
-                        <span>{item.title}</span>
-                        <span className="text-xs text-[#c5a46d]">
-                          {expandedMenu === item.href ? "−" : "+"}
-                        </span>
-                      </button>
+              {nav.map((item) => {
+                const itemTitle = localizeNavTitle(item.href, item.title, locale, {
+                  allowAdminLinkLabel: true,
+                });
+                return (
+                  <div key={item.href} className="border-b border-white/5 pb-1">
+                    {item.children ? (
+                      <div>
+                        <button
+                          onClick={() =>
+                            setExpandedMenu(expandedMenu === item.href ? null : item.href)
+                          }
+                          className="w-full flex items-center justify-between py-2 text-sm font-semibold text-white hover:text-[#dfc89f]"
+                        >
+                          <span>{itemTitle}</span>
+                          <span className="text-xs text-[#c5a46d]">
+                            {expandedMenu === item.href ? "−" : "+"}
+                          </span>
+                        </button>
 
-                      {expandedMenu === item.href && (
-                        <div className="pl-4 pb-2 space-y-1 bg-black/20 pt-1">
-                          {item.children.map((child) => (
-                            <Link
-                              key={child.href}
-                              href={child.href}
-                              prefetch={false}
-                              onClick={() => setMobileOpen(false)}
-                              className="block py-1.5 text-xs text-gray-300 hover:text-white"
-                            >
-                              {child.title}
-                            </Link>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  ) : (
-                    <Link
-                      href={item.href}
-                      onClick={() => setMobileOpen(false)}
-                      className="block py-2 text-sm font-semibold text-white hover:text-[#dfc89f]"
-                    >
-                      {item.title}
-                    </Link>
-                  )}
-                </div>
-              ))}
+                        {expandedMenu === item.href && (
+                          <div className="pl-4 pb-2 space-y-1 bg-black/20 pt-1">
+                            {item.children.map((child) => (
+                              <Link
+                                key={child.href}
+                                href={child.href}
+                                prefetch={false}
+                                onClick={() => setMobileOpen(false)}
+                                className="block py-1.5 text-xs text-gray-300 hover:text-white"
+                              >
+                                {localizeNavTitle(child.href, child.title, locale, {
+                                  allowAdminLinkLabel: true,
+                                })}
+                              </Link>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <Link
+                        href={item.href}
+                        onClick={() => setMobileOpen(false)}
+                        className="block py-2 text-sm font-semibold text-white hover:text-[#dfc89f]"
+                      >
+                        {itemTitle}
+                      </Link>
+                    )}
+                  </div>
+                );
+              })}
 
               <div className="pt-4 flex flex-col gap-2">
                 <Link
@@ -205,14 +237,14 @@ export default function PublicHeader({
                   onClick={() => setMobileOpen(false)}
                   className="nav-apply text-center py-3 w-full"
                 >
-                  ADMISSIONS ↗
+                  {pick("ADMISSIONS ↗", "অনলাইন ভর্তি ↗")}
                 </Link>
                 <Link
                   href="/login"
                   onClick={() => setMobileOpen(false)}
                   className="btn btn-outline text-center py-2.5 text-xs text-white"
                 >
-                  PORTAL LOGIN
+                  {pick("PORTAL LOGIN", "পোর্টাল লগইন")}
                 </Link>
               </div>
             </div>
