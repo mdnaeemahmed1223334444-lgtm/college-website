@@ -1,4 +1,5 @@
 import Link from "next/link";
+import TextAnimate from "@/components/ui/text-animate";
 import { getBrandingSettings, getHomepageSettings } from "@/features/website/queries";
 import { getServerLocale } from "@/lib/i18n/server";
 import { localizeCollegeName, pick, toBanglaDigits } from "@/lib/i18n/translations";
@@ -86,9 +87,19 @@ export default async function AboutSection() {
         {/* Right: Text Content */}
         <div className="about-text reveal-right">
           <div className="section-heading">
-            <span className="eyebrow">{pick(locale, "About Our Institution", "আমাদের প্রতিষ্ঠান সম্পর্কে")}</span>
+            <span className="eyebrow">
+              <TextAnimate
+                text={pick(locale, "About Our Institution", "আমাদের প্রতিষ্ঠান সম্পর্কে")}
+                type="popIn"
+                delay={0.08}
+              />
+            </span>
             <h2 className="section-title">
-              {pick(locale, "Shaping Tomorrow's Leaders Today", "আগামীর দক্ষ নেতৃত্ব গড়ে তোলার প্রত্যয়ে")}
+              <TextAnimate
+                text={pick(locale, "Shaping Tomorrow's Leaders Today", "আগামীর দক্ষ নেতৃত্ব গড়ে তোলার প্রত্যয়ে")}
+                type="shiftInUp"
+                delay={0.18}
+              />
             </h2>
             <div className="gold-line" />
           </div>

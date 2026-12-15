@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import TextAnimate from "@/components/ui/text-animate";
 import "./ScrollExpand.css";
 
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
@@ -65,6 +66,8 @@ const ScrollExpand: React.FC<ScrollExpandProps> = ({
   const overlayRef = useRef<HTMLDivElement>(null);
   const scrimRef = useRef<HTMLDivElement>(null);
   const hintRef = useRef<HTMLDivElement>(null);
+  const [overlayRevealed, setOverlayRevealed] = useState(false);
+  const overlayRevealedRef = useRef(false);
 
   const propsRef = useRef({
     startWidth,
@@ -134,6 +137,10 @@ const ScrollExpand: React.FC<ScrollExpandProps> = ({
       const inn = smoothstep(0.68, 1, p);
       overlayRef.current.style.opacity = `${inn}`;
       overlayRef.current.style.transform = `translate3d(0, ${18 * (1 - inn)}px, 0)`;
+      if (inn > 0.05 && !overlayRevealedRef.current) {
+        overlayRevealedRef.current = true;
+        setOverlayRevealed(true);
+      }
     }
   }, []);
 
@@ -264,13 +271,15 @@ const ScrollExpand: React.FC<ScrollExpandProps> = ({
             <div ref={scrimRef} className="scroll-expand__scrim" />
             {children ? (
               <div ref={overlayRef} className="scroll-expand__overlay">
-                {children}
+                <div key={overlayRevealed ? "revealed" : "waiting"} className="w-full">
+                  {children}
+                </div>
               </div>
             ) : null}
           </div>
           {title ? (
             <div ref={titleRef} className="scroll-expand__title">
-              {title}
+              <TextAnimate text={title} type="calmInUp" immediate delay={0.12} />
             </div>
           ) : null}
           {scrollHint ? (

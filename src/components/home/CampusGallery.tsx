@@ -1,4 +1,5 @@
 import Link from "next/link";
+import TextAnimate from "@/components/ui/text-animate";
 import { getRandomGalleryPhotos } from "@/features/content/queries";
 import { getBrandingSettings } from "@/features/website/queries";
 import { isMeaningfulTitle } from "@/features/content/types";
@@ -48,14 +49,22 @@ export default async function CampusGallery() {
       <div className="max-w-7xl mx-auto px-4">
         {/* Section Heading with Explore Button */}
         <div className="flex flex-col md:flex-row md:items-end justify-between mb-12">
-          <div className="section-heading reveal mb-0">
+          <div className="section-heading mb-0">
             <span className="eyebrow">
-              {pick(locale, `Life at ${collegeName}`, `${collegeName}-এ ক্যাম্পাস জীবন`)}
+              <TextAnimate
+                text={pick(locale, `Life at ${collegeName}`, `${collegeName}-এ ক্যাম্পাস জীবন`)}
+                type="popIn"
+                delay={0.05}
+              />
             </span>
             <h2 className="section-title">
-              {pick(locale, "More Than Just a Classroom", "শ্রেণিকক্ষের বাইরেও প্রাণবন্ত ক্যাম্পাস")}
+              <TextAnimate
+                text={pick(locale, "More Than Just a Classroom", "শ্রেণিকক্ষের বাইরেও প্রাণবন্ত ক্যাম্পাস")}
+                type="shiftInUp"
+                delay={0.15}
+              />
             </h2>
-            <p className="section-description">
+            <p className="section-description reveal">
               {pick(
                 locale,
                 "A place where friendships grow, ideas flourish, and unforgettable memories are created every single day.",

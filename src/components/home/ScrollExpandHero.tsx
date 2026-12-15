@@ -1,6 +1,7 @@
 import Link from "next/link";
 import ScrollExpand from "@/components/ui/animations/scroll-expand/ScrollExpand";
 import HeroSection from "@/components/home/HeroSection";
+import TextAnimate from "@/components/ui/text-animate";
 import {
   getScrollExpandHeroSettings,
   getBrandingSettings,
@@ -83,10 +84,15 @@ export default async function ScrollExpandHero() {
       >
         <div className="max-w-4xl mx-auto px-4 text-center space-y-4">
           <div className="eyebrow text-[#dfc89f] tracking-[4px] font-bold text-[11px] uppercase mb-2">
-            {pick(locale, `WELCOME TO ${collegeName.toUpperCase()}`, `${collegeName}-এ স্বাগতম`)}
+            <TextAnimate
+              text={pick(locale, `WELCOME TO ${collegeName.toUpperCase()}`, `${collegeName}-এ স্বাগতম`)}
+              type="popIn"
+              immediate
+              delay={0.05}
+            />
           </div>
           <h2 className="font-serif text-3xl sm:text-5xl md:text-6xl font-normal leading-tight text-white drop-shadow-md">
-            {heroTitle}
+            <TextAnimate text={heroTitle} type="calmInUp" immediate delay={0.14} />
           </h2>
           <p className="text-gray-200 text-sm sm:text-base md:text-lg leading-relaxed max-w-2xl mx-auto font-sans drop-shadow-sm">
             {heroSubtitle}

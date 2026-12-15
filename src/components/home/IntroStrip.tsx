@@ -1,3 +1,4 @@
+import TextAnimate from "@/components/ui/text-animate";
 import { getServerLocale } from "@/lib/i18n/server";
 
 export default async function IntroStrip() {
@@ -20,7 +21,9 @@ export default async function IntroStrip() {
       <div className="max-w-7xl mx-auto px-4 intro-grid">
         {items.map((item, idx) => (
           <div key={idx} className="intro-item">
-            <strong>{item.title}</strong>
+            <strong>
+              <TextAnimate text={item.title} type="popIn" delay={idx * 0.1} />
+            </strong>
             <span>{item.subtitle}</span>
           </div>
         ))}

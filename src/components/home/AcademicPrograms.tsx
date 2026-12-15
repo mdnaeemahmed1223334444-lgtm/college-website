@@ -1,4 +1,5 @@
 import Link from "next/link";
+import TextAnimate from "@/components/ui/text-animate";
 import { getServerLocale } from "@/lib/i18n/server";
 import { pick } from "@/lib/i18n/translations";
 
@@ -64,12 +65,22 @@ export default async function AcademicPrograms() {
     <section className="section academics" id="academics">
       <div className="max-w-7xl mx-auto px-4">
         {/* Section Heading */}
-        <div className="section-heading reveal">
-          <span className="eyebrow">{pick(locale, "Academic Excellence", "একাডেমিক উৎকর্ষতা")}</span>
+        <div className="section-heading">
+          <span className="eyebrow">
+            <TextAnimate
+              text={pick(locale, "Academic Excellence", "একাডেমিক উৎকর্ষতা")}
+              type="popIn"
+              delay={0.05}
+            />
+          </span>
           <h2 className="section-title text-white">
-            {pick(locale, "Explore Our Academic Programs", "আমাদের একাডেমিক বিভাগসমূহ")}
+            <TextAnimate
+              text={pick(locale, "Explore Our Academic Programs", "আমাদের একাডেমিক বিভাগসমূহ")}
+              type="shiftInUp"
+              delay={0.15}
+            />
           </h2>
-          <p className="section-description text-[#aeb8c4]">
+          <p className="section-description text-[#aeb8c4] reveal">
             {pick(
               locale,
               "Comprehensive higher secondary curricula designed to challenge, inspire, and prepare students for world-class university entrance.",
@@ -81,10 +92,12 @@ export default async function AcademicPrograms() {
 
         {/* Academic Cards Grid */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 academic-grid">
-          {programs.map((prog) => (
+          {programs.map((prog, idx) => (
             <div key={prog.href} className={`academic-card reveal ${prog.delayClass}`}>
               <div className="academic-icon">{prog.icon}</div>
-              <h3>{prog.title}</h3>
+              <h3>
+                <TextAnimate text={prog.title} type="fadeInUp" delay={0.12 + idx * 0.08} />
+              </h3>
               <p>{prog.description}</p>
               <Link href={prog.href} className="explore-link">
                 {pick(locale, "EXPLORE PROGRAM ↗", "বিস্তারিত দেখুন ↗")}

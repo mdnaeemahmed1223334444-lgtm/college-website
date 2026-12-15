@@ -1,4 +1,5 @@
 import Link from "next/link";
+import TextAnimate from "@/components/ui/text-animate";
 import { getHomepageSettings, getBrandingSettings } from "@/features/website/queries";
 import { getServerLocale } from "@/lib/i18n/server";
 import { localizeCollegeName, pick } from "@/lib/i18n/translations";
@@ -31,19 +32,32 @@ export default async function HeroSection() {
       <div className="max-w-7xl mx-auto px-4 w-full">
         <div className="hero-content">
           <div className="eyebrow text-[#dfc89f] tracking-[4px] font-bold text-[11px] mb-6">
-            {pick(locale, `WELCOME TO ${collegeName.toUpperCase()}`, `${collegeName}-এ স্বাগতম`)}
+            <TextAnimate
+              text={pick(locale, `WELCOME TO ${collegeName.toUpperCase()}`, `${collegeName}-এ স্বাগতম`)}
+              type="popIn"
+              immediate
+              delay={0.05}
+            />
           </div>
 
           <h1 className="font-serif text-[clamp(42px,6.5vw,78px)] font-normal leading-[1.08] mb-6 text-white">
             {locale === "bn" ? (
               <>
-                যেখানে মেধা ও<br />
-                <span className="text-[#dfc89f]">সম্ভাবনার</span> মিলন ঘটে।
+                <TextAnimate text="যেখানে মেধা ও" type="calmInUp" immediate delay={0.12} />
+                <br />
+                <span className="text-[#dfc89f]">
+                  <TextAnimate text="সম্ভাবনার" type="calmInUp" immediate delay={0.28} />
+                </span>{" "}
+                <TextAnimate text="মিলন ঘটে।" type="calmInUp" immediate delay={0.38} />
               </>
             ) : (
               <>
-                Where Minds<br />
-                Meet <span className="text-[#dfc89f] italic">Possibilities.</span>
+                <TextAnimate text="Where Minds" type="calmInUp" immediate delay={0.12} />
+                <br />
+                <TextAnimate text="Meet" type="calmInUp" immediate delay={0.28} />{" "}
+                <span className="text-[#dfc89f] italic">
+                  <TextAnimate text="Possibilities." type="calmInUp" immediate delay={0.38} />
+                </span>
               </>
             )}
           </h1>

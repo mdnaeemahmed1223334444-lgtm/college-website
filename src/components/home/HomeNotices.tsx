@@ -1,4 +1,5 @@
 import Link from "next/link";
+import TextAnimate from "@/components/ui/text-animate";
 import { getNotices } from "@/features/content/queries";
 import { getServerLocale } from "@/lib/i18n/server";
 import {
@@ -44,12 +45,22 @@ export default async function HomeNotices() {
       <div className="max-w-7xl mx-auto px-4">
         {/* Section Heading */}
         <div className="flex flex-col md:flex-row md:items-end justify-between mb-12">
-          <div className="section-heading reveal mb-0">
-            <span className="eyebrow">{pick(locale, "Stay Informed", "সর্বশেষ আপডেট")}</span>
+          <div className="section-heading mb-0">
+            <span className="eyebrow">
+              <TextAnimate
+                text={pick(locale, "Stay Informed", "সর্বশেষ আপডেট")}
+                type="popIn"
+                delay={0.05}
+              />
+            </span>
             <h2 className="section-title">
-              {pick(locale, "Latest News & Announcements", "সাম্প্রতিক নোটিশ ও ঘোষণা")}
+              <TextAnimate
+                text={pick(locale, "Latest News & Announcements", "সাম্প্রতিক নোটিশ ও ঘোষণা")}
+                type="fadeInUp"
+                delay={0.15}
+              />
             </h2>
-            <p className="section-description">
+            <p className="section-description reveal">
               {pick(
                 locale,
                 "Keep up with official circulars, examination routines, and academic notices.",

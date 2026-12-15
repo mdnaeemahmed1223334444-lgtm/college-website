@@ -1,4 +1,5 @@
 import Link from "next/link";
+import TextAnimate from "@/components/ui/text-animate";
 import { getBrandingSettings, getHomepageSettings } from "@/features/website/queries";
 import { getServerLocale } from "@/lib/i18n/server";
 import { localizeCollegeName, pick } from "@/lib/i18n/translations";
@@ -25,17 +26,25 @@ export default async function AdmissionCTA() {
     >
       <div className="cta-overlay" />
 
-      <div className="max-w-7xl mx-auto px-4 relative z-10 text-center reveal">
+      <div className="max-w-7xl mx-auto px-4 relative z-10 text-center">
         <span className="eyebrow text-[#dfc89f]">
-          {pick(locale, "Your Future Starts Here", "আপনার উজ্জ্বল ভবিষ্যতের সূচনা এখান থেকেই")}
+          <TextAnimate
+            text={pick(locale, "Your Future Starts Here", "আপনার উজ্জ্বল ভবিষ্যতের সূচনা এখান থেকেই")}
+            type="popIn"
+            delay={0.05}
+          />
         </span>
 
         <h2>
-          {pick(
-            locale,
-            "Take the First Step Towards Your Future",
-            "সফল ভবিষ্যতের পথে প্রথম পদক্ষেপ নিন"
-          )}
+          <TextAnimate
+            text={pick(
+              locale,
+              "Take the First Step Towards Your Future",
+              "সফল ভবিষ্যতের পথে প্রথম পদক্ষেপ নিন"
+            )}
+            type="calmInUp"
+            delay={0.16}
+          />
         </h2>
 
         <p>
