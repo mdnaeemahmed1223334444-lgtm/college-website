@@ -76,14 +76,32 @@ const char PAGE_INDEX[] PROGMEM = R"rawliteral(
     </div>
   </header>
 
-  <!-- Section 1: Live RFID Reader Status -->
+  <!-- Section 1: Live RFID Reader Status & RF Tuning -->
   <div class="card">
     <h2><span>Live RFID Reader Status</span><span id="rfidBadge" class="badge b-blue">CHECKING</span></h2>
     <div class="info-grid">
       <div class="info-item"><span>Hardware UID</span><strong id="cardUid">--</strong></div>
-      <div class="info-item"><span>Card Student Data</span><strong id="cardData">--</strong></div>
+      <div class="info-item"><span>Card RFID Data</span><strong id="cardData">--</strong></div>
       <div class="info-item"><span>Last Scan Status</span><strong id="scanStatus">READY</strong></div>
       <div class="info-item"><span>Student Name</span><strong id="studentName">--</strong></div>
+      <div class="info-item"><span>Card Type / SAK</span><strong id="cardType">--</strong></div>
+      <div class="info-item"><span>RC522 Chip / Gain</span><strong id="rfChipGain">--</strong></div>
+    </div>
+    <div style="margin-top: 10px;">
+      <label style="margin-bottom:4px;">RF Receiver Sensitivity (Auto fixes close-card overload &amp; weak fobs)</label>
+      <div class="row">
+        <select id="rfGainSelect" style="margin-bottom:0;" onchange="setRfGain(this.value)">
+          <option value="0">Auto (Recommended: 33 / 23 / 38 / 18 / 43 dB)</option>
+          <option value="3">33 dB (Standard Default)</option>
+          <option value="2">23 dB (Close / Strong Card)</option>
+          <option value="1">18 dB (Very Close / Anti-Overload)</option>
+          <option value="4">38 dB (Medium Boost)</option>
+          <option value="5">43 dB (High Boost)</option>
+          <option value="6">48 dB (Max Boost)</option>
+        </select>
+        <button class="btn btn-sec btn-sm" style="flex:0 0 auto; padding: 9px 11px;" onclick="resetRfidReader()">Reset RF</button>
+      </div>
+      <div id="rfMsgBox" class="msg-box"></div>
     </div>
   </div>
 
@@ -125,9 +143,9 @@ const char PAGE_INDEX[] PROGMEM = R"rawliteral(
 
   <!-- Section 3: Card Writer (Works Offline!) -->
   <div class="card">
-    <h2><span>Write Student ID to Card</span><span class="badge b-blue">OFFLINE READY</span></h2>
-    <p class="muted">Burn a student code into Block 4 of any Mifare Classic 1K RFID card.</p>
-    <label>Student Code (max 16 characters)</label>
+    <h2><span>Write RFID Code to Card</span><span class="badge b-blue">OFFLINE READY</span></h2>
+    <p class="muted">Writes up to 16 chars to MIFARE Classic 1K/4K (Block 4) or Ultralight/NTAG (Pages 4-7). Hold card flat on center of reader until Green LED lights.</p>
+    <label>RFID Code (max 16 characters)</label>
     <input type="text" id="writeInput" placeholder="e.g. HRMDC-26-8503" maxlength="16">
     <div class="row">
       <button class="btn" onclick="armWriter()">Arm Card Writer</button>
@@ -180,6 +198,7 @@ const char PAGE_INDEX[] PROGMEM = R"rawliteral(
     var scanTimer = null;
     var backendEdited = false;
     var lastSavedWifiJson = '';
+    var gainSyncDone = false;
 
     document.getElementById('backendInput').addEventListener('input', function() {
       backendEdited = true;
@@ -277,6 +296,16 @@ const char PAGE_INDEX[] PROGMEM = R"rawliteral(
           document.getElementById('cardData').textContent = d.last_data || '[Blank]';
           document.getElementById('scanStatus').textContent = d.last_status || 'READY';
           document.getElementById('studentName').textContent = d.student_name || '--';
+          document.getElementById('cardType').textContent = (d.last_card_type && d.last_card_type !== '--')
+            ? (d.last_card_type + ' (' + (d.last_card_sak || '--') + ')')
+            : '--';
+          document.getElementById('rfChipGain').textContent = (d.rfid_chip_ver || '--') + ' • ' +
+            (d.rf_gain_mode === 0 ? ('Auto (' + (d.rf_gain_db || 33) + ' dB)') : ((d.rf_gain_db || 33) + ' dB'));
+
+          if (!gainSyncDone && typeof d.rf_gain_mode === 'number') {
+            document.getElementById('rfGainSelect').value = String(d.rf_gain_mode);
+            gainSyncDone = true;
+          }
 
           document.getElementById('hdrWifi').textContent = d.wifi_connected
             ? ('Wi-Fi: ' + d.wifi_ssid + ' (' + d.rssi + ' dBm)')
@@ -341,7 +370,9 @@ const char PAGE_INDEX[] PROGMEM = R"rawliteral(
             btnCancel.style.display = 'none';
             wBadge.className = 'badge b-red';
             wBadge.textContent = 'WRITE FAILED — TRY AGAIN';
-            wMsg.textContent = 'Keep card steady on reader during write.';
+            wMsg.textContent = d.last_write_error
+              ? d.last_write_error
+              : 'Hold card flat on center of reader until Green LED lights.';
           } else {
             btnCancel.style.display = 'none';
           }
@@ -487,16 +518,47 @@ const char PAGE_INDEX[] PROGMEM = R"rawliteral(
         });
     }
 
+    function setRfGain(mode) {
+      fetch('/set-rf-gain', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: 'mode=' + encodeURIComponent(mode)
+      })
+        .then(function(r) { return r.text().then(function(t) { return { ok: r.ok, txt: t }; }); })
+        .then(function(res) {
+          showBox('rfMsgBox', res.txt, res.ok ? 'ok' : 'err');
+          updateStatus();
+        })
+        .catch(function() { showBox('rfMsgBox', 'Failed to update RF gain.', 'err'); });
+    }
+
+    function resetRfidReader() {
+      showBox('rfMsgBox', 'Resetting RC522 RF reader...', 'info');
+      fetch('/reset-rfid', { method: 'POST' })
+        .then(function(r) { return r.text().then(function(t) { return { ok: r.ok, txt: t }; }); })
+        .then(function(res) {
+          showBox('rfMsgBox', res.txt, res.ok ? 'ok' : 'err');
+          updateStatus();
+        })
+        .catch(function() { showBox('rfMsgBox', 'Failed to reset RC522.', 'err'); });
+    }
+
     function armWriter() {
       var val = document.getElementById('writeInput').value.trim();
-      if (!val) { alert('Enter a student code to write.'); return; }
+      if (!val) { alert('Enter an RFID code to write.'); return; }
       fetch('/arm-write', {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: 'data=' + encodeURIComponent(val)
       })
-        .then(function(r) { return r.text(); })
-        .then(function() { updateStatus(); });
+        .then(function(r) { return r.text().then(function(t) { return { ok: r.ok, txt: t }; }); })
+        .then(function(res) {
+          if (!res.ok) {
+            alert('Error: ' + res.txt);
+            return;
+          }
+          updateStatus();
+        });
     }
 
     function cancelWriter() {

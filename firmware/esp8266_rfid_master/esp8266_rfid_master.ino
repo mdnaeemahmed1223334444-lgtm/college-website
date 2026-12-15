@@ -118,10 +118,21 @@ struct WifiCredential {
     uint32_t priority; // Higher = more recently used
 };
 
+// RF Receiver Gain Modes (stored in 2-byte rfGainMode field — backwards compatible with v2 EEPROM!)
+enum RfGainMode : uint16_t {
+    RF_GAIN_AUTO = 0, // Cycles 33dB -> 23dB -> 38dB -> 18dB -> 43dB (prevents close-card saturation & reads weak fobs!)
+    RF_GAIN_18DB = 1,
+    RF_GAIN_23DB = 2,
+    RF_GAIN_33DB = 3, // MFRC522 datasheet default
+    RF_GAIN_38DB = 4,
+    RF_GAIN_43DB = 5,
+    RF_GAIN_48DB = 6
+};
+
 struct DeviceSettings {
     uint32_t magic;
     uint16_t version;
-    uint16_t reserved;
+    uint16_t rfGainMode; // Reuses previous 2-byte reserved field (was 0 == RF_GAIN_AUTO) — preserves all saved Wi-Fi!
     char backendUrl[160];
     WifiCredential networks[MAX_WIFI_NETWORKS];
     uint32_t nextPriority;
@@ -159,6 +170,7 @@ volatile bool isWriteArmPending = false;
 bool writeArmedFromWebsite = false;
 String pendingWriteData = "";
 String lastWriteStatus = "IDLE";
+String lastWriteError = "";
 String lastWrittenUID = "";
 String lastWrittenData = "";
 
@@ -166,12 +178,29 @@ String lastScannedUID = "";
 String lastScannedData = "";
 String lastScanStatus = "READY";
 String lastStudentName = "";
+String lastCardType = "--";
+String lastCardSak = "--";
 unsigned long lastScanMillis = 0;
 unsigned long lastLatencyMs = 0;
 
 unsigned long lastWebPollMillis = 0;
 unsigned long lastRFIDCheckMillis = 0;
 uint8_t rfidConsecutiveFails = 0;
+byte rfidChipVersion = 0x00;
+
+// Smart Auto-Gain state (prevents 43dB close-card saturation while still reading weak keyfobs!)
+const byte AUTO_GAIN_STEPS[] = {
+    MFRC522::RxGain_33dB, // Standard MFRC522 default (checked first!)
+    MFRC522::RxGain_23dB, // Anti-saturation for strong/close PVC cards
+    MFRC522::RxGain_38dB, // Gentle boost for weak/tiny keyfobs
+    MFRC522::RxGain_18dB, // Ultra-close / very high-Q cards
+    MFRC522::RxGain_43dB  // High boost for very weak/detuned cards
+};
+const uint8_t AUTO_GAIN_STEP_COUNT = sizeof(AUTO_GAIN_STEPS) / sizeof(AUTO_GAIN_STEPS[0]);
+const unsigned long AUTO_GAIN_DWELL_MS = 85;
+byte currentRxGainMask = MFRC522::RxGain_33dB;
+uint8_t autoGainIdx = 0;
+unsigned long lastAutoGainStepMs = 0;
 
 // ------------------------------------------------------------------------------
 // NON-BLOCKING WI-FI MANAGER STATE MACHINE
@@ -197,6 +226,7 @@ bool webScanRequested = false;
 enum LedMode : uint8_t {
     LED_MODE_IDLE = 0,
     LED_MODE_SUBMITTING,         // Card tapped & sending over Wi-Fi (fast Blue <-> Green dance)
+    LED_MODE_WRITING,            // Quiet steady Blue during physical RF EEPROM write (clean 3.3V rail)
     LED_MODE_SUCCESS,            // Attendance accepted (vivid Green double-pulse + hold)
     LED_MODE_DUPLICATE,          // Duplicate / already logged (Green + Blue 2x blink)
     LED_MODE_ERROR,              // Rejected / unregistered / network fail (3x rapid Red)
@@ -277,6 +307,7 @@ void setLedMode(LedMode newMode) {
 }
 
 void ledStartSubmitting()  { setLedMode(LED_MODE_SUBMITTING); }
+void ledStartWriting()     { setLedMode(LED_MODE_WRITING); }
 void ledShowSuccess()      { setLedMode(LED_MODE_SUCCESS); }
 void ledShowDuplicate()    { setLedMode(LED_MODE_DUPLICATE); }
 void ledShowError()        { setLedMode(LED_MODE_ERROR); }
@@ -299,6 +330,12 @@ void updateStatusLEDs() {
             // Fast Blue <-> Green alternating dance (every 90ms) while card submits over Wi-Fi!
             bool phase = ((elapsed / 90) % 2) == 0;
             applyLedOutputs(!phase, phase, false);
+            return;
+        }
+
+        case LED_MODE_WRITING: {
+            // Quiet steady Blue while MFRC522 writes card EEPROM (avoids 3.3V switching ripple)
+            applyLedOutputs(false, true, false);
             return;
         }
 
@@ -405,7 +442,9 @@ void updateStatusLEDs() {
 bool saveSettings() {
     settings.magic = EEPROM_MAGIC_V2;
     settings.version = EEPROM_VERSION_V2;
-    settings.reserved = 0;
+    if (settings.rfGainMode > RF_GAIN_48DB) {
+        settings.rfGainMode = RF_GAIN_AUTO;
+    }
     settings.crc32 = computeCRC32(
         reinterpret_cast<const uint8_t*>(&settings),
         sizeof(DeviceSettings) - sizeof(uint32_t)
@@ -422,6 +461,7 @@ void initDefaultSettings() {
     memset(&settings, 0, sizeof(settings));
     settings.magic = EEPROM_MAGIC_V2;
     settings.version = EEPROM_VERSION_V2;
+    settings.rfGainMode = RF_GAIN_AUTO;
     copyStrSafe(settings.backendUrl, sizeof(settings.backendUrl), DEFAULT_BACKEND);
     settings.nextPriority = 1;
 }
@@ -529,6 +569,10 @@ void loadSettings() {
         bool fixed = false;
         if (!isValidHttpUrl(settings.backendUrl)) {
             copyStrSafe(settings.backendUrl, sizeof(settings.backendUrl), DEFAULT_BACKEND);
+            fixed = true;
+        }
+        if (settings.rfGainMode > RF_GAIN_48DB) {
+            settings.rfGainMode = RF_GAIN_AUTO;
             fixed = true;
         }
         for (int i = 0; i < MAX_WIFI_NETWORKS; i++) {
@@ -816,18 +860,68 @@ void updateWifiManager() {
 }
 
 // ------------------------------------------------------------------------------
-// RFID HELPERS & SELF-HEALING HEALTH CHECK
+// RFID HELPERS, AUTO-GAIN, MULTI-CARD READ/WRITE & SELF-HEALING HEALTH CHECK
 // ------------------------------------------------------------------------------
+uint8_t gainMaskToDb(byte mask) {
+    switch (mask & (0x07 << 4)) {
+        case MFRC522::RxGain_18dB: return 18;
+        case MFRC522::RxGain_23dB: return 23;
+        case MFRC522::RxGain_33dB: return 33;
+        case MFRC522::RxGain_38dB: return 38;
+        case MFRC522::RxGain_43dB: return 43;
+        case MFRC522::RxGain_48dB: return 48;
+        default:                   return 33;
+    }
+}
+
+byte gainModeToMask(uint16_t mode) {
+    switch (mode) {
+        case RF_GAIN_18DB: return MFRC522::RxGain_18dB;
+        case RF_GAIN_23DB: return MFRC522::RxGain_23dB;
+        case RF_GAIN_33DB: return MFRC522::RxGain_33dB;
+        case RF_GAIN_38DB: return MFRC522::RxGain_38dB;
+        case RF_GAIN_43DB: return MFRC522::RxGain_43dB;
+        case RF_GAIN_48DB: return MFRC522::RxGain_48dB;
+        case RF_GAIN_AUTO:
+        default:           return MFRC522::RxGain_33dB;
+    }
+}
+
+void applyRxGain(byte mask) {
+    currentRxGainMask = mask;
+    rfid.PCD_SetAntennaGain(mask);
+}
+
+void pulseRFField(uint16_t offMs = 15, uint16_t onMs = 10) {
+    rfid.PCD_StopCrypto1();
+    rfid.PCD_AntennaOff();
+    delay(offMs);
+    rfid.PCD_AntennaOn();
+    delay(onMs);
+}
+
 bool isRFIDCommunicating() {
     byte v = rfid.PCD_ReadRegister(rfid.VersionReg);
+    rfidChipVersion = v;
     return (v != 0x00 && v != 0xFF);
 }
 
 void initRFIDReader() {
     rfid.PCD_Init();
     delay(20);
-    // Boost receiver gain slightly for faster, more reliable card taps
-    rfid.PCD_SetAntennaGain(rfid.RxGain_43dB);
+    // Extend internal MFRC522 timeout from 25ms (0x03E8) to 50ms (0x07D0)
+    // so slower clone card EEPROMs never time out during reads or writes.
+    rfid.PCD_WriteRegister(rfid.TReloadRegH, 0x07);
+    rfid.PCD_WriteRegister(rfid.TReloadRegL, 0xD0);
+
+    autoGainIdx = 0;
+    lastAutoGainStepMs = millis();
+    if (settings.rfGainMode == RF_GAIN_AUTO) {
+        applyRxGain(AUTO_GAIN_STEPS[0]); // Start at MFRC522 default 33dB (no saturation!)
+    } else {
+        applyRxGain(gainModeToMask(settings.rfGainMode));
+    }
+
     rfidHealthy = isRFIDCommunicating();
     rfidConsecutiveFails = rfidHealthy ? 0 : 1;
 }
@@ -850,11 +944,8 @@ void checkRFIDStatus() {
                 Serial.println("[RFID] WARNING: MFRC522 not responding! Attempting auto-recovery...");
             }
             rfidHealthy = false;
-            rfid.PCD_Init();
-            rfid.PCD_SetAntennaGain(rfid.RxGain_43dB);
-            if (isRFIDCommunicating()) {
-                rfidHealthy = true;
-                rfidConsecutiveFails = 0;
+            initRFIDReader();
+            if (rfidHealthy) {
                 Serial.println("[RFID] Auto-recovery succeeded!");
             }
         }
@@ -871,27 +962,168 @@ String getNormalizedUID(const MFRC522::Uid* uid) {
     return String(buf);
 }
 
-bool isMifareClassicCard(byte sak) {
-    MFRC522::PICC_Type piccType = rfid.PICC_GetType(sak);
-    return (piccType == MFRC522::PICC_TYPE_MIFARE_MINI ||
-            piccType == MFRC522::PICC_TYPE_MIFARE_1K ||
-            piccType == MFRC522::PICC_TYPE_MIFARE_4K);
+String formatHexByte(byte val) {
+    char buf[6];
+    snprintf(buf, sizeof(buf), "0x%02X", val);
+    return String(buf);
 }
 
-bool writeBlock(byte blockAddr, const String& text) {
-    byte sector = blockAddr / 4;
-    byte trailerBlock = (sector * 4) + 3;
+void recordCardDiagnostics(byte sak) {
+    MFRC522::PICC_Type piccType = rfid.PICC_GetType(sak);
+    lastCardType = String(rfid.PICC_GetTypeName(piccType));
+    lastCardSak = formatHexByte(sak);
+}
 
-    MFRC522::StatusCode status = rfid.PCD_Authenticate(
-        MFRC522::PICC_CMD_MF_AUTH_KEY_A,
-        trailerBlock,
-        &defaultKey,
-        &(rfid.uid)
-    );
+bool isUltralightOrNtag(byte sak) {
+    return (rfid.PICC_GetType(sak) == MFRC522::PICC_TYPE_MIFARE_UL);
+}
 
-    if (status != MFRC522::STATUS_OK) {
-        Serial.print("[RFID] AUTH ERROR: ");
-        Serial.println(rfid.GetStatusCodeName(status));
+bool isReadOnlyIso4Card(byte sak) {
+    MFRC522::PICC_Type piccType = rfid.PICC_GetType(sak);
+    return (piccType == MFRC522::PICC_TYPE_ISO_14443_4 ||
+            piccType == MFRC522::PICC_TYPE_ISO_18092 ||
+            piccType == MFRC522::PICC_TYPE_MIFARE_DESFIRE);
+}
+
+bool probeCardPresence(bool useWakeup) {
+    byte bufferATQA[2];
+    byte bufferSize = sizeof(bufferATQA);
+    rfid.PCD_WriteRegister(rfid.TxModeReg, 0x00);
+    rfid.PCD_WriteRegister(rfid.RxModeReg, 0x00);
+    rfid.PCD_WriteRegister(rfid.ModWidthReg, 0x26);
+    MFRC522::StatusCode st = useWakeup
+        ? rfid.PICC_WakeupA(bufferATQA, &bufferSize)
+        : rfid.PICC_RequestA(bufferATQA, &bufferSize);
+    return (st == MFRC522::STATUS_OK || st == MFRC522::STATUS_COLLISION);
+}
+
+/**
+ * Smart card detection & anti-saturation gain lock.
+ * - In AUTO gain mode, sweeps 33dB -> 23dB -> 38dB -> 18dB -> 43dB while idle
+ *   so BOTH strong/close cards (which saturate at 43dB) and weak keyfobs read reliably!
+ * - If a card answers ATQA but PICC_Select fails (marginal/saturated coupling),
+ *   immediately tries neighboring gains to lock cleanly on the first tap.
+ */
+bool detectAndSelectCard(bool allowWakeup) {
+    if (settings.rfGainMode == RF_GAIN_AUTO) {
+        unsigned long now = millis();
+        if (now - lastAutoGainStepMs >= AUTO_GAIN_DWELL_MS) {
+            lastAutoGainStepMs = now;
+            autoGainIdx = (autoGainIdx + 1) % AUTO_GAIN_STEP_COUNT;
+            applyRxGain(AUTO_GAIN_STEPS[autoGainIdx]);
+        }
+    }
+
+    bool present = probeCardPresence(false);
+    if (!present && allowWakeup) {
+        present = probeCardPresence(true);
+    }
+    if (!present) {
+        return false;
+    }
+
+    if (rfid.PICC_ReadCardSerial()) {
+        return true;
+    }
+
+    // Card responded to ATQA, but PICC_Select failed (often receiver saturation or weak coupling).
+    // Immediately sweep alternative gains to lock onto the card cleanly!
+    rfid.PCD_StopCrypto1();
+    if (settings.rfGainMode == RF_GAIN_AUTO) {
+        for (uint8_t i = 0; i < AUTO_GAIN_STEP_COUNT; i++) {
+            byte tryGain = AUTO_GAIN_STEPS[i];
+            if (tryGain == currentRxGainMask) continue;
+            applyRxGain(tryGain);
+            delay(4);
+            if (probeCardPresence(true) && rfid.PICC_ReadCardSerial()) {
+                autoGainIdx = i;
+                lastAutoGainStepMs = millis();
+                Serial.print("[RFID] Locked marginal card at ");
+                Serial.print(gainMaskToDb(tryGain));
+                Serial.println(" dB");
+                return true;
+            }
+            rfid.PCD_StopCrypto1();
+        }
+    } else {
+        delay(5);
+        if (probeCardPresence(true) && rfid.PICC_ReadCardSerial()) {
+            return true;
+        }
+        rfid.PCD_StopCrypto1();
+    }
+    return false;
+}
+
+/**
+ * Re-wakes and re-selects the card currently on the reader (required after any
+ * failed MIFARE Classic authentication or write, which puts the card into HALT).
+ */
+bool reselectCurrentCard(bool doRfPulse) {
+    rfid.PCD_StopCrypto1();
+    if (doRfPulse) {
+        pulseRFField(14, 10);
+    }
+    if (probeCardPresence(true) && rfid.PICC_ReadCardSerial()) {
+        return true;
+    }
+    if (!doRfPulse) {
+        pulseRFField(16, 12);
+        if (probeCardPresence(false) && rfid.PICC_ReadCardSerial()) {
+            return true;
+        }
+        if (probeCardPresence(true) && rfid.PICC_ReadCardSerial()) {
+            return true;
+        }
+    }
+    return false;
+}
+
+struct ClassicAuthCandidate {
+    byte cmd;
+    byte keyBytes[6];
+    const char* label;
+};
+
+const ClassicAuthCandidate CLASSIC_AUTH_KEYS[] = {
+    { MFRC522::PICC_CMD_MF_AUTH_KEY_A, { 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF }, "KeyA-FF"   },
+    { MFRC522::PICC_CMD_MF_AUTH_KEY_B, { 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF }, "KeyB-FF"   },
+    { MFRC522::PICC_CMD_MF_AUTH_KEY_A, { 0xD3, 0xF7, 0xD3, 0xF7, 0xD3, 0xF7 }, "KeyA-NDEF" },
+    { MFRC522::PICC_CMD_MF_AUTH_KEY_A, { 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5 }, "KeyA-MAD"  },
+    { MFRC522::PICC_CMD_MF_AUTH_KEY_A, { 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 }, "KeyA-00"   }
+};
+const uint8_t CLASSIC_AUTH_KEY_COUNT = sizeof(CLASSIC_AUTH_KEYS) / sizeof(CLASSIC_AUTH_KEYS[0]);
+
+String parseBlockAscii(const byte* buffer, byte len) {
+    char clean[17];
+    size_t pos = 0;
+    for (byte i = 0; i < len && pos < 16; i++) {
+        if (buffer[i] >= 32 && buffer[i] <= 126) {
+            clean[pos++] = (char)buffer[i];
+        }
+    }
+    clean[pos] = '\0';
+    String result(clean);
+    result.trim();
+    return result;
+}
+
+/**
+ * Multi-card, multi-key, auto-retrying Card Writer with read-back verification.
+ * Supports:
+ *   - MIFARE Classic 1K / 4K / Mini & clone SAKs (writes Sector 1, Block 4)
+ *   - MIFARE Ultralight / NTAG213 / NTAG215 / NTAG216 (writes 4x4-byte pages 4..7)
+ */
+bool writeCardData(byte blockAddr, const String& text, String& verifiedOut, String& errorOut) {
+    verifiedOut = "";
+    errorOut = "";
+    recordCardDiagnostics(rfid.uid.sak);
+
+    if (isReadOnlyIso4Card(rfid.uid.sak)) {
+        errorOut = "Card is read-only (" + lastCardType + ", SAK " + lastCardSak +
+                   "). Use its UID as RFID Code in Admin.";
+        Serial.print("[WRITER] ");
+        Serial.println(errorOut);
         return false;
     }
 
@@ -901,48 +1133,234 @@ bool writeBlock(byte blockAddr, const String& text) {
     if (len > 16) len = 16;
     memcpy(buffer, text.c_str(), len);
 
-    status = rfid.MIFARE_Write(blockAddr, buffer, 16);
-    if (status != MFRC522::STATUS_OK) {
-        Serial.print("[RFID] WRITE ERROR: ");
-        Serial.println(rfid.GetStatusCodeName(status));
+    // Build gain fallback schedule starting with the gain that just detected the card
+    byte gainSchedule[6];
+    uint8_t gainCount = 0;
+    gainSchedule[gainCount++] = currentRxGainMask;
+    if (settings.rfGainMode == RF_GAIN_AUTO) {
+        for (uint8_t i = 0; i < AUTO_GAIN_STEP_COUNT && gainCount < 6; i++) {
+            if (AUTO_GAIN_STEPS[i] != currentRxGainMask) {
+                gainSchedule[gainCount++] = AUTO_GAIN_STEPS[i];
+            }
+        }
+    } else {
+        // In manual gain mode, still retry up to 4 times at the chosen gain
+        while (gainCount < 4) {
+            gainSchedule[gainCount++] = currentRxGainMask;
+        }
+    }
+
+    // ---- PATH 1: MIFARE ULTRALIGHT / NTAG213 / NTAG215 / NTAG216 (4-byte pages 4..7) ----
+    if (isUltralightOrNtag(rfid.uid.sak)) {
+        Serial.println("[WRITER] Detected MIFARE Ultralight / NTAG — writing pages 4..7");
+        for (uint8_t attempt = 0; attempt < gainCount && attempt < 5; attempt++) {
+            if (attempt > 0) {
+                delay(45);
+                applyRxGain(gainSchedule[attempt]);
+                if (!reselectCurrentCard(attempt >= 2)) {
+                    errorOut = "Card moved away during Ultralight/NTAG write";
+                    continue;
+                }
+            }
+
+            bool allPagesOk = true;
+            MFRC522::StatusCode lastSt = MFRC522::STATUS_OK;
+            for (byte p = 0; p < 4; p++) {
+                lastSt = rfid.MIFARE_Ultralight_Write(4 + p, &buffer[p * 4], 4);
+                if (lastSt != MFRC522::STATUS_OK) {
+                    allPagesOk = false;
+                    errorOut = "NTAG/UL page " + String(4 + p) + " write failed (" +
+                               String(rfid.GetStatusCodeName(lastSt)) + ")";
+                    Serial.print("[WRITER] Attempt "); Serial.print(attempt + 1);
+                    Serial.print(" @ "); Serial.print(gainMaskToDb(currentRxGainMask));
+                    Serial.print("dB: "); Serial.println(errorOut);
+                    break;
+                }
+            }
+
+            if (allPagesOk) {
+                byte readBuf[18];
+                byte readLen = sizeof(readBuf);
+                lastSt = rfid.MIFARE_Read(4, readBuf, &readLen);
+                if (lastSt == MFRC522::STATUS_OK) {
+                    String readBack = parseBlockAscii(readBuf, 16);
+                    if (readBack == text) {
+                        verifiedOut = readBack;
+                        errorOut = "";
+                        return true;
+                    }
+                    errorOut = "Verify mismatch (read back '" + readBack + "')";
+                } else {
+                    errorOut = "Verify read failed (" + String(rfid.GetStatusCodeName(lastSt)) + ")";
+                }
+            }
+            yield();
+        }
         return false;
     }
-    return true;
-}
 
-String readBlock(byte blockAddr) {
-    if (!isMifareClassicCard(rfid.uid.sak)) {
-        return "";
-    }
-
+    // ---- PATH 2: MIFARE CLASSIC (1K / 4K / Mini / Clone SAK) — Sector 1, Block 4 ----
     byte sector = blockAddr / 4;
     byte trailerBlock = (sector * 4) + 3;
 
-    MFRC522::StatusCode status = rfid.PCD_Authenticate(
-        MFRC522::PICC_CMD_MF_AUTH_KEY_A,
-        trailerBlock,
-        &defaultKey,
-        &(rfid.uid)
-    );
+    for (uint8_t attempt = 0; attempt < gainCount && attempt < 5; attempt++) {
+        if (attempt > 0) {
+            delay(50); // Let hand & card settle flat on reader antenna
+            applyRxGain(gainSchedule[attempt]);
+            if (!reselectCurrentCard(attempt >= 2)) {
+                errorOut = "Card moved away before write completed — keep card flat on reader";
+                Serial.print("[WRITER] Attempt "); Serial.print(attempt + 1);
+                Serial.println(": card not present during re-select");
+                continue;
+            }
+        }
 
-    if (status != MFRC522::STATUS_OK) return "";
+        // Try standard factory keys (all 5 on attempt 0; top 3 on retries for speed)
+        uint8_t keysToTry = (attempt == 0) ? CLASSIC_AUTH_KEY_COUNT : 3;
+        MFRC522::StatusCode authSt = MFRC522::STATUS_ERROR;
+        bool authed = false;
+        const char* matchedKeyLabel = "";
+
+        for (uint8_t k = 0; k < keysToTry; k++) {
+            if (k > 0) {
+                // Failed MIFARE Classic auth halts the card — must re-select before next key!
+                if (!reselectCurrentCard(false)) {
+                    break;
+                }
+            }
+
+            MFRC522::MIFARE_Key tryKey;
+            memcpy(tryKey.keyByte, CLASSIC_AUTH_KEYS[k].keyBytes, 6);
+            authSt = rfid.PCD_Authenticate(
+                CLASSIC_AUTH_KEYS[k].cmd,
+                trailerBlock,
+                &tryKey,
+                &(rfid.uid)
+            );
+            if (authSt == MFRC522::STATUS_OK) {
+                authed = true;
+                matchedKeyLabel = CLASSIC_AUTH_KEYS[k].label;
+                break;
+            }
+        }
+
+        if (!authed) {
+            errorOut = "Auth Sector 1 failed (" + String(rfid.GetStatusCodeName(authSt)) +
+                       ") [" + lastCardType + ", SAK " + lastCardSak + "]";
+            Serial.print("[WRITER] Attempt "); Serial.print(attempt + 1);
+            Serial.print(" @ "); Serial.print(gainMaskToDb(currentRxGainMask));
+            Serial.print("dB: "); Serial.println(errorOut);
+            yield();
+            continue;
+        }
+
+        MFRC522::StatusCode writeSt = rfid.MIFARE_Write(blockAddr, buffer, 16);
+        if (writeSt != MFRC522::STATUS_OK) {
+            errorOut = "Write Block " + String(blockAddr) + " failed (" +
+                       String(rfid.GetStatusCodeName(writeSt)) + ")";
+            if (writeSt == MFRC522::STATUS_MIFARE_NACK) {
+                errorOut += " — block locked or weak RF coupling";
+            }
+            Serial.print("[WRITER] Attempt "); Serial.print(attempt + 1);
+            Serial.print(" ("); Serial.print(matchedKeyLabel);
+            Serial.print(" @ "); Serial.print(gainMaskToDb(currentRxGainMask));
+            Serial.print("dB): "); Serial.println(errorOut);
+            yield();
+            continue;
+        }
+
+        // Verify immediately while STILL authenticated (no redundant PCD_Authenticate!)
+        byte readBuf[18];
+        byte readLen = sizeof(readBuf);
+        MFRC522::StatusCode readSt = rfid.MIFARE_Read(blockAddr, readBuf, &readLen);
+        if (readSt == MFRC522::STATUS_OK) {
+            String readBack = parseBlockAscii(readBuf, 16);
+            if (readBack == text) {
+                verifiedOut = readBack;
+                errorOut = "";
+                Serial.print("[WRITER] Verified via ");
+                Serial.print(matchedKeyLabel);
+                Serial.print(" @ ");
+                Serial.print(gainMaskToDb(currentRxGainMask));
+                Serial.println(" dB");
+                return true;
+            }
+            errorOut = "Verify mismatch (expected '" + text + "', read '" + readBack + "')";
+        } else {
+            errorOut = "Verify read failed (" + String(rfid.GetStatusCodeName(readSt)) + ")";
+        }
+
+        Serial.print("[WRITER] Attempt "); Serial.print(attempt + 1);
+        Serial.print(": "); Serial.println(errorOut);
+        yield();
+    }
+
+    return false;
+}
+
+/**
+ * Multi-card, fast-path Card Reader with automatic fallback for Ultralight/NTAG,
+ * NDEF-formatted Classic cards, and marginal fringe taps.
+ */
+String readCardData(byte blockAddr) {
+    recordCardDiagnostics(rfid.uid.sak);
+
+    if (isReadOnlyIso4Card(rfid.uid.sak)) {
+        return "";
+    }
 
     byte buffer[18];
     byte byteCount = sizeof(buffer);
-    status = rfid.MIFARE_Read(blockAddr, buffer, &byteCount);
-    if (status != MFRC522::STATUS_OK) return "";
 
-    char clean[17];
-    size_t pos = 0;
-    for (byte i = 0; i < 16; i++) {
-        if (buffer[i] >= 32 && buffer[i] <= 126) {
-            clean[pos++] = (char)buffer[i];
+    // Path 1: MIFARE Ultralight / NTAG213/215/216 (pages 4..7 = 16 bytes, no auth)
+    if (isUltralightOrNtag(rfid.uid.sak)) {
+        for (uint8_t attempt = 0; attempt < 2; attempt++) {
+            if (attempt > 0) {
+                delay(20);
+                if (!reselectCurrentCard(false)) break;
+            }
+            byteCount = sizeof(buffer);
+            if (rfid.MIFARE_Read(4, buffer, &byteCount) == MFRC522::STATUS_OK) {
+                return parseBlockAscii(buffer, 16);
+            }
+        }
+        return "";
+    }
+
+    // Path 2: MIFARE Classic (Fast path: KeyA-FF at current gain -> <5ms!)
+    byte sector = blockAddr / 4;
+    byte trailerBlock = (sector * 4) + 3;
+
+    if (rfid.PCD_Authenticate(MFRC522::PICC_CMD_MF_AUTH_KEY_A, trailerBlock, &defaultKey, &(rfid.uid)) == MFRC522::STATUS_OK) {
+        byteCount = sizeof(buffer);
+        if (rfid.MIFARE_Read(blockAddr, buffer, &byteCount) == MFRC522::STATUS_OK) {
+            return parseBlockAscii(buffer, 16);
         }
     }
-    clean[pos] = '\0';
-    String result(clean);
-    result.trim();
-    return result;
+
+    // Fallback rescue: card may have been on the edge of the field, saturated, or NDEF-keyed.
+    // Wait briefly, switch to safe 33dB/23dB if in AUTO, re-select, and try KeyA-FF / KeyA-NDEF / KeyB-FF.
+    delay(25);
+    if (settings.rfGainMode == RF_GAIN_AUTO) {
+        byte fallbackGain = (currentRxGainMask == MFRC522::RxGain_33dB)
+            ? MFRC522::RxGain_23dB
+            : MFRC522::RxGain_33dB;
+        applyRxGain(fallbackGain);
+    }
+
+    for (uint8_t k = 0; k < 3; k++) {
+        if (!reselectCurrentCard(false)) break;
+        MFRC522::MIFARE_Key tryKey;
+        memcpy(tryKey.keyByte, CLASSIC_AUTH_KEYS[k].keyBytes, 6);
+        if (rfid.PCD_Authenticate(CLASSIC_AUTH_KEYS[k].cmd, trailerBlock, &tryKey, &(rfid.uid)) == MFRC522::STATUS_OK) {
+            byteCount = sizeof(buffer);
+            if (rfid.MIFARE_Read(blockAddr, buffer, &byteCount) == MFRC522::STATUS_OK) {
+                return parseBlockAscii(buffer, 16);
+            }
+        }
+    }
+
+    return "";
 }
 
 // ------------------------------------------------------------------------------
@@ -1151,6 +1569,8 @@ void pollWebsiteForCardWrite() {
             writeArmedFromWebsite = true;
             isWriteArmPending = true;
             lastWriteStatus = "ARMED";
+            lastWriteError = "";
+            pulseRFField(15, 10); // Wake up any card already resting on the antenna
 
             Serial.println("====================================");
             Serial.println(">>> WEBSITE COMMAND: WRITE CARD <<<");
@@ -1214,7 +1634,7 @@ void handleStatus() {
 #if defined(ARDUINOJSON_VERSION_MAJOR) && (ARDUINOJSON_VERSION_MAJOR >= 7)
     JsonDocument doc;
 #else
-    StaticJsonDocument<1536> doc;
+    StaticJsonDocument<2048> doc;
 #endif
 
     bool connected = (WiFi.status() == WL_CONNECTED);
@@ -1229,13 +1649,19 @@ void handleStatus() {
     doc["is_write_armed"]     = (bool)isWriteArmPending;
     doc["pending_write_data"] = pendingWriteData;
     doc["last_write_status"]  = lastWriteStatus;
+    doc["last_write_error"]   = lastWriteError;
     doc["last_written_uid"]   = lastWrittenUID;
     doc["last_written_data"]  = lastWrittenData;
     doc["last_uid"]           = lastScannedUID;
     doc["last_data"]          = lastScannedData;
     doc["last_status"]        = lastScanStatus;
     doc["student_name"]       = lastStudentName;
+    doc["last_card_type"]     = lastCardType;
+    doc["last_card_sak"]      = lastCardSak;
     doc["rfid_communicating"] = (bool)rfidHealthy;
+    doc["rfid_chip_ver"]      = formatHexByte(rfidChipVersion);
+    doc["rf_gain_mode"]       = settings.rfGainMode;
+    doc["rf_gain_db"]         = gainMaskToDb(currentRxGainMask);
     doc["last_latency_ms"]    = lastLatencyMs;
     doc["free_heap"]          = ESP.getFreeHeap();
     doc["uptime_sec"]         = millis() / 1000UL;
@@ -1484,11 +1910,14 @@ void handleArmWrite() {
     writeArmedFromWebsite = false;
     isWriteArmPending = true;
     lastWriteStatus = "ARMED";
+    lastWriteError = "";
+    // Briefly power-cycle RF field so any card already sitting on the reader wakes up fresh
+    pulseRFField(15, 10);
 
     Serial.println("====================================");
     Serial.println(">>> CARD WRITER ARMED VIA WEBPAGE <<<");
     Serial.print("Target Code: ["); Serial.print(pendingWriteData); Serial.println("]");
-    Serial.println("TAP RFID CARD ON READER NOW...");
+    Serial.println("HOLD RFID CARD FLAT ON CENTER OF READER...");
     Serial.println("====================================");
 
     server.send(200, "text/plain", "ARMED");
@@ -1500,11 +1929,48 @@ void handleCancelWrite() {
     writeArmedFromWebsite = false;
     pendingWriteData = "";
     lastWriteStatus = "IDLE";
+    lastWriteError = "";
     if (wasRemote) {
         notifyWebsiteWriteStatus("cancel", "", "");
     }
     Serial.println("[WRITER] Armed card write cancelled.");
     server.send(200, "text/plain", "CANCELLED");
+}
+
+void handleSetRfGain() {
+    if (!server.hasArg("mode")) {
+        server.send(400, "text/plain", "Missing mode parameter (0=Auto, 1=18dB..6=48dB)");
+        return;
+    }
+    int modeVal = server.arg("mode").toInt();
+    if (modeVal < RF_GAIN_AUTO || modeVal > RF_GAIN_48DB) {
+        server.send(400, "text/plain", "Invalid RF gain mode (must be 0-6)");
+        return;
+    }
+    settings.rfGainMode = (uint16_t)modeVal;
+    saveSettings();
+    if (settings.rfGainMode == RF_GAIN_AUTO) {
+        autoGainIdx = 0;
+        lastAutoGainStepMs = millis();
+        applyRxGain(AUTO_GAIN_STEPS[0]);
+        server.send(200, "text/plain", "RF Gain set to AUTO (sweeps 33/23/38/18/43 dB)");
+    } else {
+        byte mask = gainModeToMask(settings.rfGainMode);
+        applyRxGain(mask);
+        server.send(200, "text/plain", "RF Gain locked to " + String(gainMaskToDb(mask)) + " dB");
+    }
+}
+
+void handleResetRfid() {
+    initRFIDReader();
+    pulseRFField(25, 15);
+    Serial.print("[RFID] Manual RF reset triggered. Chip=");
+    Serial.print(formatHexByte(rfidChipVersion));
+    Serial.print(" Healthy=");
+    Serial.println(rfidHealthy ? "YES" : "NO");
+    server.send(200, "text/plain", rfidHealthy
+        ? ("RC522 reset OK (chip " + formatHexByte(rfidChipVersion) + ", " + String(gainMaskToDb(currentRxGainMask)) + " dB)")
+        : "RC522 reset failed — check 3.3V and SPI wiring!");
 }
 
 void handleApiSubmitAttendance() {
@@ -1569,6 +2035,7 @@ void setup() {
     WiFi.setAutoReconnect(true);       // Auto-recover brief router drops
     WiFi.setSleepMode(WIFI_NONE_SLEEP);// Eliminates 100-300ms Wi-Fi modem-sleep latency!
     WiFi.mode(WIFI_AP_STA);
+    WiFi.setOutputPower(17.5f);        // Keeps strong range while preventing 3.3V rail droop during RC522 writes
     WiFi.softAP(AP_SSID);              // Always reachable at 192.168.4.1
 
     int recentSlot = getMostRecentWifiSlot();
@@ -1594,6 +2061,8 @@ void setup() {
     server.on("/reset-backend", HTTP_POST, handleResetBackend);
     server.on("/arm-write", HTTP_POST, handleArmWrite);
     server.on("/cancel-write", HTTP_POST, handleCancelWrite);
+    server.on("/set-rf-gain", HTTP_POST, handleSetRfGain);
+    server.on("/reset-rfid", HTTP_POST, handleResetRfid);
     server.on("/api/submit-attendance", HTTP_ANY, handleApiSubmitAttendance);
     server.on("/scan", HTTP_ANY, handleApiSubmitAttendance);
     server.begin();
@@ -1601,10 +2070,17 @@ void setup() {
     // 8. Print Startup Diagnostics
     Serial.println();
     Serial.println("============================================");
-    Serial.println("COLLEGE RFID ATTENDANCE & CARD WRITER v2.0");
+    Serial.println("COLLEGE RFID ATTENDANCE & CARD WRITER v2.1");
     Serial.println("============================================");
     Serial.print("Device ID:      "); Serial.println(DEVICE_ID);
-    Serial.print("RFID Reader:    "); Serial.println(rfidHealthy ? "OK" : "FAULT (Check SPI/3.3V wiring)");
+    Serial.print("RFID Reader:    "); Serial.print(rfidHealthy ? "OK" : "FAULT (Check SPI/3.3V wiring)");
+    Serial.print(" (Chip "); Serial.print(formatHexByte(rfidChipVersion)); Serial.println(")");
+    Serial.print("RF Gain Mode:   ");
+    if (settings.rfGainMode == RF_GAIN_AUTO) {
+        Serial.println("AUTO (33/23/38/18/43 dB)");
+    } else {
+        Serial.print(gainMaskToDb(currentRxGainMask)); Serial.println(" dB (Fixed)");
+    }
     Serial.print("Access Point:   "); Serial.print(AP_SSID); Serial.println(" (http://192.168.4.1)");
     Serial.print("Backend URL:    "); Serial.println(settings.backendUrl);
     Serial.print("Saved Wi-Fi:    "); Serial.print(countSavedWifi()); Serial.println(" network(s)");
@@ -1625,43 +2101,55 @@ void loop() {
     // 1. Handle Web Portal Requests (192.168.4.1 / Station IP)
     server.handleClient();
 
-    // 2. Priority #1: Instant RFID Card Detection (checked BEFORE any background poll!)
-    if (rfid.PICC_IsNewCardPresent() && rfid.PICC_ReadCardSerial()) {
+    // 2. Priority #1: Instant RFID Card Detection (auto-gain + anti-saturation + wakeup when armed)
+    if (detectAndSelectCard(isWriteArmPending)) {
         String currentUID = getNormalizedUID(&(rfid.uid));
+        recordCardDiagnostics(rfid.uid.sak);
 
         // ----------------------------------------------------------------------
         // BRANCH A: CARD WRITER MODE (from 192.168.4.1 or Website Admin)
         // ----------------------------------------------------------------------
         if (isWriteArmPending) {
-            ledStartSubmitting();
+            // Keep LEDs quiet & steady during physical RF EEPROM write to avoid 3.3V ripple
+            ledStartWriting();
             Serial.println("------------------------------------");
             Serial.println("[WRITER] Writing data to card...");
             Serial.print("  UID:  "); Serial.println(currentUID);
+            Serial.print("  Type: "); Serial.print(lastCardType);
+            Serial.print(" (SAK "); Serial.print(lastCardSak); Serial.println(")");
+            Serial.print("  Gain: "); Serial.print(gainMaskToDb(currentRxGainMask)); Serial.println(" dB");
             Serial.print("  Data: "); Serial.println(pendingWriteData);
 
-            bool writeOk = writeBlock(TARGET_DATA_BLOCK, pendingWriteData);
+            String verifiedData = "";
+            String writeErr = "";
+            bool writeOk = writeCardData(TARGET_DATA_BLOCK, pendingWriteData, verifiedData, writeErr);
+
+            rfid.PICC_HaltA();
+            rfid.PCD_StopCrypto1();
 
             if (writeOk) {
-                String verifiedData = readBlock(TARGET_DATA_BLOCK);
                 lastWriteStatus = "SUCCESS";
+                lastWriteError = "";
                 lastWrittenUID = currentUID;
                 lastWrittenData = verifiedData;
+                lastScannedUID = currentUID;
+                lastScannedData = verifiedData;
 
                 Serial.println("[WRITER] SUCCESS — Card written & verified!");
                 Serial.print("  Verified: "); Serial.println(verifiedData);
                 Serial.println("------------------------------------");
 
-                rfid.PICC_HaltA();
-                rfid.PCD_StopCrypto1();
-
                 notifyWebsiteWriteStatus("complete", currentUID, verifiedData);
                 ledShowWriteSuccess();
             } else {
                 lastWriteStatus = "FAILED";
-                Serial.println("[WRITER] FAILED to write Block 4.");
+                lastWriteError = writeErr.length() > 0 ? writeErr : "Write failed — hold card flat on reader";
+                lastScannedUID = currentUID;
+
+                Serial.print("[WRITER] FAILED: ");
+                Serial.println(lastWriteError);
                 Serial.println("------------------------------------");
-                rfid.PICC_HaltA();
-                rfid.PCD_StopCrypto1();
+
                 if (writeArmedFromWebsite) {
                     notifyWebsiteWriteStatus("failed", currentUID, pendingWriteData);
                 }
@@ -1689,8 +2177,8 @@ void loop() {
             return;
         }
 
-        // Read burned Student Code from Block 4 (skips Classic auth on non-Classic tags)
-        String writtenData = readBlock(TARGET_DATA_BLOCK);
+        // Read burned RFID Code (supports MIFARE Classic + NDEF keys + Ultralight/NTAG + retry!)
+        String writtenData = readCardData(TARGET_DATA_BLOCK);
 
         // Release card immediately before network I/O so SPI bus is clean
         rfid.PICC_HaltA();

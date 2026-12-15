@@ -805,27 +805,109 @@ export default function AttendanceDashboard({
           </div>
         </div>
 
-        {/* Table Body */}
-        <div className="overflow-x-auto">
+        {/* Mobile Card View (< md) — Zero Horizontal Overflow */}
+        <div className="md:hidden divide-y divide-gray-100">
+          {filteredRecords.length === 0 ? (
+            <div className="px-4 py-8 text-center text-gray-500">
+              <div className="text-2xl mb-2">📋</div>
+              <p className="font-semibold text-gray-700 text-xs">No attendance records found.</p>
+              <p className="text-xs text-gray-400 mt-1">
+                Try selecting &quot;All Dates (Full History)&quot; above, tap a card at the gate, or click &quot;Add Attendance&quot;.
+              </p>
+            </div>
+          ) : (
+            filteredRecords.map((r) => (
+              <div key={r.id} className="p-3.5 space-y-2 hover:bg-indigo-50/20">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="font-bold text-sm text-gray-900 truncate">{r.student_name}</div>
+                    <div className="text-[11px] text-gray-500 mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                      <span className="font-mono font-bold text-indigo-700">{r.student_code}</span>
+                      <span>•</span>
+                      <span>{r.batch_name || "General"}</span>
+                    </div>
+                  </div>
+                  <span
+                    className={`shrink-0 inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
+                      r.status === "present"
+                        ? "bg-emerald-100 text-emerald-800"
+                        : r.status === "late"
+                        ? "bg-amber-100 text-amber-800"
+                        : r.status === "leave"
+                        ? "bg-blue-100 text-blue-800"
+                        : "bg-rose-100 text-rose-800"
+                    }`}
+                  >
+                    {r.status}
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-gray-600 bg-gray-50 rounded-lg px-2.5 py-1.5">
+                  <div>
+                    <span className="font-semibold text-gray-800">{r.formatted_date || r.date}</span>
+                    {r.day_of_week && <span className="text-gray-400"> ({r.day_of_week.slice(0, 3)})</span>}
+                  </div>
+                  <div className="font-mono">
+                    <span className="font-bold text-gray-800">
+                      In:{" "}
+                      {r.status === "absent" && r.in_time?.startsWith("00:00")
+                        ? "—"
+                        : r.formatted_time || r.in_time}
+                    </span>
+                    {(r.formatted_out_time || r.out_time) && (
+                      <span className="text-gray-500 ml-2">
+                        Out: {r.formatted_out_time || r.out_time}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 pt-0.5">
+                  <span className="text-[11px] text-gray-500 truncate" title={r.remarks || ""}>
+                    {r.remarks || "Gate Tap"}
+                  </span>
+                  {canManage && (
+                    <div className="inline-flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(r)}
+                        className="rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-bold text-blue-700 hover:bg-blue-100 transition cursor-pointer"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteRecord(r)}
+                        disabled={deletingId === r.id}
+                        className="rounded-md border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-rose-700 hover:bg-rose-100 disabled:opacity-50 transition cursor-pointer"
+                      >
+                        {deletingId === r.id ? "..." : "Delete"}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+
+        {/* Compact Desktop Table (md+) — All Columns & Actions Fit Together */}
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="bg-gray-50 text-gray-500 font-bold uppercase tracking-wider border-b border-gray-200">
               <tr>
-                <th className="px-4 py-3 whitespace-nowrap">Date</th>
-                <th className="px-4 py-3 whitespace-nowrap">Day</th>
-                <th className="px-4 py-3 whitespace-nowrap">Student Name</th>
-                <th className="px-4 py-3 whitespace-nowrap">Student ID Code</th>
-                <th className="px-4 py-3 whitespace-nowrap">Batch</th>
-                <th className="px-4 py-3 whitespace-nowrap">Check-In</th>
-                <th className="px-4 py-3 whitespace-nowrap">Check-Out</th>
-                <th className="px-4 py-3 whitespace-nowrap">Status</th>
-                <th className="px-4 py-3 whitespace-nowrap">Remarks</th>
-                {canManage && <th className="px-4 py-3 text-right whitespace-nowrap">Actions</th>}
+                <th className="px-3 py-2.5">Student</th>
+                <th className="px-3 py-2.5 whitespace-nowrap">Date</th>
+                <th className="px-3 py-2.5 whitespace-nowrap">In / Out</th>
+                <th className="px-3 py-2.5 whitespace-nowrap">Status</th>
+                <th className="hidden lg:table-cell px-3 py-2.5">Remarks</th>
+                {canManage && <th className="px-3 py-2.5 text-right whitespace-nowrap">Actions</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 text-gray-700">
               {filteredRecords.length === 0 ? (
                 <tr>
-                  <td colSpan={canManage ? 10 : 9} className="px-4 py-8 text-center text-gray-500">
+                  <td colSpan={canManage ? 6 : 5} className="px-4 py-8 text-center text-gray-500">
                     <div className="text-2xl mb-2">📋</div>
                     <p className="font-semibold text-gray-700">No attendance records found.</p>
                     <p className="text-xs text-gray-400 mt-1">
@@ -836,32 +918,41 @@ export default function AttendanceDashboard({
               ) : (
                 filteredRecords.map((r) => (
                   <tr key={r.id} className="hover:bg-indigo-50/20 transition-colors">
-                    <td className="px-4 py-3 font-semibold text-gray-900 whitespace-nowrap">
-                      {r.formatted_date || r.date}
+                    <td className="px-3 py-2.5 max-w-[220px]">
+                      <div className="font-semibold text-gray-900 truncate" title={r.student_name}>
+                        {r.student_name}
+                      </div>
+                      <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-gray-500 truncate">
+                        <span className="font-mono font-bold text-indigo-700 shrink-0">
+                          {r.student_code}
+                        </span>
+                        <span className="text-gray-300">•</span>
+                        <span className="truncate" title={r.batch_name || "General"}>
+                          {r.batch_name || "General"}
+                        </span>
+                      </div>
                     </td>
-                    <td className="px-4 py-3 text-gray-500 whitespace-nowrap">
-                      {r.day_of_week || "—"}
+                    <td className="px-3 py-2.5 whitespace-nowrap">
+                      <div className="font-semibold text-gray-900">
+                        {r.formatted_date || r.date}
+                      </div>
+                      <div className="text-[11px] text-gray-500">{r.day_of_week || "—"}</div>
                     </td>
-                    <td className="px-4 py-3 font-semibold text-gray-900 whitespace-nowrap">
-                      {r.student_name}
+                    <td className="px-3 py-2.5 font-mono whitespace-nowrap">
+                      <div className="font-bold text-gray-800">
+                        {r.status === "absent" && r.in_time?.startsWith("00:00")
+                          ? "—"
+                          : r.formatted_time || r.in_time}
+                      </div>
+                      {(r.formatted_out_time || r.out_time) && (
+                        <div className="text-[11px] text-gray-500">
+                          Out: {r.formatted_out_time || r.out_time}
+                        </div>
+                      )}
                     </td>
-                    <td className="px-4 py-3 font-mono font-bold text-indigo-700 whitespace-nowrap">
-                      {r.student_code}
-                    </td>
-                    <td className="px-4 py-3 text-gray-600 whitespace-nowrap">
-                      {r.batch_name || "General"}
-                    </td>
-                    <td className="px-4 py-3 font-mono font-bold text-gray-800 whitespace-nowrap">
-                      {r.status === "absent" && r.in_time?.startsWith("00:00")
-                        ? "—"
-                        : r.formatted_time || r.in_time}
-                    </td>
-                    <td className="px-4 py-3 font-mono text-gray-600 whitespace-nowrap">
-                      {r.formatted_out_time || r.out_time || "—"}
-                    </td>
-                    <td className="px-4 py-3 whitespace-nowrap">
+                    <td className="px-3 py-2.5 whitespace-nowrap">
                       <span
-                        className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide ${
+                        className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide ${
                           r.status === "present"
                             ? "bg-emerald-100 text-emerald-800"
                             : r.status === "late"
@@ -874,16 +965,19 @@ export default function AttendanceDashboard({
                         {r.status}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-gray-500 truncate max-w-[220px]" title={r.remarks || ""}>
+                    <td
+                      className="hidden lg:table-cell px-3 py-2.5 text-gray-500 max-w-[175px] truncate"
+                      title={r.remarks || "Gate Tap"}
+                    >
                       {r.remarks || "Gate Tap"}
                     </td>
                     {canManage && (
-                      <td className="px-4 py-3 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center justify-end gap-1.5">
+                      <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center justify-end gap-1">
                           <button
                             type="button"
                             onClick={() => openEditModal(r)}
-                            className="rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-bold text-blue-700 hover:bg-blue-100 transition cursor-pointer"
+                            className="rounded-md border border-blue-200 bg-blue-50 px-2 py-1 text-[11px] font-bold text-blue-700 hover:bg-blue-100 transition cursor-pointer"
                           >
                             Edit
                           </button>
@@ -891,7 +985,7 @@ export default function AttendanceDashboard({
                             type="button"
                             onClick={() => handleDeleteRecord(r)}
                             disabled={deletingId === r.id}
-                            className="rounded-md border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-rose-700 hover:bg-rose-100 disabled:opacity-50 transition cursor-pointer"
+                            className="rounded-md border border-rose-200 bg-rose-50 px-2 py-1 text-[11px] font-bold text-rose-700 hover:bg-rose-100 disabled:opacity-50 transition cursor-pointer"
                           >
                             {deletingId === r.id ? "..." : "Delete"}
                           </button>
