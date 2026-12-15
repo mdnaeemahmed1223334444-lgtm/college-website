@@ -203,7 +203,6 @@ export default async function StudentDashboardPage() {
         roll: student.roll,
         section: student.section,
         photoUrl: student.photo_url,
-        rfidCardId: student.rfid_card_id,
       }}
       todayLabel={today}
       todayDay={todayDay}

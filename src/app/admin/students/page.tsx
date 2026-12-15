@@ -14,7 +14,7 @@ export default async function StudentsDashboardPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-gray-900">Student Management</h1>
           <p className="text-sm text-gray-500 mt-1">
-            Student directory, profile records, photo uploads, batch management, and hardware RFID readiness.
+            Student directory, profile records, photo uploads, and batch management.
           </p>
         </div>
 
@@ -80,14 +80,6 @@ export default async function StudentsDashboardPage() {
         </div>
       </div>
 
-      {/* Hardware / ESP Device Notification Banner */}
-      <div className="rounded-xl border border-indigo-100 bg-gradient-to-r from-indigo-50/90 to-blue-50/90 p-4 text-xs text-indigo-950 flex items-start gap-3">
-        <span className="text-xl">📡</span>
-        <div>
-          <span className="font-bold">Hardware RFID Attendance Device Ready:</span> Each student profile has an optional RFID Tag UID field ready for your ESP hardware scanner. When your ESP scanner posts card scans to Supabase, it will match seamlessly with these student profiles.
-        </div>
-      </div>
-
       {/* Quick Navigation Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Link
@@ -141,7 +133,7 @@ export default async function StudentsDashboardPage() {
                 <th className="px-3 py-2.5">Batch & Stream</th>
                 <th className="px-3 py-2.5">Roll</th>
                 <th className="px-3 py-2.5">Phone</th>
-                <th className="px-3 py-2.5">Hardware RFID</th>
+                <th className="px-3 py-2.5">Student ID</th>
                 <th className="px-3 py-2.5 text-right">Actions</th>
               </tr>
             </thead>
@@ -166,14 +158,8 @@ export default async function StudentsDashboardPage() {
                   </td>
                   <td className="px-3 py-2.5 font-semibold text-gray-800">#{s.roll}</td>
                   <td className="px-3 py-2.5 text-gray-600">{s.phone || "—"}</td>
-                  <td className="px-3 py-2.5">
-                    {s.rfid_card_id ? (
-                      <span className="font-mono text-[10px] text-indigo-700 font-semibold bg-indigo-50 px-1.5 py-0.5 rounded border border-indigo-200">
-                        {s.rfid_card_id}
-                      </span>
-                    ) : (
-                      <span className="text-gray-400 text-[11px]">—</span>
-                    )}
+                  <td className="px-3 py-2.5 font-mono text-[11px] font-semibold text-blue-700">
+                    {s.student_code}
                   </td>
                   <td className="px-3 py-2.5 text-right">
                     <Link

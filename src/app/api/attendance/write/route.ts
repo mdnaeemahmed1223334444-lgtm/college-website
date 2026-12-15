@@ -206,21 +206,32 @@ export async function POST(req: NextRequest) {
           ),
         ];
 
-        // Parallelize linking this card to the student in students table (case-insensitive code match)
+        // Parallelize linking this card to the student in students table (match either rfid_card_id or student_code)
         if (dataToWrite) {
-          const studentPayload: Record<string, string> = {
-            rfid_card_data: dataToWrite,
-          };
-          if (uid) {
-            studentPayload.rfid_card_id = uid;
-          }
+          const escaped = dataToWrite.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
           updates.push(
-            Promise.resolve(
-              privClient
+            (async () => {
+              const { data: matched } = await privClient
+                .from("students")
+                .select("id, rfid_card_id")
+                .or(`rfid_card_id.ilike."${escaped}",student_code.ilike."${escaped}"`)
+                .limit(1)
+                .maybeSingle();
+
+              if (!matched) return { error: null };
+
+              const studentPayload: Record<string, string> = {
+                rfid_card_data: dataToWrite,
+              };
+              // Only set rfid_card_id if the student doesn't already have an explicit RFID Code assigned
+              if (!matched.rfid_card_id) {
+                studentPayload.rfid_card_id = dataToWrite || uid;
+              }
+              return privClient
                 .from("students")
                 .update(studentPayload)
-                .ilike("student_code", dataToWrite)
-            )
+                .eq("id", matched.id);
+            })()
           );
         }
 

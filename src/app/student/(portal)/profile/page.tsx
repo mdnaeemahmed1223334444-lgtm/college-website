@@ -91,10 +91,8 @@ export default async function StudentProfilePage() {
         guardian_phone: student.guardian_phone,
         guardian_relation: student.guardian_relation,
         photo_url: student.photo_url,
-        rfid_card_id: student.rfid_card_id,
         academic_session: student.academic_session,
         admission_date: student.admission_date,
-        registration_number: student.registration_number,
         previous_institution: student.previous_institution,
       }}
       examSummaries={examSummaries}

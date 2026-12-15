@@ -37,6 +37,7 @@ export default function StudentForm({
   const [motherUnavailable, setMotherUnavailable] = useState(
     initialData ? !initialData.mother_name && !!initialData.guardian_name : false
   );
+  const [showRfidCode, setShowRfidCode] = useState(false);
 
   const [formValues, setFormValues] = useState({
     id: initialData?.id || "",
@@ -261,7 +262,7 @@ export default function StudentForm({
 
           <div className="sm:col-span-2">
             <label className="block text-xs font-bold text-gray-800">
-              Student ID / Code
+              Student ID Code
             </label>
             <input
               name="student_code"
@@ -270,7 +271,7 @@ export default function StudentForm({
               placeholder="Auto-generated if left blank (e.g. STU-2026-1042)"
               className="mt-1 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:outline-none font-mono text-xs"
             />
-            <p className="text-[10px] text-gray-400 mt-0.5">Leave blank to auto-generate.</p>
+            <p className="text-[10px] text-gray-400 mt-0.5">Public student identifier. Leave blank to auto-generate.</p>
           </div>
 
           <div>
@@ -284,18 +285,7 @@ export default function StudentForm({
             />
           </div>
 
-          <div>
-            <label className="block text-xs font-bold text-gray-800">Board Registration Number</label>
-            <input
-              name="registration_number"
-              value={formValues.registration_number}
-              onChange={handleChange}
-              placeholder="e.g. 2018492019"
-              className="mt-1 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:outline-none font-mono text-xs"
-            />
-          </div>
-
-          <div className="sm:col-span-2">
+          <div className="sm:col-span-3">
             <label className="block text-xs font-bold text-gray-800">Previous School / Institution</label>
             <input
               name="previous_institution"
@@ -428,14 +418,14 @@ export default function StudentForm({
           {/* Dedicated Notification Contacts (for automated WhatsApp & Email notifications) */}
           <div className="sm:col-span-2 rounded-xl border-2 border-emerald-300 bg-gradient-to-r from-emerald-50/80 via-teal-50/50 to-blue-50/50 p-4 space-y-3">
             <div className="flex items-center gap-2">
-              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-emerald-600 text-white text-sm shadow-xs">💬</span>
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-blue-600 text-white text-sm shadow-xs">✉️</span>
               <div>
                 <h4 className="text-xs font-extrabold uppercase tracking-wider text-emerald-950 flex items-center gap-1.5">
-                  Notification Contacts (হোয়াটসঅ্যাপ ও ইমেইল নোটিফিকেশন)
-                  <span className="rounded-full bg-emerald-200/80 px-2 py-0.5 text-[9px] font-bold text-emerald-800">For Alerts</span>
+                  Notification Contacts
+                  <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[9px] font-bold text-blue-800">Email Active</span>
                 </h4>
                 <p className="text-[11px] text-emerald-800">
-                  Separately designated WhatsApp & Email for automated RFID attendance scans, results, and emergency circulars.
+                  Attendance alerts are currently sent via Email to Notification Email (falling back to Student Email if blank). WhatsApp is paused for now.
                 </p>
               </div>
             </div>
@@ -445,7 +435,7 @@ export default function StudentForm({
               <div>
                 <label className="text-xs font-bold text-gray-800 flex items-center justify-between mb-1">
                   <span>📱 Notification WhatsApp Number</span>
-                  <span className="text-[10px] text-emerald-700 font-semibold">Attendance alerts</span>
+                  <span className="text-[10px] text-gray-500 font-semibold">Paused for now</span>
                 </label>
                 <input
                   type="tel"
@@ -491,7 +481,7 @@ export default function StudentForm({
               <div>
                 <label className="text-xs font-bold text-gray-800 flex items-center justify-between mb-1">
                   <span>✉️ Notification Email Address</span>
-                  <span className="text-[10px] text-blue-700 font-semibold">Official circulars</span>
+                  <span className="text-[10px] text-blue-700 font-semibold">Attendance alerts &amp; circulars</span>
                 </label>
                 <input
                   type="email"
@@ -768,45 +758,43 @@ export default function StudentForm({
         </div>
       </div>
 
-      {/* Section 5: Hardware & Notes */}
+      {/* Section 5: Private Card Code & Notes */}
       <div className="space-y-4">
         <div className="border-b pb-2">
           <h3 className="text-base font-bold text-gray-900">
-            5. Hardware RFID & Notes
+            5. Private Card Code &amp; Notes
           </h3>
           <p className="text-xs text-gray-500">
-            Optional hardware identifier for your ESP RFID scanner device.
+            Admin-only attendance card code (strictly hidden from students, teachers, and public).
           </p>
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div>
-            <label className="block text-xs font-bold text-gray-800">
-              RFID Card / Tag UID (Optional)
-            </label>
+          <div className="sm:col-span-2 rounded-xl border border-amber-200 bg-amber-50/50 p-4">
+            <div className="flex items-center justify-between gap-2">
+              <label className="block text-xs font-bold text-gray-900">
+                RFID Code <span className="ml-1 rounded bg-amber-200/80 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-900 uppercase">Admin Only • Private</span>
+              </label>
+              <button
+                type="button"
+                onClick={() => setShowRfidCode((v) => !v)}
+                className="text-[11px] font-bold text-amber-900 hover:underline cursor-pointer"
+              >
+                {showRfidCode ? "Hide Code" : "Show Code"}
+              </button>
+            </div>
             <input
+              type={showRfidCode ? "text" : "password"}
               name="rfid_card_id"
               value={formValues.rfid_card_id}
               onChange={handleChange}
-              placeholder="e.g. RFID-94821 or 4-byte HEX UID"
-              className="mt-1 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:outline-none font-mono text-xs"
+              autoComplete="off"
+              placeholder="Private code written onto this student's attendance card"
+              className="mt-1.5 w-full rounded-md border border-amber-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:outline-none font-mono text-xs"
             />
-            <p className="text-[11px] text-gray-500 mt-1">
-              Ready for your ESP RFID hardware device. You can link this now or later.
+            <p className="text-[11px] text-amber-900/80 mt-1">
+              Use this code when writing the physical attendance card. It is never displayed anywhere outside this Admin edit form.
             </p>
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold text-gray-800">
-              RFID Card Data / Payload (Optional)
-            </label>
-            <input
-              name="rfid_card_data"
-              value={formValues.rfid_card_data}
-              onChange={handleChange}
-              placeholder="Hardware card data string"
-              className="mt-1 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:outline-none font-mono text-xs"
-            />
           </div>
 
           <div>

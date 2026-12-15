@@ -11,7 +11,7 @@ import {
   DEFAULT_ATTENDANCE_TIME_SETTINGS,
 } from "@/features/academic/attendance-settings-queries";
 import type { AttendanceTimeSettings } from "@/features/academic/types";
-import { sendAttendanceScanNotification } from "@/features/communication/whatsapp-service";
+import { sendAttendanceScanEmail } from "@/features/communication/attendance-email-service";
 
 export const dynamic = "force-dynamic";
 
@@ -32,7 +32,8 @@ const DHAKA_PARTS_FORMATTER = new Intl.DateTimeFormat("en-CA", {
 });
 
 // Short-TTL in-memory caches for warm serverless instances (eliminates redundant RTTs during rush hour)
-const ATT_SETTINGS_TTL_MS = 60_000;
+// Keep attendance settings TTL short (5s) so toggling Attendance Test Mode takes effect right away
+const ATT_SETTINGS_TTL_MS = 5_000;
 const DEVICE_STATUS_TTL_MS = 30_000;
 const ROUTINE_CACHE_TTL_MS = 60_000;
 const DUPLICATE_LOCK_TTL_MS = 3_500;
@@ -181,6 +182,8 @@ function schedulePostScanWork(
     formattedTime12: string;
     formattedDate: string;
     isLate?: boolean;
+    isLeftEarly?: boolean;
+    isTestMode?: boolean;
   }
 ) {
   const tasks: Promise<unknown>[] = [
@@ -194,14 +197,18 @@ function schedulePostScanWork(
 
   if (notification) {
     tasks.push(
-      sendAttendanceScanNotification(
+      sendAttendanceScanEmail(
         student,
         notification.event,
         notification.formattedTime12,
         notification.formattedDate,
-        notification.isLate ?? false
+        {
+          isLate: notification.isLate ?? false,
+          isLeftEarly: notification.isLeftEarly ?? false,
+          isTestMode: notification.isTestMode ?? false,
+        }
       ).catch((err) =>
-        console.error(`WhatsApp ${notification.event} notification failed:`, err)
+        console.error(`Attendance email (${notification.event}) notification failed:`, err)
       )
     );
   }
@@ -301,6 +308,10 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Load attendance settings (5s warm cache) early so Test Mode bypasses duplicate locks immediately
+    const attSettings = await getCachedAttendanceTimeSettings();
+    const isTestMode = Boolean(attSettings.test_mode);
+
     // Coalesce concurrent / rapid double-taps for the same card on the same instance
     const lockKey = `${normalizedData.toLowerCase()}|${normalizedUid}|${dateStr}`;
     const existingInFlight = inFlightScans.get(lockKey);
@@ -312,17 +323,19 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    const guardEntry = recentScanGuard.get(lockKey);
-    if (guardEntry && guardEntry.expiresAt > Date.now()) {
-      return NextResponse.json(
-        {
-          ...guardEntry.payload,
-          action: "duplicate",
-          already_scanned: true,
-          duplicate_ignored: true,
-        },
-        { headers: NO_STORE_HEADERS }
-      );
+    if (!isTestMode) {
+      const guardEntry = recentScanGuard.get(lockKey);
+      if (guardEntry && guardEntry.expiresAt > Date.now()) {
+        return NextResponse.json(
+          {
+            ...guardEntry.payload,
+            action: "duplicate",
+            already_scanned: true,
+            duplicate_ignored: true,
+          },
+          { headers: NO_STORE_HEADERS }
+        );
+      }
     }
 
     const scanPromise = processScan(privClient, {
@@ -336,12 +349,13 @@ export async function POST(req: NextRequest) {
       minute,
       formattedTime12,
       formattedDate,
+      attSettings,
     });
 
     inFlightScans.set(lockKey, scanPromise);
     try {
       const outcome = await scanPromise;
-      if (outcome.status === 200 && outcome.body.success) {
+      if (!isTestMode && outcome.status === 200 && outcome.body.success) {
         if (recentScanGuard.size > 500) recentScanGuard.clear();
         recentScanGuard.set(lockKey, {
           expiresAt: Date.now() + DUPLICATE_LOCK_TTL_MS,
@@ -382,6 +396,7 @@ async function processScan(
     minute: number;
     formattedTime12: string;
     formattedDate: string;
+    attSettings: AttendanceTimeSettings;
   }
 ): Promise<ScanOutcome> {
   const {
@@ -394,16 +409,18 @@ async function processScan(
     minute,
     formattedTime12,
     formattedDate,
+    attSettings,
   } = ctx;
+  const isTestMode = Boolean(attSettings.test_mode);
 
-  // Step 1 (1 parallel RTT): Device active check + Student resolution (card_data & card_uid combined) + Attendance settings
+  // Step 1 (1 parallel RTT): Device active check + Student resolution (rfid_card_id / student_code combined)
   const studentFilters: string[] = [];
   if (normalizedData) {
     const qData = quotePostgrestValue(normalizedData);
     studentFilters.push(
-      `student_code.ilike.${qData}`,
+      `rfid_card_id.ilike.${qData}`,
       `rfid_card_data.ilike.${qData}`,
-      `rfid_card_id.ilike.${qData}`
+      `student_code.ilike.${qData}`
     );
   }
   if (normalizedUid && normalizedUid.toLowerCase() !== normalizedData.toLowerCase()) {
@@ -414,15 +431,14 @@ async function processScan(
   const studentQuery = privClient
     .from("students")
     .select(
-      "id, student_code, full_name, roll, status, rfid_card_id, rfid_card_data, batch_id, study_group, phone, guardian_phone, father_phone, mother_phone, notes"
+      "id, student_code, full_name, roll, status, email, rfid_card_id, rfid_card_data, batch_id, study_group, notes"
     )
     .or(studentFilters.join(","))
     .limit(5);
 
-  const [deviceActive, studentRes, attSettings] = await Promise.all([
+  const [deviceActive, studentRes] = await Promise.all([
     isDeviceActiveCached(privClient, deviceId),
     studentQuery,
-    getCachedAttendanceTimeSettings(),
   ]);
 
   if (!deviceActive) {
@@ -445,16 +461,14 @@ async function processScan(
   const candidates = studentRes.data ?? [];
   let student: any = null;
 
-  // Priority 1: Written card_data match (student_code / rfid_card_data / rfid_card_id)
+  // Priority 1: Written card_data match — check dedicated RFID Code (rfid_card_id) first, then legacy rfid_card_data / student_code
   if (normalizedData) {
     const targetData = normalizedData.toLowerCase();
     student =
-      candidates.find(
-        (s) =>
-          s.student_code?.toLowerCase() === targetData ||
-          s.rfid_card_data?.toLowerCase() === targetData ||
-          s.rfid_card_id?.toLowerCase() === targetData
-      ) ?? null;
+      candidates.find((s) => s.rfid_card_id?.toLowerCase() === targetData) ??
+      candidates.find((s) => s.rfid_card_data?.toLowerCase() === targetData) ??
+      candidates.find((s) => s.student_code?.toLowerCase() === targetData) ??
+      null;
   }
 
   // Priority 2: Fallback to physical hardware UID
@@ -529,8 +543,8 @@ async function processScan(
   const recentScan = recentScanRes.data;
   const nowIso = new Date().toISOString();
 
-  // Handle existing attendance record today (unless it was a pre-marked 'absent' row that should be upgraded to check-in)
-  if (recentScan && recentScan.status !== "absent") {
+  // Handle existing attendance record today (skipped when Attendance Test Mode is ON so repeated test scans always submit)
+  if (!isTestMode && recentScan && recentScan.status !== "absent") {
     const lastActionTimestamp = recentScan.out_time
       ? recentScan.updated_at || recentScan.scan_timestamp
       : recentScan.scan_timestamp;
@@ -648,11 +662,13 @@ async function processScan(
       throw updateErr;
     }
 
-    // Background work via after(): device last_seen_at + WhatsApp departure alert
+    // Background work via after(): device last_seen_at + Email departure alert
     schedulePostScanWork(privClient, deviceId, student, {
       event: "checkout",
       formattedTime12,
       formattedDate,
+      isLeftEarly,
+      isTestMode: false,
     });
 
     const displayStatus = isLeftEarly ? "LEFT_EARLY" : "DEPARTED";
@@ -688,10 +704,10 @@ async function processScan(
   const scanStatus: "present" | "late" = isLate ? "late" : "present";
   const displayStatus = isLate ? "LATE" : "PRESENT";
   const checkinRemarks = isLate
-    ? `Late arrival at ${formattedTime12} (Gate entry: ${formatDhakaTime(attSettings.entry_time)})`
-    : `Gate check-in at ${formattedTime12}`;
+    ? `Late arrival at ${formattedTime12} (Gate entry: ${formatDhakaTime(attSettings.entry_time)})${isTestMode ? " [TEST MODE]" : ""}`
+    : `Gate check-in at ${formattedTime12}${isTestMode ? " [TEST MODE]" : ""}`;
 
-  if (recentScan && recentScan.status === "absent") {
+  if (!isTestMode && recentScan && recentScan.status === "absent") {
     const { error: upgradeErr } = await privClient
       .from("student_attendance")
       .update({
@@ -727,12 +743,13 @@ async function processScan(
     }
   }
 
-  // Background work via after(): device last_seen_at + WhatsApp entry / late alert
+  // Background work via after(): device last_seen_at + Attendance Email alert
   schedulePostScanWork(privClient, deviceId, student, {
     event: "checkin",
     formattedTime12,
     formattedDate,
     isLate,
+    isTestMode,
   });
 
   return {
@@ -742,16 +759,16 @@ async function processScan(
       status: displayStatus,
       action: "check_in",
       already_scanned: false,
-      identifier: normalizedData || student.student_code,
-      uid: normalizedUid,
-      card_data: normalizedData,
+      duplicate_ignored: false,
+      test_mode: isTestMode,
+      identifier: student.student_code,
       student_name: student.full_name,
       student_code: student.student_code,
       time: formattedTime12,
       date: formattedDate,
       message: isLate
-        ? `Recorded as LATE: Arrival at ${formattedTime12} (Standard arrival: ${formatDhakaTime(attSettings.entry_time)})`
-        : `Attendance recorded successfully: PRESENT at ${formattedTime12}`,
+        ? `Recorded as LATE: Arrival at ${formattedTime12}${isTestMode ? " (Test Mode)" : ` (Standard arrival: ${formatDhakaTime(attSettings.entry_time)})`}`
+        : `Attendance recorded successfully: PRESENT at ${formattedTime12}${isTestMode ? " (Test Mode)" : ""}`,
     },
   };
 }

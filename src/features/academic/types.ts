@@ -4,6 +4,7 @@ export interface AttendanceTimeSettings {
   exit_time_default: string;      // "13:30"
   exit_early_threshold_minutes: number; // 15
   weekly_off_days: string[];      // ["Friday","Saturday"]
+  test_mode?: boolean;            // Allow repeated attendance submissions for testing
 }
 
 export interface ClassRoutineRecord {

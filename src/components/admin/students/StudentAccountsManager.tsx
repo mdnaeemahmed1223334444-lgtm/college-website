@@ -207,14 +207,13 @@ export default function StudentAccountsManager({ students, batches }: Props) {
                 <th className="px-4 py-3">Session</th>
                 <th className="px-4 py-3">Account Status</th>
                 <th className="px-4 py-3">Current Password</th>
-                <th className="px-4 py-3">RFID Card</th>
                 <th className="px-4 py-3 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 text-gray-700">
               {filteredStudents.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="p-8 text-center text-gray-500">
+                  <td colSpan={7} className="p-8 text-center text-gray-500">
                     No student accounts matched your filter criteria.
                   </td>
                 </tr>
@@ -313,11 +312,6 @@ export default function StudentAccountsManager({ students, batches }: Props) {
                             </button>
                           )}
                         </div>
-                      </td>
-
-                      {/* RFID */}
-                      <td className="px-4 py-3 font-mono text-[11px] text-gray-500">
-                        {student.rfid_card_id || "—"}
                       </td>
 
                       {/* Actions */}

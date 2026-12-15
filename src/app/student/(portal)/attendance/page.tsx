@@ -18,7 +18,6 @@ export default async function StudentAttendancePage() {
 
   return (
     <StudentAttendanceClient
-      rfidCardId={student.rfid_card_id}
       attendance={
         attendance
           ? {

@@ -459,6 +459,15 @@ export default function WhatsAppManager({
         </div>
       </div>
 
+      {/* Paused Status Banner */}
+      <div className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950 flex items-start gap-2.5 shadow-2xs">
+        <span className="text-base leading-none mt-0.5">✉️</span>
+        <div>
+          <span className="font-extrabold">WhatsApp Attendance Alerts Are Turned OFF:</span>{" "}
+          Automated student attendance notifications (gate check-in, late arrival, departure, and daily alerts) are currently delivered via <strong>Email</strong> instead of WhatsApp.
+        </div>
+      </div>
+
       {/* Anti-Ban Safety Shield Strip */}
       <div
         className={`rounded-2xl border px-4 py-3 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${

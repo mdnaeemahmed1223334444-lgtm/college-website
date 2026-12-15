@@ -7,6 +7,7 @@ export const DEFAULT_ATTENDANCE_TIME_SETTINGS: AttendanceTimeSettings = {
   exit_time_default: "13:30",
   exit_early_threshold_minutes: 15,
   weekly_off_days: ["Friday", "Saturday"],
+  test_mode: false,
 };
 
 export async function getAttendanceTimeSettings(): Promise<AttendanceTimeSettings> {

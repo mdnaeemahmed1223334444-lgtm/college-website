@@ -13,11 +13,14 @@ export default async function TeacherAttendancePage() {
     getGateDevices(),
   ]);
 
+  const safeRecords = initialRecords.map((r) => ({ ...r, rfid_card_id: "" }));
+
   return (
     <AttendanceDashboard
-      initialRecords={initialRecords}
+      initialRecords={safeRecords}
       initialStats={initialStats}
       initialDevices={initialDevices}
+      canManage={false}
     />
   );
 }

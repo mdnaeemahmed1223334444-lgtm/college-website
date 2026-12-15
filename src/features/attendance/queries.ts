@@ -173,14 +173,13 @@ export async function getAttendanceRecords(
       };
     });
 
-    // Client-side text search (covers student name, code, RFID card, remarks)
+    // Client-side text search (covers student name, student code, remarks)
     if (filters?.search) {
       const q = filters.search.toLowerCase();
       records = records.filter(
         (r) =>
           r.student_name.toLowerCase().includes(q) ||
           r.student_code.toLowerCase().includes(q) ||
-          r.rfid_card_id.toLowerCase().includes(q) ||
           (r.remarks && r.remarks.toLowerCase().includes(q))
       );
     }

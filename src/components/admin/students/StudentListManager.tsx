@@ -50,8 +50,7 @@ export default function StudentListManager({
       const matchCode = s.student_code.toLowerCase().includes(q);
       const matchRoll = s.roll.toString().includes(q);
       const matchPhone = s.phone?.toLowerCase().includes(q);
-      const matchRfid = s.rfid_card_id?.toLowerCase().includes(q);
-      if (!matchName && !matchCode && !matchRoll && !matchPhone && !matchRfid) return false;
+      if (!matchName && !matchCode && !matchRoll && !matchPhone) return false;
     }
     return true;
   });
@@ -174,7 +173,7 @@ export default function StudentListManager({
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search name, roll, ID, RFID..."
+              placeholder="Search name, roll, student ID..."
               className="w-full rounded-md border border-gray-300 bg-white px-3 py-1.5 text-xs text-gray-900 focus:border-blue-500 focus:outline-none"
             />
           </div>
@@ -242,7 +241,6 @@ export default function StudentListManager({
                 <th className="px-4 py-3.5">Batch & Group</th>
                 <th className="px-4 py-3.5">Roll No</th>
                 <th className="px-4 py-3.5">Contact / Guardian</th>
-                <th className="px-4 py-3.5">Hardware / RFID</th>
                 <th className="px-4 py-3.5">Status</th>
                 <th className="px-4 py-3.5 text-right">Actions</th>
               </tr>
@@ -250,7 +248,7 @@ export default function StudentListManager({
             <tbody className="divide-y divide-gray-100 bg-white">
               {filteredStudents.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-6 py-12 text-center text-gray-400">
+                  <td colSpan={6} className="px-6 py-12 text-center text-gray-400">
                     <div className="text-2xl mb-2">🎓</div>
                     <p className="font-semibold text-gray-600">No students found matching your filters.</p>
                     <p className="text-xs text-gray-400 mt-1">Try resetting the search filters or enroll a new student.</p>
@@ -304,17 +302,6 @@ export default function StudentListManager({
                         <div className="text-[11px] text-gray-500">
                           G: {s.guardian_name} ({s.guardian_phone || "No phone"})
                         </div>
-                      )}
-                    </td>
-
-                    {/* Hardware RFID UID */}
-                    <td className="px-4 py-3">
-                      {s.rfid_card_id ? (
-                        <span className="inline-flex items-center gap-1 rounded bg-indigo-50 px-2 py-0.5 text-[11px] font-mono font-semibold text-indigo-700 border border-indigo-200">
-                          <span>📡</span> {s.rfid_card_id}
-                        </span>
-                      ) : (
-                        <span className="text-[11px] text-gray-400 italic">Not paired</span>
                       )}
                     </td>
 

@@ -1,4 +1,6 @@
 import { getAttendanceRecords, getAttendanceStats, getGateDevices } from "@/features/attendance/queries";
+import { getAttendanceTimeSettings } from "@/features/academic/attendance-settings-queries";
+import { getStudents } from "@/features/students/queries";
 import AttendanceDashboard from "@/features/attendance/AttendanceDashboard";
 
 export const metadata = {
@@ -6,11 +8,22 @@ export const metadata = {
 };
 
 export default async function PendingAttendancePage() {
-  const [initialRecords, initialStats, initialDevices] = await Promise.all([
+  const [initialRecords, initialStats, initialDevices, attSettings, students] = await Promise.all([
     getAttendanceRecords({ date: "today" }),
     getAttendanceStats("today"),
     getGateDevices(),
+    getAttendanceTimeSettings(),
+    getStudents(),
   ]);
+
+  const safeRecords = initialRecords.map((r) => ({ ...r, rfid_card_id: "" }));
+  const studentOptions = students.map((s) => ({
+    id: s.id,
+    full_name: s.full_name,
+    student_code: s.student_code,
+    roll: s.roll,
+    batch_name: s.batch_name,
+  }));
 
   return (
     <div className="space-y-6">
@@ -20,7 +33,7 @@ export default async function PendingAttendancePage() {
         </h1>
         <p className="text-sm text-gray-500 mt-1">
           Today&apos;s gate scan records pending review. Use the dashboard below
-          to verify, filter, and manually mark any missing entries before locking.
+          to verify, edit, add, or delete entries before locking.
         </p>
       </div>
 
@@ -29,9 +42,12 @@ export default async function PendingAttendancePage() {
       </div>
 
       <AttendanceDashboard
-        initialRecords={initialRecords}
+        initialRecords={safeRecords}
         initialStats={initialStats}
         initialDevices={initialDevices}
+        canManage={true}
+        initialTestMode={Boolean(attSettings.test_mode)}
+        students={studentOptions}
       />
     </div>
   );

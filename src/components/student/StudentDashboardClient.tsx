@@ -36,7 +36,6 @@ export interface DashboardStudentInfo {
   roll?: number | null;
   section?: string | null;
   photoUrl?: string | null;
-  rfidCardId?: string | null;
 }
 
 export interface DashboardAttendance {
@@ -863,28 +862,6 @@ export default function StudentDashboardClient({
           ))}
         </div>
       </section>
-
-      {/* ── SMART CARD STATUS BANNER ── */}
-      {student.rfidCardId && (
-        <StaggerReveal delayMs={620}>
-          <div className="rounded-2xl border border-indigo-200/80 bg-gradient-to-r from-indigo-50/80 to-blue-50/60 p-4 text-xs text-indigo-950 flex items-start gap-3 shadow-2xs">
-            <span className="text-xl shrink-0">🪪</span>
-            <div className="min-w-0 leading-relaxed">
-              <span className="font-extrabold">
-                {pick("Smart RFID Card Active:", "স্মার্ট আরএফআইডি কার্ড সক্রিয়:")}
-              </span>{" "}
-              {pick("Card ID", "কার্ড আইডি")}{" "}
-              <code className="font-mono font-bold bg-white/80 px-1.5 py-0.5 rounded border border-indigo-200 break-all">
-                {student.rfidCardId}
-              </code>{" "}
-              {pick(
-                "is linked to your account. Tap at Gate 01 to record attendance automatically.",
-                "আপনার অ্যাকাউন্টের সাথে যুক্ত। স্বয়ংক্রিয় উপস্থিতির জন্য গেট ০১-এ কার্ড ট্যাপ করুন।"
-              )}
-            </div>
-          </div>
-        </StaggerReveal>
-      )}
 
       {/* ── INTERACTIVE NOTICE PREVIEW MODAL ── */}
       {selectedNotice && (

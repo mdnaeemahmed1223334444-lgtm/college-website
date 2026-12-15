@@ -46,10 +46,8 @@ const FILTERS = ["all", "present", "late", "absent"] as const;
 
 export default function StudentAttendanceClient({
   attendance,
-  rfidCardId,
 }: {
   attendance: StudentAttendanceViewData | null;
-  rfidCardId?: string | null;
 }) {
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("all");
   const { locale, pick } = useLanguage();
@@ -242,16 +240,6 @@ export default function StudentAttendanceClient({
           {pick(
             "Tap your college ID card at Gate 01 to record attendance. All times are displayed in Bangladesh Standard Time (UTC+6, 12-hour format).",
             "উপস্থিতি নথিভুক্ত করতে গেট ০১-এ আপনার কলেজ আইডি কার্ড স্ক্যান করুন। সকল সময় বাংলাদেশ স্ট্যান্ডার্ড সময় (UTC+6, ১২-ঘণ্টা ফরম্যাট) অনুযায়ী দেখানো হয়েছে।"
-          )}
-          {rfidCardId && (
-            <>
-              {" "}
-              {pick("Your card ID:", "আপনার কার্ড আইডি:")}{" "}
-              <code className="font-mono font-bold bg-white/80 px-1.5 py-0.5 rounded border border-indigo-200">
-                {rfidCardId}
-              </code>
-              .
-            </>
           )}
         </div>
       </StaggerReveal>

@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import {
-  getWhatsAppSettings,
-  runDailyAttendanceNotificationCheck,
-} from "@/features/communication/whatsapp-service";
+import { getWhatsAppSettings } from "@/features/communication/whatsapp-service";
+import { runDailyAttendanceEmailCheck } from "@/features/communication/attendance-email-service";
 import { getCurrentUser } from "@/lib/auth/current-user";
 
 export const dynamic = "force-dynamic";
@@ -63,15 +61,13 @@ async function handleDailyNotify(req: NextRequest) {
   const force = sp.get("force") === "true" || body.force === true;
   const ignoreHoliday =
     sp.get("ignore_holiday") === "true" || body.ignore_holiday === true;
-  const mode = (sp.get("mode") || body.mode || "").trim().toLowerCase();
-  const prepareOnly = mode === "prepare";
 
-  const result = await runDailyAttendanceNotificationCheck({
+  // WhatsApp is currently turned off; daily attendance notifications are sent via Email
+  const result = await runDailyAttendanceEmailCheck({
     date,
     dryRun,
     force,
     ignoreHoliday,
-    prepareOnly,
   });
 
   return NextResponse.json(result, { status: result.success ? 200 : 500 });

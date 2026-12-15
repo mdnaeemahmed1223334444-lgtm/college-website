@@ -610,6 +610,12 @@ export async function sendWhatsAppBroadcastAction(
 }
 
 /**
+ * WhatsApp automated attendance alerts are temporarily paused in favor of Email alerts.
+ * Flip this flag back to `false` whenever WhatsApp attendance alerts should resume.
+ */
+const WHATSAPP_ATTENDANCE_PAUSED = true;
+
+/**
  * Sends an instant single WhatsApp notification (e.g. for RFID attendance scans).
  * Supports `sessionId` to deliver from the student's Guide Teacher's WhatsApp (with auto-fallback).
  */
@@ -619,6 +625,9 @@ export async function sendInstantWhatsAppNotification(
   sessionId?: string,
   studentName?: string
 ): Promise<{ success: boolean; used_session_id?: string; error?: string }> {
+  if (WHATSAPP_ATTENDANCE_PAUSED) {
+    return { success: false, error: "WhatsApp notifications are currently turned off (Email mode active)." };
+  }
   try {
     const settings = await getWhatsAppSettings();
     if (!settings.enabled || !settings.service_url) {
@@ -757,6 +766,7 @@ export async function sendAttendanceScanNotification(
   dateFormatted: string,
   isLate: boolean = false
 ) {
+  if (WHATSAPP_ATTENDANCE_PAUSED) return;
   try {
     const settings = await getWhatsAppSettings();
     if (!settings.enabled || !settings.service_url) return;
@@ -881,6 +891,19 @@ export async function runDailyAttendanceNotificationCheck(options?: {
   };
 
   try {
+    if (WHATSAPP_ATTENDANCE_PAUSED) {
+      return {
+        success: true,
+        date: targetDate,
+        formatted_date: formattedDate,
+        day_of_week: dayOfWeek,
+        skipped: true,
+        is_holiday: false,
+        reason: "WhatsApp attendance alerts are currently turned off (Email notifications are active instead).",
+        stats: emptyStats,
+      };
+    }
+
     const [attSettings, waSettings, templates] = await Promise.all([
       getAttendanceTimeSettings(),
       getWhatsAppSettings(),

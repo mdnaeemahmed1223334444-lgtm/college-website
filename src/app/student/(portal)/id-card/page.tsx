@@ -73,7 +73,6 @@ export default async function StudentIdCardPage() {
           phone: student.phone,
           photoUrl: student.photo_url,
           status: student.status,
-          rfidCardId: student.rfid_card_id,
           academicSession: student.academic_session,
         }}
       />
@@ -94,8 +93,8 @@ export default async function StudentIdCardPage() {
           <li>
             {pick(
               locale,
-              "Tap your registered RFID card at Gate 01 for automated attendance logging.",
-              "স্বয়ংক্রিয় উপস্থিতির জন্য গেট ০১-এ আপনার নিবন্ধিত RFID কার্ড স্ক্যান করুন।"
+              "Tap your college ID card at Gate 01 for automated attendance logging.",
+              "স্বয়ংক্রিয় উপস্থিতির জন্য গেট ০১-এ আপনার কলেজ আইডি কার্ড স্ক্যান করুন।"
             )}
           </li>
           <li>

@@ -19,7 +19,6 @@ interface StudentIdCardInteractiveProps {
     phone?: string | null;
     photoUrl?: string | null;
     status?: string | null;
-    rfidCardId?: string | null;
     academicSession?: string | null;
   };
 }
@@ -171,12 +170,12 @@ export default function StudentIdCardInteractive({
           </div>
         </div>
 
-        {/* Bottom Smart Card Strip */}
+        {/* Bottom Verified ID Strip */}
         <div className="relative mt-5 sm:mt-6 pt-3.5 border-t border-white/15 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-[11px] text-blue-200">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span>🪪 Smart Card:</span>
+            <span>🎓 Official Pass:</span>
             <span className="font-mono font-bold text-white bg-white/10 px-2 py-0.5 rounded-md break-all">
-              <DecryptedText text={student.rfidCardId || "GATE-PASS REGISTERED"} />
+              <DecryptedText text={student.studentCode} />
             </span>
           </div>
           <div className="font-mono text-[10px] text-blue-300 tracking-wider sm:text-right">

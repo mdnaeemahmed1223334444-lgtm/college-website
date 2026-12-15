@@ -40,10 +40,8 @@ export interface StudentProfileData {
   guardian_phone?: string | null;
   guardian_relation?: string | null;
   photo_url?: string | null;
-  rfid_card_id?: string | null;
   academic_session?: string | null;
   admission_date?: string | null;
-  registration_number?: string | null;
   previous_institution?: string | null;
 }
 
@@ -392,16 +390,14 @@ export default function StudentProfileClient({
   const academicCard = (delayMs = 80) => (
     <ProfileCard title="Academic Information" icon="🎓" delayMs={delayMs}>
       <dl>
-        <InfoRow label="Student ID" value={student.student_code} mono onCopy={handleCopy} />
+        <InfoRow label="Student ID Code" value={student.student_code} mono onCopy={handleCopy} />
         <InfoRow label="Batch" value={student.batch_name} />
         <InfoRow label="Group / Stream" value={groupDisplay} />
         <InfoRow label="Roll Number" value={student.roll} mono />
         <InfoRow label="Section" value={student.section} />
         <InfoRow label="Academic Session" value={student.academic_session} />
-        <InfoRow label="Registration No." value={student.registration_number} mono onCopy={handleCopy} />
         <InfoRow label="Previous Institution" value={student.previous_institution} />
         <InfoRow label="Admission Date" value={formatDateGB(student.admission_date)} />
-        <InfoRow label="Smart ID Card No." value={student.rfid_card_id} mono onCopy={handleCopy} />
       </dl>
     </ProfileCard>
   );
@@ -738,8 +734,8 @@ export default function StudentProfileClient({
                   accent: "from-emerald-50 to-teal-50 border-emerald-200/70 text-emerald-900",
                 },
                 {
-                  label: "RFID Smart Card",
-                  value: student.rfid_card_id ? "Linked" : "Pending",
+                  label: "Study Group",
+                  value: groupDisplay,
                   accent: "from-amber-50 to-yellow-50 border-amber-200/70 text-amber-900",
                 },
               ].map((stat, i) => (
