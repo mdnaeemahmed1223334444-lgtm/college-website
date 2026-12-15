@@ -92,7 +92,7 @@ export default async function ScrollExpandHero() {
             />
           </div>
           <h2 className="font-serif text-3xl sm:text-5xl md:text-6xl font-normal leading-tight text-white drop-shadow-md">
-            <TextAnimate text={heroTitle} type="calmInUp" immediate delay={0.14} />
+            <TextAnimate text={heroTitle} type="fadeIn" splitBy="word" immediate delay={0.1} duration={0.7} />
           </h2>
           <p className="text-gray-200 text-sm sm:text-base md:text-lg leading-relaxed max-w-2xl mx-auto font-sans drop-shadow-sm">
             {heroSubtitle}

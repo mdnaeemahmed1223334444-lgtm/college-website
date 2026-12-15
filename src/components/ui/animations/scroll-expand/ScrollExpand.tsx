@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import TextAnimate from "@/components/ui/text-animate";
+import { motion, useReducedMotion } from "motion/react";
 import "./ScrollExpand.css";
 
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
@@ -68,6 +68,7 @@ const ScrollExpand: React.FC<ScrollExpandProps> = ({
   const hintRef = useRef<HTMLDivElement>(null);
   const [overlayRevealed, setOverlayRevealed] = useState(false);
   const overlayRevealedRef = useRef(false);
+  const prefersReducedMotion = useReducedMotion();
 
   const propsRef = useRef({
     startWidth,
@@ -279,7 +280,14 @@ const ScrollExpand: React.FC<ScrollExpandProps> = ({
           </div>
           {title ? (
             <div ref={titleRef} className="scroll-expand__title">
-              <TextAnimate text={title} type="calmInUp" immediate delay={0.12} />
+              <motion.span
+                initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ duration: 0.9, ease: "easeOut" }}
+                className="inline-block"
+              >
+                {title}
+              </motion.span>
             </div>
           ) : null}
           {scrollHint ? (
