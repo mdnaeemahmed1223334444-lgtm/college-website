@@ -17,6 +17,21 @@ export default function ScrollController() {
     const observedSet = new Set<Element>();
     const revealedSet = new WeakSet<Element>();
     let isMutating = false;
+    let hasPendingReveals = true;
+    let scrollableHeight = Math.max(
+      0,
+      document.documentElement.scrollHeight - window.innerHeight
+    );
+    let backTopVisible: boolean | null = null;
+    let scrollRaf = 0;
+    let lastFallbackScanTime = 0;
+
+    function updateScrollableHeight() {
+      scrollableHeight = Math.max(
+        0,
+        document.documentElement.scrollHeight - window.innerHeight
+      );
+    }
 
     function revealEl(el: Element) {
       isMutating = true;
@@ -33,56 +48,127 @@ export default function ScrollController() {
       const revealElements = document.querySelectorAll(
         ".reveal:not(.show), .reveal-left:not(.show), .reveal-right:not(.show)"
       );
+      if (revealElements.length === 0) {
+        hasPendingReveals = false;
+        return;
+      }
+
+      hasPendingReveals = true;
+      const thresholdY = window.innerHeight * 1.15;
+
+      // Batch all DOM reads BEFORE any DOM writes to avoid read/write layout thrashing
+      const toReveal: Element[] = [];
+      const toObserve: Element[] = [];
+
       revealElements.forEach((el) => {
+        if (revealedSet.has(el)) {
+          toReveal.push(el);
+          return;
+        }
         const rect = el.getBoundingClientRect();
-        // Reveal immediately if previously revealed (e.g. after router.refresh() class reset)
-        // OR if the element is already in or above the viewport.
-        if (revealedSet.has(el) || rect.top <= window.innerHeight * 1.15) {
-          revealEl(el);
+        if (rect.top <= thresholdY) {
+          toReveal.push(el);
         } else if (revealObserver && !observedSet.has(el)) {
+          toObserve.push(el);
+        }
+      });
+
+      if (toReveal.length > 0) {
+        isMutating = true;
+        for (const el of toReveal) {
+          el.classList.add("show");
+          revealedSet.add(el);
+          if (observedSet.has(el)) {
+            observedSet.delete(el);
+            revealObserver?.unobserve(el);
+          }
+        }
+        isMutating = false;
+      }
+
+      if (toObserve.length > 0 && revealObserver) {
+        for (const el of toObserve) {
           observedSet.add(el);
           revealObserver.observe(el);
         }
-      });
+      }
+
+      if (toReveal.length === revealElements.length) {
+        hasPendingReveals = false;
+      }
     }
 
-    function onScroll() {
-      const scrollable = document.documentElement.scrollHeight - window.innerHeight;
-      const progress = scrollable > 0 ? (window.scrollY / scrollable) * 100 : 0;
+    function applyScrollFrame() {
+      scrollRaf = 0;
+      const scrollY = window.scrollY;
+      const ratio =
+        scrollableHeight > 0
+          ? Math.min(1, Math.max(0, scrollY / scrollableHeight))
+          : 0;
+
       if (progressBar) {
-        progressBar.style.width = progress + "%";
+        progressBar.style.transform = `scaleX(${ratio.toFixed(4)})`;
       }
 
       if (backTop) {
-        if (window.scrollY > 400) {
-          backTop.classList.add("visible");
-        } else {
-          backTop.classList.remove("visible");
+        const shouldBeVisible = scrollY > 400;
+        if (shouldBeVisible !== backTopVisible) {
+          backTopVisible = shouldBeVisible;
+          backTop.classList.toggle("visible", shouldBeVisible);
         }
       }
 
-      // Fallback check while scrolling so no refreshed element can ever stay stuck invisible
-      scanRevealElements();
+      // Throttled fallback check while scrolling so no refreshed element can ever stay stuck invisible
+      if (hasPendingReveals) {
+        const now = performance.now();
+        if (now - lastFallbackScanTime >= 220) {
+          lastFallbackScanTime = now;
+          scanRevealElements();
+        }
+      }
+    }
+
+    function onScroll() {
+      if (scrollRaf) return;
+      scrollRaf = window.requestAnimationFrame(applyScrollFrame);
+    }
+
+    function onResize() {
+      updateScrollableHeight();
+      if (hasPendingReveals) {
+        scanRevealElements();
+      }
+      onScroll();
     }
 
     // 2. Scroll Reveal: Observe on route changes, language switches, AND async router.refresh() DOM updates
     revealObserver = new IntersectionObserver(
       (entries) => {
-        entries.forEach((entry) => {
+        for (const entry of entries) {
           if (entry.isIntersecting) {
             revealEl(entry.target);
           }
-        });
+        }
       },
       { threshold: 0.05, rootMargin: "0px 0px -20px 0px" }
     );
 
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", scanRevealElements, { passive: true });
-    onScroll();
+    let docResizeObserver: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== "undefined") {
+      docResizeObserver = new ResizeObserver(updateScrollableHeight);
+      docResizeObserver.observe(document.documentElement);
+    }
 
-    const timers = [40, 250, 700, 1500].map((delay) =>
-      setTimeout(scanRevealElements, delay)
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onResize, { passive: true });
+    scanRevealElements();
+    applyScrollFrame();
+
+    const timers = [60, 300, 800, 1600].map((delay) =>
+      setTimeout(() => {
+        updateScrollableHeight();
+        scanRevealElements();
+      }, delay)
     );
 
     // Watch for newly inserted/replaced DOM nodes AND class attribute resets during router.refresh()
@@ -107,8 +193,12 @@ export default function ScrollController() {
         }
       }
       if (!needsScan) return;
+      hasPendingReveals = true;
       if (mutationDebounce) clearTimeout(mutationDebounce);
-      mutationDebounce = setTimeout(scanRevealElements, 30);
+      mutationDebounce = setTimeout(() => {
+        updateScrollableHeight();
+        scanRevealElements();
+      }, 40);
     });
     mutationObserver.observe(document.body, {
       childList: true,
@@ -137,14 +227,16 @@ export default function ScrollController() {
       }, 650);
     }
 
-    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("pointerdown", handlePointerDown, { passive: true });
 
     return () => {
+      if (scrollRaf) window.cancelAnimationFrame(scrollRaf);
       timers.forEach((t) => clearTimeout(t));
       if (mutationDebounce) clearTimeout(mutationDebounce);
       mutationObserver.disconnect();
+      docResizeObserver?.disconnect();
       window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", scanRevealElements);
+      window.removeEventListener("resize", onResize);
       observedSet.clear();
       if (revealObserver) {
         revealObserver.disconnect();

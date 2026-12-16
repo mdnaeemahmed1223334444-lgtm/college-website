@@ -53,6 +53,8 @@ export default async function AboutSection() {
             className="about-main-img"
             src={mainPhoto}
             alt={`${collegeName} Campus`}
+            loading="lazy"
+            decoding="async"
           />
 
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -60,6 +62,8 @@ export default async function AboutSection() {
             className="about-small-img"
             src={secondaryPhoto}
             alt="Students collaborating"
+            loading="lazy"
+            decoding="async"
           />
 
           <div className="about-badge">

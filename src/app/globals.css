@@ -167,11 +167,13 @@ select:focus {
   top: 0;
   left: 0;
   height: 3px;
-  width: 0%;
+  width: 100%;
   background: var(--gold);
   z-index: 9999;
   pointer-events: none;
-  transition: width 0.1s ease-out;
+  transform-origin: left center;
+  transform: scaleX(0);
+  will-change: transform;
 }
 
 /* ─── TOP BAR ─── */
@@ -190,7 +192,6 @@ select:focus {
    CSS Backdrop Root that breaks backdrop-filter on nested dropdown menus when scrolled. */
 header.site-header {
   --topbar-height: 39px;
-  --lg-depth: 0;
   --lg-caustic-x: 50%;
   --lg-tint-r: 16;
   --lg-tint-g: 31;
@@ -226,6 +227,8 @@ header.site-header.site-header--inner.scrolled {
   z-index: 0;
   pointer-events: none;
   overflow: hidden;
+  contain: layout style paint;
+  transform: translateZ(0);
   backdrop-filter: blur(22px) saturate(200%) brightness(1.05);
   -webkit-backdrop-filter: blur(22px) saturate(200%) brightness(1.05);
   background-color: rgba(var(--lg-tint-r, 16), var(--lg-tint-g, 31), var(--lg-tint-b, 50), 0.36);
@@ -1057,6 +1060,7 @@ header.site-header[data-glass-tone="gold"] .site-header__mobile-login:hover {
   background: var(--gold);
   padding: 27px 0;
   color: var(--navy);
+  contain: layout style;
 }
 
 .intro-grid {
@@ -1189,6 +1193,7 @@ header.site-header[data-glass-tone="gold"] .site-header__mobile-login:hover {
 .academics {
   background: var(--navy);
   color: white;
+  contain: layout style;
 }
 
 .academics .section-title {
@@ -1288,6 +1293,7 @@ header.site-header[data-glass-tone="gold"] .site-header__mobile-login:hover {
 .stats {
   background: var(--gold);
   padding: 65px 0;
+  contain: layout style;
 }
 
 .stats-grid {
@@ -1424,6 +1430,7 @@ header.site-header[data-glass-tone="gold"] .site-header__mobile-login:hover {
 /* ─── CAMPUS / GALLERY ─── */
 .campus {
   background: #eeece5;
+  contain: layout style;
 }
 
 .campus-grid {
@@ -1548,7 +1555,8 @@ header.site-header[data-glass-tone="gold"] .site-header__mobile-login:hover {
   letter-spacing: 3px;
   font-weight: 800;
   opacity: 0;
-  transition: .4s ease;
+  visibility: hidden;
+  transition: opacity .4s ease, transform .4s ease, visibility .4s ease;
   pointer-events: none;
   background: rgba(16,31,50,0.65);
   backdrop-filter: blur(8px);
@@ -1559,6 +1567,7 @@ header.site-header[data-glass-tone="gold"] .site-header__mobile-login:hover {
 .gallery-item:hover::before,
 .campus-feature:hover::before {
   opacity: 1;
+  visibility: visible;
   transform: translate(-50%, -50%);
 }
 
@@ -1569,6 +1578,7 @@ header.site-header[data-glass-tone="gold"] .site-header__mobile-login:hover {
   position: relative;
   background-size: cover;
   background-position: center;
+  contain: layout style;
 }
 
 .cta-overlay {
@@ -1600,6 +1610,7 @@ footer.site-footer {
   background: #0a1727;
   color: white;
   padding: 80px 0 25px;
+  contain: layout style;
 }
 
 .footer-grid {
@@ -1663,8 +1674,8 @@ footer.site-footer {
   cursor: pointer;
   opacity: 0;
   visibility: hidden;
-  transform: translateY(15px);
-  transition: all .3s ease;
+  transform: translate3d(0, 15px, 0);
+  transition: opacity .3s ease, transform .3s ease, visibility .3s ease, background-color .3s ease, color .3s ease;
   z-index: 35;
   display: flex;
   align-items: center;
@@ -1675,13 +1686,13 @@ footer.site-footer {
 .back-top.visible {
   opacity: 1;
   visibility: visible;
-  transform: translateY(0);
+  transform: translate3d(0, 0, 0);
 }
 
 .back-top:hover {
   background: var(--navy);
   color: white;
-  transform: translateY(-5px);
+  transform: translate3d(0, -5px, 0);
 }
 
 /* ─── TOUCH RIPPLE ─── */
@@ -1710,19 +1721,18 @@ footer.site-footer {
 .reveal-right {
   opacity: 0;
   transition: opacity .85s ease, transform .85s cubic-bezier(.2,.7,.2,1);
-  will-change: opacity, transform;
 }
 
 .reveal {
-  transform: translateY(40px);
+  transform: translate3d(0, 40px, 0);
 }
 
 .reveal-left {
-  transform: translateX(-45px);
+  transform: translate3d(-45px, 0, 0);
 }
 
 .reveal-right {
-  transform: translateX(45px);
+  transform: translate3d(45px, 0, 0);
 }
 
 .reveal.show,
@@ -1732,7 +1742,7 @@ footer.site-footer {
 .reveal-right.show,
 .reveal-right.active {
   opacity: 1;
-  transform: translate(0, 0);
+  transform: translate3d(0, 0, 0);
 }
 
 .reveal-delay-1 { transition-delay: .1s; }
@@ -1903,6 +1913,11 @@ footer.site-footer {
   .campus-feature:hover {
     transform: none;
   }
+
+  .gallery-item::before,
+  .campus-feature::before {
+    display: none;
+  }
 }
 
 /* ─── REDUCED MOTION ACCESSIBILITY ─── */
@@ -2035,12 +2050,10 @@ footer.site-footer {
 
 .profile-fade-up {
   animation: profileFadeUp 0.52s cubic-bezier(0.22, 1, 0.36, 1) both;
-  will-change: transform, opacity;
 }
 
 .profile-panel-switch {
   animation: profilePanelSwitch 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
-  will-change: transform, opacity;
 }
 
 .profile-orb-float {
@@ -2310,7 +2323,6 @@ input.admin-dark-input:focus {
 .rb-blur-word {
   display: inline-block;
   animation: rbBlurWordIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
-  will-change: transform, opacity, filter;
 }
 
 .rb-star-border-beam {

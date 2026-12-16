@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import "./ScrollExpand.css";
 
@@ -66,9 +66,17 @@ const ScrollExpand: React.FC<ScrollExpandProps> = ({
   const overlayRef = useRef<HTMLDivElement>(null);
   const scrimRef = useRef<HTMLDivElement>(null);
   const hintRef = useRef<HTMLDivElement>(null);
-  const [overlayRevealed, setOverlayRevealed] = useState(false);
-  const overlayRevealedRef = useRef(false);
+  const isMobileRef = useRef(false);
   const prefersReducedMotion = useReducedMotion();
+
+  const lastStateRef = useRef({
+    p: -1,
+    titleOut: -1,
+    hintGone: -1,
+    overlayIn: -1,
+    scrimOp: -1,
+    fullyExpanded: false,
+  });
 
   const propsRef = useRef({
     startWidth,
@@ -98,49 +106,73 @@ const ScrollExpand: React.FC<ScrollExpandProps> = ({
     enabled,
   };
 
-  const applyProgress = useCallback((p: number) => {
+  const applyProgress = useCallback((p: number, force = false) => {
     const frame = frameRef.current;
     const media = mediaRef.current;
     if (!frame || !media) return;
-    const c = propsRef.current;
+    const last = lastStateRef.current;
+    if (!force && p === last.p) return;
+    last.p = p;
 
+    const c = propsRef.current;
     const e = smoothstep(0, 1, p);
 
-    // Adapt initial frame width/height responsively on narrow mobile viewports
-    const isMobile = typeof window !== "undefined" && window.innerWidth < 640;
+    // Adapt initial frame width/height responsively on narrow mobile viewports (cached on resize)
+    const isMobile = isMobileRef.current;
     const baseW = isMobile ? Math.max(c.startWidth, 84) : c.startWidth;
     const baseH = isMobile ? Math.max(c.startHeight, 52) : c.startHeight;
 
-    const w = baseW + (100 - baseW) * e;
-    const h = baseH + (100 - baseH) * e;
-    const ix = Math.max(0, (100 - w) / 2);
-    const iy = Math.max(0, (100 - h) / 2);
-    const r = c.startRadius + (c.endRadius - c.startRadius) * e;
-    frame.style.clipPath = `inset(${iy}% ${ix}% ${iy}% ${ix}% round ${r}px)`;
+    const isExpanded = e >= 0.999 && c.endRadius === 0;
+    if (isExpanded) {
+      if (!last.fullyExpanded || force) {
+        frame.style.clipPath = "none";
+        last.fullyExpanded = true;
+      }
+    } else {
+      const w = baseW + (100 - baseW) * e;
+      const h = baseH + (100 - baseH) * e;
+      const ix = Math.max(0, (100 - w) / 2);
+      const iy = Math.max(0, (100 - h) / 2);
+      const r = c.startRadius + (c.endRadius - c.startRadius) * e;
+      frame.style.clipPath = `inset(${iy.toFixed(2)}% ${ix.toFixed(2)}% ${iy.toFixed(2)}% ${ix.toFixed(2)}% round ${r.toFixed(1)}px)`;
+      last.fullyExpanded = false;
+    }
 
-    media.style.transform = `scale(${c.mediaZoom + (1 - c.mediaZoom) * e})`;
+    const scale = c.mediaZoom + (1 - c.mediaZoom) * e;
+    media.style.transform = `scale3d(${scale.toFixed(4)}, ${scale.toFixed(4)}, 1)`;
 
-    if (scrimRef.current) scrimRef.current.style.opacity = `${c.overlayScrim * e}`;
+    if (scrimRef.current) {
+      const scrimOp = Number((c.overlayScrim * e).toFixed(3));
+      if (force || scrimOp !== last.scrimOp) {
+        scrimRef.current.style.opacity = `${scrimOp}`;
+        last.scrimOp = scrimOp;
+      }
+    }
 
     if (titleRef.current) {
       const out = smoothstep(0.4, 0.88, p);
-      titleRef.current.style.opacity = `${1 - out}`;
-      titleRef.current.style.transform = `translate3d(0, ${-28 * out}px, 0) scale(${1 + 0.06 * out})`;
+      if (force || out !== last.titleOut) {
+        titleRef.current.style.opacity = `${(1 - out).toFixed(3)}`;
+        titleRef.current.style.transform = `translate3d(0, ${(-28 * out).toFixed(1)}px, 0) scale(${(1 + 0.06 * out).toFixed(4)})`;
+        last.titleOut = out;
+      }
     }
 
     if (hintRef.current) {
       const gone = smoothstep(0, 0.12, p);
-      hintRef.current.style.opacity = `${1 - gone}`;
-      hintRef.current.style.transform = `translate3d(0, ${8 * gone}px, 0)`;
+      if (force || gone !== last.hintGone) {
+        hintRef.current.style.opacity = `${(1 - gone).toFixed(3)}`;
+        hintRef.current.style.transform = `translate3d(0, ${(8 * gone).toFixed(1)}px, 0)`;
+        last.hintGone = gone;
+      }
     }
 
     if (overlayRef.current) {
       const inn = smoothstep(0.68, 1, p);
-      overlayRef.current.style.opacity = `${inn}`;
-      overlayRef.current.style.transform = `translate3d(0, ${18 * (1 - inn)}px, 0)`;
-      if (inn > 0.05 && !overlayRevealedRef.current) {
-        overlayRevealedRef.current = true;
-        setOverlayRevealed(true);
+      if (force || inn !== last.overlayIn) {
+        overlayRef.current.style.opacity = `${inn.toFixed(3)}`;
+        overlayRef.current.style.transform = `translate3d(0, ${(18 * (1 - inn)).toFixed(1)}px, 0)`;
+        last.overlayIn = inn;
       }
     }
   }, []);
@@ -151,56 +183,103 @@ const ScrollExpand: React.FC<ScrollExpandProps> = ({
     const stage = stageRef.current;
     if (!root || !track || !stage) return;
 
-    const reduceMotion = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reduceMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const isCoarsePointer =
+      typeof window !== "undefined" &&
+      window.matchMedia("(pointer: coarse)").matches;
 
     let raf = 0;
     let current = 0;
     let target = 0;
     let stageH = 0;
+    let lastMeasuredW = 0;
+    let trackDocTop = 0;
     let running = false;
+    let lastTickTime = 0;
 
-    const measure = () => {
+    const measure = (forceHeight = false) => {
       const c = propsRef.current;
-      stageH = c.useWindowScroll ? window.innerHeight : root.clientHeight;
-      if (stageH <= 0) return;
-      stage.style.height = `${stageH}px`;
-      track.style.height = `${stageH * (1 + Math.max(0, c.scrollDistance) + Math.max(0, c.holdDistance))}px`;
+      const winW = window.innerWidth;
+      const nextH = c.useWindowScroll ? window.innerHeight : root.clientHeight;
+      if (nextH <= 0) return;
 
-      const w = root.clientWidth || stageH;
-      stage.style.setProperty("--se-title-size", `${clamp(w * 0.075, 20, 84)}px`);
+      isMobileRef.current = winW < 640;
+
+      // On mobile, browser address-bar collapse/expand fires vertical-only resize events
+      // (same width, <180px height delta). Locking track height avoids mid-scroll document
+      // reflows and scroll position jumps while CSS 100dvh keeps the sticky stage full-bleed.
+      const widthChanged = winW !== lastMeasuredW;
+      const majorHeightChange = stageH === 0 || Math.abs(nextH - stageH) >= 180;
+
+      if (forceHeight || widthChanged || majorHeightChange || !c.useWindowScroll) {
+        lastMeasuredW = winW;
+        stageH = nextH;
+        if (!c.useWindowScroll) {
+          stage.style.height = `${stageH}px`;
+        }
+        track.style.height = `${Math.round(stageH * (1 + Math.max(0, c.scrollDistance) + Math.max(0, c.holdDistance)))}px`;
+
+        const w = root.clientWidth || stageH;
+        stage.style.setProperty("--se-title-size", `${clamp(w * 0.075, 20, 84)}px`);
+      }
+
+      if (c.useWindowScroll) {
+        trackDocTop = track.getBoundingClientRect().top + window.scrollY;
+      }
     };
 
     const readProgress = () => {
       const c = propsRef.current;
       if (!c.enabled) return 1;
       const span = stageH * Math.max(0.01, c.scrollDistance);
+      if (span <= 0) return 0;
       if (c.useWindowScroll) {
-        const top = track.getBoundingClientRect().top;
+        const top = trackDocTop - window.scrollY;
         return clamp(-top / span, 0, 1);
       }
       return clamp(root.scrollTop / span, 0, 1);
     };
 
-    const tick = () => {
+    const tick = (now: number) => {
       const c = propsRef.current;
-      const k = c.smoothing <= 0 ? 1 : 1 - Math.exp(-1 / (60 * c.smoothing));
+      const dt = lastTickTime > 0 ? clamp((now - lastTickTime) / 1000, 0.001, 0.05) : 1 / 60;
+      lastTickTime = now;
+
+      // Keep responsive direct tracking on touchscreens while preserving smooth glide
+      const effSmooth = isCoarsePointer ? Math.min(c.smoothing, 0.035) : c.smoothing;
+      const k = effSmooth <= 0 ? 1 : 1 - Math.exp(-dt / effSmooth);
       current += (target - current) * k;
-      if (Math.abs(target - current) < 0.0004) {
+
+      if (Math.abs(target - current) < 0.0005) {
         current = target;
         running = false;
       }
+
       applyProgress(current);
-      raf = running ? requestAnimationFrame(tick) : 0;
+      if (running) {
+        raf = requestAnimationFrame(tick);
+      } else {
+        raf = 0;
+        lastTickTime = 0;
+      }
     };
 
     const kick = () => {
       if (running) return;
       running = true;
+      lastTickTime = performance.now();
       if (!raf) raf = requestAnimationFrame(tick);
     };
 
     const onScroll = () => {
-      target = readProgress();
+      const nextTarget = readProgress();
+      // Skip all work once scrolled completely past the hero or pinned at rest
+      if (nextTarget === target && !running && nextTarget === current) {
+        return;
+      }
+      target = nextTarget;
       if (propsRef.current.smoothing <= 0 || reduceMotion) {
         current = target;
         applyProgress(current);
@@ -210,21 +289,29 @@ const ScrollExpand: React.FC<ScrollExpandProps> = ({
     };
 
     const onResize = () => {
-      measure();
+      measure(false);
       target = readProgress();
       current = target;
-      applyProgress(current);
+      applyProgress(current, true);
     };
 
-    measure();
+    measure(true);
     target = readProgress();
     current = target;
-    applyProgress(current);
+    applyProgress(current, true);
 
     const scroller = useWindowScroll ? window : root;
     scroller.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onResize);
-    const ro = new ResizeObserver(onResize);
+    window.addEventListener("resize", onResize, { passive: true });
+
+    let prevObservedWidth = root.clientWidth;
+    const ro = new ResizeObserver(() => {
+      const nextWidth = root.clientWidth;
+      if (nextWidth !== prevObservedWidth) {
+        prevObservedWidth = nextWidth;
+        onResize();
+      }
+    });
     ro.observe(root);
 
     return () => {
@@ -255,13 +342,15 @@ const ScrollExpand: React.FC<ScrollExpandProps> = ({
         src={src}
         alt={alt}
         draggable={false}
+        decoding="async"
+        fetchPriority="high"
       />
     );
 
   return (
     <div
       ref={rootRef}
-      className={`scroll-expand ${useWindowScroll ? "" : "scroll-expand--scroller"} ${className}`.trim()}
+      className={`scroll-expand ${useWindowScroll ? "scroll-expand--window" : "scroll-expand--scroller"} ${className}`.trim()}
       style={style}
       {...rest}
     >
@@ -272,9 +361,7 @@ const ScrollExpand: React.FC<ScrollExpandProps> = ({
             <div ref={scrimRef} className="scroll-expand__scrim" />
             {children ? (
               <div ref={overlayRef} className="scroll-expand__overlay">
-                <div key={overlayRevealed ? "revealed" : "waiting"} className="w-full">
-                  {children}
-                </div>
+                <div className="w-full">{children}</div>
               </div>
             ) : null}
           </div>

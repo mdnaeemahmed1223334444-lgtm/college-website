@@ -316,7 +316,7 @@ export default function TextAnimate({
             >
               <motion.span
                 variants={child}
-                className="inline-block will-change-transform"
+                className="inline-block"
               >
                 {word}
               </motion.span>
@@ -334,7 +334,7 @@ export default function TextAnimate({
                 <motion.span
                   key={`${wIdx}-${cIdx}`}
                   variants={child}
-                  className="inline-block will-change-transform"
+                  className="inline-block"
                 >
                   {char}
                 </motion.span>

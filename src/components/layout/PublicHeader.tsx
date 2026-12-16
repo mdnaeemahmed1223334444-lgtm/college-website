@@ -101,7 +101,8 @@ interface SampleResult {
 function sampleColorAtPoint(
   x: number,
   y: number,
-  headerEl: HTMLElement
+  headerEl: HTMLElement,
+  styleCache?: Map<Element, CSSStyleDeclaration>
 ): SampleResult {
   if (typeof document.elementsFromPoint !== "function") {
     return { r: 16, g: 31, b: 50, hitPageContent: false };
@@ -123,7 +124,18 @@ function sampleColorAtPoint(
       hitPageContent = true;
     }
 
-    const style = window.getComputedStyle(el);
+    if (el.matches(".gallery-item, .campus-feature")) {
+      // Gallery cards use background: #000 purely as an unseen fallback behind object-cover photos;
+      // skip it so scrolling across bright daytime photo grids doesn't strobe dark/light between rows.
+      continue;
+    }
+
+    let style = styleCache?.get(el);
+    if (!style) {
+      style = window.getComputedStyle(el);
+      styleCache?.set(el, style);
+    }
+
     if (style.visibility === "hidden") continue;
     const opacity = parseFloat(style.opacity);
     if (Number.isNaN(opacity) || opacity < 0.05) continue;
@@ -147,12 +159,6 @@ function sampleColorAtPoint(
       accB += 148 * a * rem;
       rem *= 1 - a;
       if (rem <= 0.04) break;
-      continue;
-    }
-
-    if (el.matches(".gallery-item, .campus-feature")) {
-      // Gallery cards use background: #000 purely as an unseen fallback behind object-cover photos;
-      // skip it so scrolling across bright daytime photo grids doesn't strobe dark/light between rows.
       continue;
     }
 
@@ -214,6 +220,7 @@ export default function PublicHeader({
   const topbarRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
+  const glassRef = useRef<HTMLDivElement>(null);
 
   const currentToneRef = useRef<GlassTone>(isHome ? "dark" : "light");
   const currentScrolledRef = useRef<boolean>(false);
@@ -221,6 +228,19 @@ export default function PublicHeader({
   const pointerXRef = useRef<number>(50);
   const rafIdRef = useRef<number>(0);
   const lerpRafRef = useRef<number>(0);
+  const lerpLastTimeRef = useRef<number>(0);
+  const lastSampleTimeRef = useRef<number>(0);
+  const settleTimerRef = useRef<number>(0);
+  const cachedTopbarHRef = useRef<number>(39);
+  const cachedBarHRef = useRef<number>(64);
+  const lastWrittenTopbarHRef = useRef<number>(39);
+  const reducedMotionRef = useRef<boolean>(false);
+  const lastWrittenStyleRef = useRef<{ r: number; g: number; b: number; caustic: string }>({
+    r: -1,
+    g: -1,
+    b: -1,
+    caustic: "",
+  });
 
   const defaultRgb = isHome ? { r: 16, g: 31, b: 50 } : { r: 247, g: 245, b: 239 };
   const targetTintRef = useRef(defaultRgb);
@@ -261,6 +281,9 @@ export default function PublicHeader({
       headerRef.current.style.setProperty("--lg-tint-r", `${initRgb.r}`);
       headerRef.current.style.setProperty("--lg-tint-g", `${initRgb.g}`);
       headerRef.current.style.setProperty("--lg-tint-b", `${initRgb.b}`);
+      lastWrittenStyleRef.current.r = initRgb.r;
+      lastWrittenStyleRef.current.g = initRgb.g;
+      lastWrittenStyleRef.current.b = initRgb.b;
     }
   }, [pathname, isHome, blurHeaderFocus]);
 
@@ -287,19 +310,35 @@ export default function PublicHeader({
     const headerEl = headerRef.current;
     if (!headerEl) return;
     const d = displayTintRef.current;
-    headerEl.style.setProperty("--lg-tint-r", `${Math.round(d.r)}`);
-    headerEl.style.setProperty("--lg-tint-g", `${Math.round(d.g)}`);
-    headerEl.style.setProperty("--lg-tint-b", `${Math.round(d.b)}`);
-    headerEl.style.setProperty("--lg-caustic-x", `${displayCausticRef.current.toFixed(1)}%`);
+    const rr = Math.round(d.r);
+    const rg = Math.round(d.g);
+    const rb = Math.round(d.b);
+    const last = lastWrittenStyleRef.current;
+
+    if (rr !== last.r || rg !== last.g || rb !== last.b) {
+      headerEl.style.setProperty("--lg-tint-r", `${rr}`);
+      headerEl.style.setProperty("--lg-tint-g", `${rg}`);
+      headerEl.style.setProperty("--lg-tint-b", `${rb}`);
+      last.r = rr;
+      last.g = rg;
+      last.b = rb;
+    }
+
+    // Scope --lg-caustic-x strictly to .site-header__glass so updating the sheen
+    // never invalidates styles on nav links, dropdowns, or brand children.
+    const glassEl = glassRef.current;
+    if (glassEl) {
+      const causticStr = `${(Math.round(displayCausticRef.current * 2) / 2).toFixed(1)}%`;
+      if (causticStr !== last.caustic) {
+        glassEl.style.setProperty("--lg-caustic-x", causticStr);
+        last.caustic = causticStr;
+      }
+    }
   }, []);
 
   const kickFluidLerp = useCallback(
     (immediate = false) => {
-      const reducedMotion =
-        typeof window !== "undefined" &&
-        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-      if (immediate || reducedMotion) {
+      if (immediate || reducedMotionRef.current) {
         if (lerpRafRef.current) {
           window.cancelAnimationFrame(lerpRafRef.current);
           lerpRafRef.current = 0;
@@ -311,22 +350,28 @@ export default function PublicHeader({
       }
 
       if (lerpRafRef.current) return;
+      lerpLastTimeRef.current = performance.now();
 
-      const step = () => {
+      const step = (now: number) => {
         const cur = displayTintRef.current;
         const tgt = targetTintRef.current;
-        const alpha = 0.24;
+        const dt = Math.min(50, Math.max(1, now - lerpLastTimeRef.current));
+        lerpLastTimeRef.current = now;
+        const factor = dt / 16.667;
+        const alphaTint = 1 - Math.pow(1 - 0.24, factor);
+        const alphaCaustic = 1 - Math.pow(1 - 0.22, factor);
 
-        cur.r += (tgt.r - cur.r) * alpha;
-        cur.g += (tgt.g - cur.g) * alpha;
-        cur.b += (tgt.b - cur.b) * alpha;
-        displayCausticRef.current += (targetCausticRef.current - displayCausticRef.current) * 0.22;
+        cur.r += (tgt.r - cur.r) * alphaTint;
+        cur.g += (tgt.g - cur.g) * alphaTint;
+        cur.b += (tgt.b - cur.b) * alphaTint;
+        displayCausticRef.current +=
+          (targetCausticRef.current - displayCausticRef.current) * alphaCaustic;
 
         const done =
           Math.abs(tgt.r - cur.r) < 0.6 &&
           Math.abs(tgt.g - cur.g) < 0.6 &&
           Math.abs(tgt.b - cur.b) < 0.6 &&
-          Math.abs(targetCausticRef.current - displayCausticRef.current) < 0.2;
+          Math.abs(targetCausticRef.current - displayCausticRef.current) < 0.35;
 
         if (done) {
           cur.r = tgt.r;
@@ -347,68 +392,104 @@ export default function PublicHeader({
     [flushTintToDom]
   );
 
+  const measureHeaderDims = useCallback(() => {
+    const headerEl = headerRef.current;
+    const topbarH = topbarRef.current?.offsetHeight || 39;
+    const barH = barRef.current?.offsetHeight || 64;
+    cachedTopbarHRef.current = topbarH;
+    cachedBarHRef.current = barH;
+    const roundedTopbarH = Math.round(topbarH);
+    if (headerEl && roundedTopbarH !== lastWrittenTopbarHRef.current) {
+      headerEl.style.setProperty("--topbar-height", `${roundedTopbarH}px`);
+      lastWrittenTopbarHRef.current = roundedTopbarH;
+    }
+  }, []);
+
   const applyLiquidGlassMetrics = useCallback(
-    (immediate = false) => {
+    (immediate = false, forceSample = false) => {
       const headerEl = headerRef.current;
-      const barEl = barRef.current;
-      if (!headerEl || !barEl) return;
+      if (!headerEl) return;
 
-      const topbarRect = topbarRef.current?.getBoundingClientRect();
-      const topbarH = topbarRect && topbarRect.height > 0 ? topbarRect.height : 39;
-      const topbarBottom = topbarRect ? Math.max(0, topbarRect.bottom) : 0;
-      headerEl.style.setProperty("--topbar-height", `${Math.round(topbarH)}px`);
-
+      const topbarH = cachedTopbarHRef.current || 39;
+      const barH = cachedBarHRef.current || 64;
       const scrollY = window.scrollY || 0;
+      const topbarBottom = Math.max(0, topbarH - scrollY);
       const nextScrolled = isHome ? scrollY >= Math.max(1, topbarH - 1) : scrollY > 8;
+      const scrolledChanged = nextScrolled !== currentScrolledRef.current;
 
       // Apply DOM positioning class immediately in the same frame so fast scrolls never lag or sample behind .topbar
-      if (nextScrolled !== currentScrolledRef.current) {
+      if (scrolledChanged) {
         currentScrolledRef.current = nextScrolled;
         headerEl.classList.toggle("scrolled", nextScrolled);
         headerEl.dataset.scrolled = nextScrolled ? "true" : "false";
         setIsScrolled(nextScrolled);
       }
 
-      const depth = Math.min(1, scrollY / 160);
       const scrollCaustic = 50 + Math.sin(scrollY * 0.0045) * 34;
       const causticX = pointerActiveRef.current
         ? scrollCaustic * 0.3 + pointerXRef.current * 0.7
         : scrollCaustic;
-
-      headerEl.style.setProperty("--lg-depth", depth.toFixed(3));
       targetCausticRef.current = causticX;
 
-      const barRect = barEl.getBoundingClientRect();
-      if (barRect.height <= 0 || window.innerWidth <= 0) return;
+      const now = performance.now();
+      const shouldSampleNow =
+        immediate ||
+        forceSample ||
+        scrolledChanged ||
+        scrollY <= 2 ||
+        now - lastSampleTimeRef.current >= 95;
 
-      // Compute target vertical center using post-transition header position so instant jumps to scrollY = 0
-      // NEVER accidentally sample inside .topbar (where only cream <body> sits underneath).
+      if (!shouldSampleNow) {
+        kickFluidLerp(false);
+        if (settleTimerRef.current) {
+          window.clearTimeout(settleTimerRef.current);
+        }
+        settleTimerRef.current = window.setTimeout(() => {
+          settleTimerRef.current = 0;
+          applyLiquidGlassMetrics(false, true);
+        }, 110);
+        return;
+      }
+
+      if (settleTimerRef.current) {
+        window.clearTimeout(settleTimerRef.current);
+        settleTimerRef.current = 0;
+      }
+      lastSampleTimeRef.current = now;
+
+      const viewportW = window.innerWidth;
+      const viewportH = window.innerHeight;
+      if (barH <= 0 || viewportW <= 0) return;
+
+      // Compute target vertical center without forcing a synchronous getBoundingClientRect() reflow
       const expectedHeaderTop = isHome
         ? nextScrolled
           ? 0
-          : Math.max(topbarBottom, Math.max(0, topbarH - scrollY))
-        : Math.max(topbarBottom, barRect.top);
+          : topbarBottom
+        : topbarBottom;
 
       const sampleBandY = Math.max(
         topbarBottom + 4,
-        Math.min(window.innerHeight - 4, expectedHeaderTop + barRect.height * 0.5)
+        Math.min(viewportH - 4, expectedHeaderTop + barH * 0.5)
       );
 
-      const contentWidth = Math.min(window.innerWidth, 1280);
-      const leftEdge = (window.innerWidth - contentWidth) / 2;
-      const sampleFractions = [0.12, 0.31, 0.5, 0.69, 0.88];
+      const contentWidth = Math.min(viewportW, 1280);
+      const leftEdge = (viewportW - contentWidth) / 2;
+      const sampleFractions =
+        viewportW < 768 ? [0.2, 0.5, 0.8] : [0.12, 0.31, 0.5, 0.69, 0.88];
 
       const sampleRow = (yCoord: number) => {
         let sumR = 0;
         let sumG = 0;
         let sumB = 0;
         let contentHits = 0;
+        const styleCache = new Map<Element, CSSStyleDeclaration>();
         for (const frac of sampleFractions) {
           const sampleX = Math.max(
             2,
-            Math.min(window.innerWidth - 2, leftEdge + contentWidth * frac)
+            Math.min(viewportW - 2, leftEdge + contentWidth * frac)
           );
-          const sampled = sampleColorAtPoint(sampleX, yCoord, headerEl);
+          const sampled = sampleColorAtPoint(sampleX, yCoord, headerEl, styleCache);
           sumR += sampled.r;
           sumG += sampled.g;
           sumB += sampled.b;
@@ -427,9 +508,10 @@ export default function PublicHeader({
       // On inner pages at scrollY ≈ 0 (sticky header resting above <main>), peek right below the bar
       // so full-bleed dark pages (e.g. /showcase) get matching dark glass immediately at the top.
       if (!isHome && result.contentHits === 0) {
-        const peekY = Math.min(window.innerHeight - 4, expectedHeaderTop + barRect.height + 14);
+        const peekY = Math.min(viewportH - 4, expectedHeaderTop + barH + 14);
         const peeked = sampleRow(peekY);
-        if (peeked.contentHits >= 3) {
+        const minPeekHits = Math.ceil(sampleFractions.length * 0.6);
+        if (peeked.contentHits >= minPeekHits) {
           result = peeked;
         }
       }
@@ -447,32 +529,61 @@ export default function PublicHeader({
   );
 
   useEffect(() => {
+    const mq =
+      typeof window !== "undefined" && typeof window.matchMedia === "function"
+        ? window.matchMedia("(prefers-reduced-motion: reduce)")
+        : null;
+    reducedMotionRef.current = Boolean(mq?.matches);
+    const onMqChange = (e: MediaQueryListEvent) => {
+      reducedMotionRef.current = e.matches;
+    };
+    mq?.addEventListener?.("change", onMqChange);
+
     const scheduleSync = () => {
       if (rafIdRef.current) return;
       rafIdRef.current = window.requestAnimationFrame(() => {
         rafIdRef.current = 0;
-        applyLiquidGlassMetrics(false);
+        applyLiquidGlassMetrics(false, false);
       });
     };
 
-    applyLiquidGlassMetrics(true);
-    const initialRaf = window.requestAnimationFrame(() => applyLiquidGlassMetrics(true));
-    const timers = [80, 260, 600].map((delay) =>
-      window.setTimeout(() => applyLiquidGlassMetrics(false), delay)
+    const handleResize = () => {
+      measureHeaderDims();
+      if (rafIdRef.current) return;
+      rafIdRef.current = window.requestAnimationFrame(() => {
+        rafIdRef.current = 0;
+        applyLiquidGlassMetrics(false, true);
+      });
+    };
+
+    measureHeaderDims();
+    applyLiquidGlassMetrics(true, true);
+    const initialRaf = window.requestAnimationFrame(() => {
+      measureHeaderDims();
+      applyLiquidGlassMetrics(true, true);
+    });
+    const timers = [100, 320, 700].map((delay) =>
+      window.setTimeout(() => {
+        measureHeaderDims();
+        applyLiquidGlassMetrics(false, true);
+      }, delay)
     );
 
-    let topbarObserver: ResizeObserver | null = null;
-    if (typeof ResizeObserver !== "undefined" && topbarRef.current) {
-      topbarObserver = new ResizeObserver(() => {
+    let dimsObserver: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== "undefined") {
+      dimsObserver = new ResizeObserver(() => {
+        measureHeaderDims();
         scheduleSync();
       });
-      topbarObserver.observe(topbarRef.current);
+      if (topbarRef.current) dimsObserver.observe(topbarRef.current);
+      if (barRef.current) dimsObserver.observe(barRef.current);
     }
 
     window.addEventListener("scroll", scheduleSync, { passive: true });
-    window.addEventListener("resize", scheduleSync, { passive: true });
+    window.addEventListener("resize", handleResize, { passive: true });
 
     return () => {
+      mq?.removeEventListener?.("change", onMqChange);
       window.cancelAnimationFrame(initialRaf);
       if (rafIdRef.current) {
         window.cancelAnimationFrame(rafIdRef.current);
@@ -482,12 +593,16 @@ export default function PublicHeader({
         window.cancelAnimationFrame(lerpRafRef.current);
         lerpRafRef.current = 0;
       }
+      if (settleTimerRef.current) {
+        window.clearTimeout(settleTimerRef.current);
+        settleTimerRef.current = 0;
+      }
       timers.forEach((t) => window.clearTimeout(t));
-      topbarObserver?.disconnect();
+      dimsObserver?.disconnect();
       window.removeEventListener("scroll", scheduleSync);
-      window.removeEventListener("resize", scheduleSync);
+      window.removeEventListener("resize", handleResize);
     };
-  }, [applyLiquidGlassMetrics, pathname, locale]);
+  }, [applyLiquidGlassMetrics, measureHeaderDims, pathname, locale]);
 
   const handleHeaderPointerMove = (e: React.PointerEvent<HTMLElement>) => {
     if (e.pointerType !== "mouse") return;
@@ -559,7 +674,7 @@ export default function PublicHeader({
       >
         <div ref={barRef} className="site-header__bar">
           {/* Dedicated SIBLING Liquid Glass optical layer — never an ancestor of nav dropdowns */}
-          <div className="site-header__glass" aria-hidden="true">
+          <div ref={glassRef} className="site-header__glass" aria-hidden="true">
             <div className="site-header__caustic" />
             <div className="site-header__rim" />
           </div>
