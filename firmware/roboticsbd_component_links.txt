@@ -1,7 +1,7 @@
 ================================================================================
 COLLEGE SMART RFID GATE + SECURITY CAMERA — COMPLETE ROBOTICSBD SHOPPING LINKS
 Store: https://store.roboticsbd.com/
-All 17 Components Included (Including HLK-LD2402 Human Presence Radar)
+ESP8266 NodeMCU V3 + ESP32-CAM Dual-Board Split (All 20 Items — Bug-Fixed)
 ================================================================================
 
 --------------------------------------------------------------------------------
@@ -9,9 +9,11 @@ PART 1: CORE MODULES & SENSORS (7 ITEMS — Subtotal: ~BDT 3,025)
 --------------------------------------------------------------------------------
 
 1. ESP8266 CH340 NodeMCU WiFi Module Lua V3 (Qty: 1) — ~BDT 350
+   (Handles MF RC522 RFID + 1.3" OLED + 801S Vibration; USB RX/TX & D4 stay 100% free!)
    https://store.roboticsbd.com/development-boards/694-esp8266-ch340-nodemcu-wifi-module-lua-v3-robotics-bangladesh.html
 
 2. ESP32-CAM WiFi + Bluetooth Board with OV2640 Camera & MB Programmer Bundle (Qty: 1) — ~BDT 1,140
+   (Handles Security Photos + HLK-LD2402 Radar on clean UART0 + 5V Alarm Buzzer on GPIO14!)
    https://store.roboticsbd.com/internet-of-things-iot/4458-esp32-cam-wifi-bluetooth-development-board-with-ov2640-camera-mb-programmer-shield-robotics-bangladesh.html
    [Backup if bundle is out of stock — buy board + MB programmer separately:]
    - ESP32-CAM Board + OV2640:
@@ -32,7 +34,7 @@ PART 1: CORE MODULES & SENSORS (7 ITEMS — Subtotal: ~BDT 3,025)
    [Optional White color ~BDT 630:]
    https://store.roboticsbd.com/display/2052-13-inch-i2c-oled-display-module-4pin-white-robotics-bangladesh.html
 
-6. 801S Vibration Sensor Module (Qty: 1) — ~BDT 380
+6. 801S Vibration Sensor Module (4-Pin VCC/GND/DO/AO) (Qty: 1) — ~BDT 380
    https://store.roboticsbd.com/robotics-parts/415-801s-vibration-sensor-module-robotics-bangladesh.html
 
 7. Active Buzzer 5V (Qty: 1) — ~BDT 20
@@ -41,7 +43,7 @@ PART 1: CORE MODULES & SENSORS (7 ITEMS — Subtotal: ~BDT 3,025)
    https://store.roboticsbd.com/sensors/1738-active-speaker-buzzer-module-for-arduino-5v-robotics-bangladesh.html
 
 --------------------------------------------------------------------------------
-PART 2: SINGLE 5V POWER SUPPLY, FILTERING & WIRING (10 ITEMS — Subtotal: ~BDT 943)
+PART 2: SINGLE 5V POWER SUPPLY, PROTECTION, FILTERING & WIRING (13 ITEMS — Subtotal: ~BDT 1,012)
 --------------------------------------------------------------------------------
 
 8. 5V 3A Power Supply Adapter Charger USB Type-C (Qty: 1) — ~BDT 470
@@ -53,30 +55,46 @@ PART 2: SINGLE 5V POWER SUPPLY, FILTERING & WIRING (10 ITEMS — Subtotal: ~BDT 
    https://store.roboticsbd.com/expanders-extension-breakout-modules/3980-usb-type-c-female-socket-breakout-board-robotics-bangladesh.html
 
 10. AMS1117 5V to 3.3V Step-Down Regulator Module (Qty: 1) — ~BDT 75
-    https://store.roboticsbd.com/voltage-regulators/2732-ams1117-5v-to-33v-step-down-regulator-module-robotics-bangladesh.html
+    https://store.roboticsbd.com/power-module-adapter/2732-ams1117-5v-to-33v-step-down-regulator-module-robotics-bangladesh.html
 
-11. BC547 NPN Transistor (for 5V Buzzer Driver) (Qty: 1) — ~BDT 5
+11. BC547 NPN Transistor (for 5V Buzzer Driver on ESP32-CAM GPIO14) (Qty: 1) — ~BDT 5
     https://store.roboticsbd.com/components/758-bc547-npn-transistor-robotics-bangladesh.html
 
-12. 1 kOhm 1/4W Resistor (Pack of 5 — need 2: Buzzer + ESP32-CAM trigger) (Qty: 1 pack) — ~BDT 5
-    https://store.roboticsbd.com/components/245-41-resistor-robotics-bangladesh.html#/15-resistor_pack_of_5-1_k
+12. 1N4007 Diode (Flyback Protection across 5V Buzzer — silver stripe to +5V) (Qty: 1) — ~BDT 4
+    https://store.roboticsbd.com/components/1360-1n4007-diode-robotics-bangladesh.html
 
-13. 1000uF 16V Electrolytic Capacitor (ESP32-CAM Anti-Brownout) (Qty: 1) — ~BDT 10
+13. 1 kOhm 1/4W Resistor (Pack of 5 — need 2: Buzzer Base + NodeMCU D8->CAM IO13) (Qty: 1 pack) — ~BDT 5
+    https://store.roboticsbd.com/components/245-resistor-robotics-bangladesh.html
+
+14. 1000uF 16V Electrolytic Capacitor (ESP32-CAM Anti-Brownout) (Qty: 1) — ~BDT 10
     https://store.roboticsbd.com/capacitor/4224-1000uf-16v-electrolytic-capacitor-robotics-bangladesh.html
 
-14. 100uF 16V Electrolytic Capacitor (Clean 3.3V Rail Filter) (Qty: 1) — ~BDT 5
+15. 100uF 16V Electrolytic Capacitor (Clean 3.3V Rail Filter) (Qty: 1) — ~BDT 5
     https://store.roboticsbd.com/capacitor/844-capacitor-16v-100uf-robotics-bangladesh.html
 
-15. 104 (0.1uF) Ceramic Capacitors (Pack of 5 — Radar & RFID Noise Filter) (Qty: 1 pack) — ~BDT 6
+16. 104 (0.1uF) Ceramic Capacitors (Pack of 5 — Radar & RFID Noise Filter) (Qty: 1 pack) — ~BDT 6
     https://store.roboticsbd.com/capacitor/1878-104-ceramic-capacitors-pack-of-5-robotics-bangladesh.html
 
-16. Breadboard Full Size Bare 830 Tie Points (Qty: 1) — ~BDT 139
+17. Male Pin Header Single Row 2.54mm 40-Pin (For HLK-LD2402, USB-C Breakout & RC522) (Qty: 1) — ~BDT 10
+    https://store.roboticsbd.com/robotics-parts/654-male-pin-header-single-row-short-in-bangladesh.html
+
+18. Breadboard Full Size Bare 830 Tie Points (Qty: 1) — ~BDT 139
     https://store.roboticsbd.com/breadboard-prototype/133-breadboard-full-size-bare-830-tie-points-robotics-bangladesh.html
 
-17. Jumper Wire 40 Pcs Set 20cm (Buy Qty: 2 — 1x Male-to-Male + 1x Male-to-Female) — ~BDT 198 (2 x 99)
+19. Jumper Wire 40 Pcs Set 20cm (Buy Qty: 2 — 1x Male-to-Male + 1x Male-to-Female) — ~BDT 198 (2 x 99)
     https://store.roboticsbd.com/cables-wire/31-jumper-wire-40-pcs-set-20cm-robotics-bangladesh.html
 
+20. Female to Female Jumper Wires 20 Pcs 20cm (Solves wide NodeMCU V3 / ESP32-CAM breadboard clearance) (Qty: 1) — ~BDT 55
+    https://store.roboticsbd.com/cables-wire/2641-female-to-female-jumper-wires-20-pcs-20cm-robotics-bangladesh.html
+
+--------------------------------------------------------------------------------
+TOOLS / FINAL DEPLOYMENT REMINDERS (NOT IN SUBTOTAL — USE IF YOU DON'T ALREADY OWN)
+--------------------------------------------------------------------------------
+- Soldering iron + solder wire (needed to solder 2.54mm header pins to HLK-LD2402, USB-C breakout, and RC522).
+- Good quality Micro-USB data cable (for flashing NodeMCU V3 and ESP32-CAM-MB — avoid charge-only cables!).
+- For permanent gate mounting: Veroboard/Perfboard + 20-22 AWG Red/Black power wires + Plastic/Acrylic box (never metal in front of RC522 or HLK-LD2402).
+
 ================================================================================
-ESTIMATED TOTAL (All 17 Items on RoboticsBD): ~BDT 3,968 (+ ~BDT 60-100 courier)
-If you already own NodeMCU V3 + RC522 (-BDT 540): ~BDT 3,428
+ESTIMATED TOTAL (All 20 Items on RoboticsBD):             ~BDT 4,037 (+ ~BDT 60-100 courier)
+If you already own NodeMCU V3 + RC522 (-BDT 540):         ~BDT 3,497
 ================================================================================

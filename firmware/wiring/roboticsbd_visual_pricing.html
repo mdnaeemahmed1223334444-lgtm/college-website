@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>RoboticsBD Visual Component Catalog &amp; Pricing (BDT ৳)</title>
-    <style>
+  <title>RoboticsBD Visual Component Catalog &amp; Pricing — ESP8266 + ESP32-CAM (BDT ৳)</title>
+  <style>
     :root {
       --bg: #0b1220;
       --foreground: #f8fafc;
@@ -32,56 +32,35 @@
     .justify-between { justify-content: space-between; }
     .gap-2 { gap: 8px; }
     .gap-1\.5 { gap: 6px; }
-    .gap-1 { gap: 5px; }
     .pb-2 { padding-bottom: 10px; }
     .border-b { border-bottom: 1px solid var(--card-border); }
     .text-xs { font-size: 12px; }
-    .leading-snug { line-height: 1.45; color: var(--muted-foreground); }
     .w-full { width: 100%; }
     .overflow-x-auto { overflow-x: auto; }
-    .rounded-lg { border-radius: 10px; border: 1px solid var(--card-border); background: #f8fafc; }
+    .rounded-lg { border-radius: 10px; border: 1px solid var(--card-border); background: #0b1220; }
     .rounded-md { border-radius: 6px; }
-    .rounded-full { border-radius: 9999px; }
     .px-2\.5 { padding-left: 10px; padding-right: 10px; }
-    .px-2 { padding-left: 8px; padding-right: 8px; }
     .py-1 { padding-top: 5px; padding-bottom: 5px; }
-    .w-2\.5 { width: 10px; height: 10px; display: inline-block; }
     .font-semibold { font-weight: 600; }
     .font-medium { font-weight: 500; }
     .cursor-pointer { cursor: pointer; }
     .shrink-0 { flex-shrink: 0; }
     .block { display: block; }
     .h-auto { height: auto; }
-    .min-w-\[780px\] { min-width: 780px; }
     .min-w-\[820px\] { min-width: 820px; }
-    .bg-red-500 { background: #ef4444; }
-    .bg-amber-500 { background: #f59e0b; }
-    .bg-slate-500 { background: #64748b; }
-    .bg-indigo-500 { background: #6366f1; }
-    .bg-blue-500 { background: #3b82f6; }
-    .bg-emerald-500 { background: #10b981; }
-    .bg-fuchsia-500 { background: #d946ef; }
-    .bg-teal-500 { background: #14b8a6; }
-    .bg-violet-500 { background: #8b5cf6; }
     button { font-family: inherit; font-size: 12px; }
     #downloadPngBtn { background: #1e293b; color: #f8fafc; border: 1px solid #475569; }
     #downloadPngBtn:hover { background: #334155; }
-    .wire-group { transition: opacity 180ms ease; }
-    .wire-group.dimmed { opacity: 0.12; }
-    .wire-group.highlighted path,
-    .wire-group.highlighted line { filter: drop-shadow(0 0 3px currentColor); }
-    .mod-box { transition: opacity 180ms ease; }
-    .mod-box.dimmed { opacity: 0.3; }
     .part-card { cursor: pointer; transition: opacity 160ms ease; }
     .part-card:hover rect.card-bg { stroke: #38bdf8; stroke-width: 2; }
     .part-card.owned { opacity: 0.38; }
-    .filter-btn, .ctrl-btn {
+    .ctrl-btn {
       transition: all 140ms ease;
       border: 1px solid var(--card-border);
       background: var(--card);
       color: var(--foreground);
     }
-    .filter-btn.active, .ctrl-btn.active {
+    .ctrl-btn.active {
       background: var(--primary);
       color: var(--primary-foreground);
       border-color: var(--primary);
@@ -93,18 +72,18 @@
     <!-- Compact Controls Bar -->
     <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--card-border)] text-xs">
       <div class="flex flex-wrap items-center gap-1.5">
-        <button id="btnAll" class="ctrl-btn active px-2.5 py-1 rounded-md font-semibold cursor-pointer">All 17 Items (৳3,968)</button>
-        <button id="btnUpgrade" class="ctrl-btn px-2.5 py-1 rounded-md font-medium cursor-pointer">Already Own NodeMCU + RC522 (৳3,428)</button>
-        <span class="text-[var(--muted-foreground)] hidden sm:inline">• Click any card to toggle owned</span>
+        <button id="btnAll" class="ctrl-btn active px-2.5 py-1 rounded-md font-semibold cursor-pointer">All 20 Items (৳4,037)</button>
+        <button id="btnUpgrade" class="ctrl-btn px-2.5 py-1 rounded-md font-medium cursor-pointer">Already Own NodeMCU + RC522 (৳3,497)</button>
+        <span style="color: var(--muted-foreground);">• Click any card to toggle owned</span>
       </div>
       <button id="downloadPngBtn" class="px-2.5 py-1 rounded-md font-semibold cursor-pointer bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--card-border)] hover:opacity-90 shrink-0">
         Save PNG Image
       </button>
     </div>
 
-    <!-- Illustrated 17-Component RoboticsBD Visual Pricing Poster -->
+    <!-- Illustrated 20-Component RoboticsBD Visual Pricing Poster -->
     <div class="w-full overflow-x-auto rounded-lg border border-[var(--card-border)] bg-[var(--card)]">
-      <svg id="catalogSvg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 760" class="w-full min-w-[820px] h-auto block select-none">
+      <svg id="catalogSvg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 878" class="w-full min-w-[820px] h-auto block select-none">
         <defs>
           <linearGradient id="topGrad" x1="0" y1="0" x2="1" y2="0">
             <stop offset="0%" stop-color="#0f172a" />
@@ -118,37 +97,39 @@
         </defs>
 
         <!-- Canvas Background -->
-        <rect width="1280" height="760" rx="12" fill="#0b1220" />
+        <rect width="1280" height="878" rx="12" fill="#0b1220" />
 
         <!-- Top Header -->
         <rect x="16" y="14" width="1248" height="62" rx="10" fill="url(#topGrad)" stroke="#334155" stroke-width="1.2" />
-        <text x="34" y="42" fill="#ffffff" font-size="19" font-weight="800">RoboticsBD Component Guide &amp; Pricing — Smart College RFID Gate + Security Camera</text>
-        <text x="34" y="63" fill="#cbd5e1" font-size="12.5" font-weight="500">All prices strictly from store.roboticsbd.com (BDT ৳) • Single 5V 3A USB-C Supply (No Switch) • Click any part to mark owned</text>
+        <text x="34" y="42" fill="#ffffff" font-size="18.5" font-weight="800">RoboticsBD Component Guide &amp; Pricing — Smart RFID Gate (ESP8266 + ESP32-CAM)</text>
+        <text x="34" y="63" fill="#cbd5e1" font-size="12.5" font-weight="500">All 20 items from store.roboticsbd.com (BDT ৳) • Dual-Board Split + 1N4007 Diode + Headers + F-F Jumpers • Click any card to mark owned</text>
         <rect x="1084" y="29" width="164" height="32" rx="7" fill="#2563eb" stroke="#93c5fd" stroke-width="1" />
         <text x="1166" y="50" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="800">store.roboticsbd.com</text>
 
-        <!-- Dynamic 5x4 Grid Layer (17 Component Cards + 3-Col Summary Banner in Row 4) -->
+        <!-- Dynamic 5x4 Grid Layer (20 Component Cards: y=88..742) -->
         <g id="gridLayer"></g>
 
-        <!-- Bottom-Right 3-Slot Summary Card (Cols 2,3,4 of Row 4: x=520..1264, y=586..742) -->
+        <!-- Full-Width Bottom Summary Banner (y=754..862) -->
         <g id="summaryBox">
-          <rect x="520" y="586" width="744" height="156" rx="10" fill="url(#sumGrad)" stroke="#34d399" stroke-width="1.6" />
-          <text x="542" y="616" fill="#a7f3d0" font-size="13" font-weight="700" letter-spacing="0.8">SINGLE-ORDER ROBOTICSBD SUMMARY</text>
-          <text id="sumHeadline" x="542" y="646" fill="#ffffff" font-size="20" font-weight="800">All 17 Components Selected</text>
+          <rect x="16" y="754" width="1248" height="108" rx="10" fill="url(#sumGrad)" stroke="#34d399" stroke-width="1.6" />
+          <text x="38" y="782" fill="#a7f3d0" font-size="12.5" font-weight="700" letter-spacing="0.8">SINGLE-ORDER ROBOTICSBD SUMMARY (ESP8266 + ESP32-CAM BUG-FIXED BUILD)</text>
+          <text id="sumHeadline" x="38" y="810" fill="#ffffff" font-size="20" font-weight="800">All 20 Components Selected</text>
+          <text x="38" y="842" fill="#d1fae5" font-size="12" font-weight="500">Excludes ~৳60–৳100 courier • Also needs soldering iron/solder (for radar/USB-C headers) &amp; Micro-USB data cable</text>
 
           <!-- Subtotals pills -->
-          <rect x="542" y="664" width="218" height="32" rx="6" fill="#022c22" fill-opacity="0.7" />
-          <text id="sumCore" x="554" y="685" fill="#e2e8f0" font-size="13" font-weight="700">Core Modules (7): ৳3,025</text>
+          <rect x="520" y="772" width="228" height="34" rx="6" fill="#022c22" fill-opacity="0.72" />
+          <text id="sumCore" x="534" y="794" fill="#e2e8f0" font-size="13" font-weight="700">Core Modules (7): ৳3,025</text>
 
-          <rect x="772" y="664" width="218" height="32" rx="6" fill="#022c22" fill-opacity="0.7" />
-          <text id="sumExtra" x="784" y="685" fill="#fde68a" font-size="13" font-weight="700">Power &amp; Parts (10): ৳943</text>
+          <rect x="760" y="772" width="242" height="34" rx="6" fill="#022c22" fill-opacity="0.72" />
+          <text id="sumExtra" x="774" y="794" fill="#fde68a" font-size="13" font-weight="700">Power &amp; Parts (13): ৳1,012</text>
 
-          <text x="542" y="724" fill="#d1fae5" font-size="12.5" font-weight="500">Single courier fee (~৳60–৳100) • Excludes delivery • Prices vary slightly with live store stock</text>
+          <rect x="520" y="814" width="482" height="32" rx="6" fill="#022c22" fill-opacity="0.45" />
+          <text x="534" y="835" fill="#a7f3d0" font-size="11.5" font-weight="600">Fixes: Radar+Buzzer on ESP32-CAM + 1N4007 Diode + 2.54mm Headers + F-F Jumpers</text>
 
           <!-- Grand Total Box -->
-          <rect x="1014" y="608" width="230" height="94" rx="10" fill="#022c22" stroke="#6ee7b7" stroke-width="2" />
-          <text x="1129" y="636" text-anchor="middle" fill="#6ee7b7" font-size="12.5" font-weight="700">ESTIMATED TOTAL</text>
-          <text id="sumGrand" x="1129" y="682" text-anchor="middle" fill="#ffffff" font-size="34" font-weight="900">৳3,968</text>
+          <rect x="1020" y="766" width="226" height="84" rx="10" fill="#022c22" stroke="#6ee7b7" stroke-width="2" />
+          <text x="1133" y="791" text-anchor="middle" fill="#6ee7b7" font-size="12" font-weight="700">ESTIMATED TOTAL</text>
+          <text id="sumGrand" x="1133" y="833" text-anchor="middle" fill="#ffffff" font-size="33" font-weight="900">৳4,037</text>
         </g>
       </svg>
     </div>
@@ -163,7 +144,6 @@
       return n;
     }
 
-    // Crisp custom realistic vector illustrations for each of the 17 components (drawn in local 234x76 art box)
     const ART = {
       nodemcu: () => `
         <rect x="64" y="10" width="106" height="54" rx="5" fill="#1e3a8a" stroke="#60a5fa" stroke-width="1.5"/>
@@ -267,6 +247,13 @@
         <text x="117" y="74" text-anchor="middle" fill="#5eead4" font-size="9" font-weight="700">B</text>
         <text x="130" y="74" text-anchor="middle" fill="#cbd5e1" font-size="9" font-weight="700">E</text>
       `,
+      diode: () => `
+        <line x1="48" y1="38" x2="84" y2="38" stroke="#cbd5e1" stroke-width="3"/>
+        <line x1="150" y1="38" x2="186" y2="38" stroke="#cbd5e1" stroke-width="3"/>
+        <rect x="84" y="24" width="66" height="28" rx="6" fill="#111827" stroke="#94a3b8" stroke-width="1.6"/>
+        <rect x="132" y="24" width="10" height="28" fill="#e2e8f0"/>
+        <text x="108" y="42" text-anchor="middle" fill="#fde047" font-size="9" font-weight="800">1N4007</text>
+      `,
       res1k: () => `
         <line x1="48" y1="38" x2="82" y2="38" stroke="#cbd5e1" stroke-width="3"/>
         <line x1="152" y1="38" x2="186" y2="38" stroke="#cbd5e1" stroke-width="3"/>
@@ -301,6 +288,10 @@
         <line x1="109" y1="47" x2="109" y2="68" stroke="#cbd5e1" stroke-width="2.4"/>
         <line x1="125" y1="47" x2="125" y2="68" stroke="#cbd5e1" stroke-width="2.4"/>
       `,
+      headers: () => `
+        <rect x="50" y="34" width="134" height="12" rx="2" fill="#111827" stroke="#64748b" stroke-width="1.2"/>
+        ${Array.from({length:12},(_,i)=>`<line x1="${58+i*10.5}" y1="16" x2="${58+i*10.5}" y2="34" stroke="#fbbf24" stroke-width="2.8"/><line x1="${58+i*10.5}" y1="46" x2="${58+i*10.5}" y2="62" stroke="#fbbf24" stroke-width="2.4"/>`).join('')}
+      `,
       breadboard: () => `
         <rect x="44" y="12" width="146" height="54" rx="4" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"/>
         <line x1="50" y1="18" x2="184" y2="18" stroke="#ef4444" stroke-width="1.8"/>
@@ -318,27 +309,38 @@
         <path d="M90 58 C90 38, 144 38, 144 58" fill="none" stroke="#a855f7" stroke-width="4"/>
         <rect x="54" y="56" width="40" height="10" rx="2" fill="#111827"/>
         <rect x="140" y="56" width="40" height="10" rx="2" fill="#111827"/>
+      `,
+      jumpersff: () => `
+        <path d="M62 56 C62 16, 172 16, 172 56" fill="none" stroke="#38bdf8" stroke-width="4"/>
+        <path d="M72 56 C72 24, 162 24, 162 56" fill="none" stroke="#a855f7" stroke-width="4"/>
+        <path d="M82 56 C82 32, 152 32, 152 56" fill="none" stroke="#22c55e" stroke-width="4"/>
+        <rect x="56" y="54" width="32" height="13" rx="2" fill="#111827" stroke="#94a3b8" stroke-width="1"/>
+        <rect x="146" y="54" width="32" height="13" rx="2" fill="#111827" stroke="#94a3b8" stroke-width="1"/>
+        <text x="117" y="65" text-anchor="middle" fill="#cbd5e1" font-size="9" font-weight="800">F – F</text>
       `
     };
 
     const ITEMS = [
-      { id: 'nodemcu',    cat: 'core',  name: 'ESP8266 NodeMCU V3',       sub: 'CH340 Main Controller',      price: 350,  owned: false },
-      { id: 'esp32cam',   cat: 'core',  name: 'ESP32-CAM + MB Board',     sub: 'OV2640 + USB Programmer',    price: 1140, owned: false },
+      { id: 'nodemcu',    cat: 'core',  name: 'ESP8266 NodeMCU V3',       sub: 'RFID + OLED + 801S MCU',     price: 350,  owned: false },
+      { id: 'esp32cam',   cat: 'core',  name: 'ESP32-CAM + MB Board',     sub: 'CAM + Radar + Buzzer MCU',   price: 1140, owned: false },
       { id: 'radar',      cat: 'core',  name: 'HLK-LD2402 24GHz Radar',   sub: 'Distance & Static Presence', price: 480,  owned: false },
       { id: 'rc522',      cat: 'core',  name: 'MF RC522 RFID Kit',        sub: 'Reader + Card + Keyfob',     price: 190,  owned: false },
       { id: 'oled',       cat: 'core',  name: '1.3" OLED Display (4-Pin)',sub: 'I2C SH1106 (Blue)',          price: 465,  owned: false },
-      { id: 'vib801s',    cat: 'core',  name: '801S Vibration Sensor',    sub: 'Tamper / Hit Module',        price: 380,  owned: false },
+      { id: 'vib801s',    cat: 'core',  name: '801S Vibration Sensor',    sub: '4-Pin Tamper (AO → A0)',     price: 380,  owned: false },
       { id: 'buzzer',     cat: 'core',  name: '5V Active Buzzer',         sub: 'Alarm Sounder',              price: 20,   owned: false },
       { id: 'adapter',    cat: 'extra', name: '5V 3A Power Adapter',      sub: 'USB Type-C Single Supply',   price: 470,  owned: false },
       { id: 'usbc',       cat: 'extra', name: 'USB-C Female Breakout',    sub: '5V & GND Rail Input',        price: 30,   owned: false },
       { id: 'ams1117',    cat: 'extra', name: 'AMS1117-3.3V Module',      sub: 'Clean 5V → 3.3V Rail',       price: 75,   owned: false },
       { id: 'bc547',      cat: 'extra', name: 'BC547 NPN Transistor',     sub: 'Buzzer Switch Driver (×1)',  price: 5,    owned: false },
-      { id: 'res1k',      cat: 'extra', name: '1 kΩ Resistors (5 pcs)',   sub: 'Need 2 (Buzzer + CAM)',      price: 5,    owned: false },
+      { id: 'diode',      cat: 'extra', name: '1N4007 Flyback Diode',     sub: 'Buzzer Spike Protection',    price: 4,    owned: false },
+      { id: 'res1k',      cat: 'extra', name: '1 kΩ Resistors (5 pcs)',   sub: 'Need 2 (Buzzer + D8→CAM)',   price: 5,    owned: false },
       { id: 'cap1000',    cat: 'extra', name: '1000 µF 16V Capacitor',    sub: 'ESP32-CAM Anti-Reset',       price: 10,   owned: false },
       { id: 'cap100',     cat: 'extra', name: '100 µF Capacitor',         sub: '3.3V Rail Filter',           price: 5,    owned: false },
       { id: 'cap104',     cat: 'extra', name: '0.1 µF (104) Cap (5 pcs)', sub: 'Radar/RFID Noise Filter',    price: 6,    owned: false },
+      { id: 'headers',    cat: 'extra', name: '2.54mm 40P Male Header',   sub: 'For Radar / USB-C / RC522',  price: 10,   owned: false },
       { id: 'breadboard', cat: 'extra', name: '830-Point Breadboard',     sub: 'Full-Size Prototype Board',  price: 139,  owned: false },
-      { id: 'jumpers',    cat: 'extra', name: 'Jumper Wires (2× 40pcs)',  sub: 'M-M (৳99) + M-F (৳99)',      price: 198,  owned: false }
+      { id: 'jumpers',    cat: 'extra', name: 'Jumper Wires (2× 40pcs)',  sub: 'M-M (৳99) + M-F (৳99)',      price: 198,  owned: false },
+      { id: 'jumpersff',  cat: 'extra', name: 'F-F Jumpers (20 pcs)',     sub: 'Wide NodeMCU/CAM Wiring',    price: 55,   owned: false }
     ];
 
     function fmt(n) { return '৳' + n.toLocaleString('en-US'); }
@@ -368,17 +370,14 @@
           'stroke-width': 1.3
         }));
 
-        // Illustration stage box
         g.appendChild(el('rect', {
           x: 6, y: 6, width: cardW - 12, height: 78, rx: 7, fill: '#0f172a'
         }));
 
-        // Inject crisp component artwork
         const artGroup = el('g', { transform: 'translate(3, 6)' });
         artGroup.innerHTML = ART[item.id]();
         g.appendChild(artGroup);
 
-        // Category pill top-left
         g.appendChild(el('rect', {
           x: 11, y: 10, width: 52, height: 19, rx: 4,
           fill: item.cat === 'core' ? '#1d4ed8' : '#b45309'
@@ -387,7 +386,6 @@
           x: 37, y: 23, 'text-anchor': 'middle', fill: '#ffffff', 'font-size': 12, 'font-weight': 800
         }, item.cat === 'core' ? 'CORE' : 'PART'));
 
-        // Price pill top-right
         g.appendChild(el('rect', {
           x: cardW - 74, y: 10, width: 64, height: 22, rx: 5,
           fill: item.owned ? '#334155' : '#059669'
@@ -396,7 +394,6 @@
           x: cardW - 42, y: 25, 'text-anchor': 'middle', fill: '#ffffff', 'font-size': 12.5, 'font-weight': 800
         }, item.owned ? 'OWNED' : fmt(item.price)));
 
-        // Item name & subtitle
         g.appendChild(el('text', {
           x: 12, y: 108, fill: '#f8fafc', 'font-size': 13, 'font-weight': 800
         }, item.name));
@@ -416,7 +413,6 @@
         layer.appendChild(g);
       });
 
-      // Update summary totals
       let coreTotal = 0, extraTotal = 0, coreCnt = 0, extraCnt = 0;
       ITEMS.forEach((it) => {
         if (!it.owned) {
@@ -428,7 +424,7 @@
       const totalCnt = coreCnt + extraCnt;
 
       document.getElementById('sumHeadline').textContent =
-        totalCnt === 17 ? 'All 17 Components Selected' : `${totalCnt} of 17 Components Selected (${17 - totalCnt} Owned)`;
+        totalCnt === 20 ? 'All 20 Components Selected' : `${totalCnt} of 20 Components Selected (${20 - totalCnt} Owned)`;
       document.getElementById('sumCore').textContent = `Core Modules (${coreCnt}): ${fmt(coreTotal)}`;
       document.getElementById('sumExtra').textContent = `Power & Parts (${extraCnt}): ${fmt(extraTotal)}`;
       document.getElementById('sumGrand').textContent = fmt(grand);
@@ -460,12 +456,11 @@
 
     renderGrid();
 
-    // Save 2x Retina PNG Poster Image
     document.getElementById('downloadPngBtn').addEventListener('click', () => {
       const svg = document.getElementById('catalogSvg');
       const clone = svg.cloneNode(true);
       clone.setAttribute('width', '2560');
-      clone.setAttribute('height', '1520');
+      clone.setAttribute('height', '1756');
       const svgData = new XMLSerializer().serializeToString(clone);
       const blob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
       const url = URL.createObjectURL(blob);
@@ -473,7 +468,7 @@
       img.onload = () => {
         const canvas = document.createElement('canvas');
         canvas.width = 2560;
-        canvas.height = 1520;
+        canvas.height = 1756;
         const ctx = canvas.getContext('2d');
         ctx.fillStyle = '#0b1220';
         ctx.fillRect(0, 0, canvas.width, canvas.height);
