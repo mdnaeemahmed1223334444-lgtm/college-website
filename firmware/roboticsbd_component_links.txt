@@ -1,0 +1,82 @@
+================================================================================
+COLLEGE SMART RFID GATE + SECURITY CAMERA — COMPLETE ROBOTICSBD SHOPPING LINKS
+Store: https://store.roboticsbd.com/
+All 17 Components Included (Including HLK-LD2402 Human Presence Radar)
+================================================================================
+
+--------------------------------------------------------------------------------
+PART 1: CORE MODULES & SENSORS (7 ITEMS — Subtotal: ~BDT 3,025)
+--------------------------------------------------------------------------------
+
+1. ESP8266 CH340 NodeMCU WiFi Module Lua V3 (Qty: 1) — ~BDT 350
+   https://store.roboticsbd.com/development-boards/694-esp8266-ch340-nodemcu-wifi-module-lua-v3-robotics-bangladesh.html
+
+2. ESP32-CAM WiFi + Bluetooth Board with OV2640 Camera & MB Programmer Bundle (Qty: 1) — ~BDT 1,140
+   https://store.roboticsbd.com/internet-of-things-iot/4458-esp32-cam-wifi-bluetooth-development-board-with-ov2640-camera-mb-programmer-shield-robotics-bangladesh.html
+   [Backup if bundle is out of stock — buy board + MB programmer separately:]
+   - ESP32-CAM Board + OV2640:
+     https://store.roboticsbd.com/development-boards/1407-esp32-cam-wifi-bluetooth-camera-module-development-board-esp32-with-camera.html
+   - ESP32-CAM-MB Micro-USB Programmer (~BDT 220):
+     https://store.roboticsbd.com/internet-of-things-iot/2044-esp32-cam-mb-micro-usb-download-module-for-esp32-cam-development-board-robotics-bangladesh.html
+   - ESP32-CAM-MB Type-C Programmer (~BDT 330):
+     https://store.roboticsbd.com/internet-of-things-iot/3602-esp32-cam-mb-type-c-download-module-for-esp32-cam-robotics-bangladesh.html
+
+3. HLK-LD2402 24GHz Static Human Body Presence Detection Radar Module (Qty: 1) — ~BDT 480
+   https://store.roboticsbd.com/human-presence-mmwave-radar/3792-hlk-ld2402-24ghz-static-human-body-presence-detection-radar-module-robotics-bangladesh.html
+
+4. MF RC522 RFID Card Reader Module Kit (Module + Card + Keyfob) (Qty: 1) — ~BDT 190
+   https://store.roboticsbd.com/arduino-shield/313-rc522-rfid-card-reader-module-kit-android-nfc-supported-robotics-bangladesh.html
+
+5. 1.3 Inch I2C OLED Display Module 4-Pin Blue (SH1106) (Qty: 1) — ~BDT 465
+   https://store.roboticsbd.com/display/1064-13-inch-i2c-oled-display-module-4pin-blue-robotics-bangladesh.html
+   [Optional White color ~BDT 630:]
+   https://store.roboticsbd.com/display/2052-13-inch-i2c-oled-display-module-4pin-white-robotics-bangladesh.html
+
+6. 801S Vibration Sensor Module (Qty: 1) — ~BDT 380
+   https://store.roboticsbd.com/robotics-parts/415-801s-vibration-sensor-module-robotics-bangladesh.html
+
+7. Active Buzzer 5V (Qty: 1) — ~BDT 20
+   https://store.roboticsbd.com/components/753-active-buzzer-5v-robotics-bangladesh.html
+   [Optional 3-pin Active Buzzer Module with built-in transistor ~BDT 59:]
+   https://store.roboticsbd.com/sensors/1738-active-speaker-buzzer-module-for-arduino-5v-robotics-bangladesh.html
+
+--------------------------------------------------------------------------------
+PART 2: SINGLE 5V POWER SUPPLY, FILTERING & WIRING (10 ITEMS — Subtotal: ~BDT 943)
+--------------------------------------------------------------------------------
+
+8. 5V 3A Power Supply Adapter Charger USB Type-C (Qty: 1) — ~BDT 470
+   https://store.roboticsbd.com/raspberry-pi/1144-power-supply-for-raspberry-pi-4-with-switch-type-c-5v-3a-robotics-bangladesh.html
+   [Backup 5V 3A Type-C Adapter ~BDT 790 if above is out of stock:]
+   https://store.roboticsbd.com/raspberry-pi/1690-raspberry-pi-4-power-supply-5v-3a-usb-type-c-robotics-bangladesh.html
+
+9. USB Type-C Female Socket Breakout Board (matches Type-C adapter) (Qty: 1) — ~BDT 30
+   https://store.roboticsbd.com/expanders-extension-breakout-modules/3980-usb-type-c-female-socket-breakout-board-robotics-bangladesh.html
+
+10. AMS1117 5V to 3.3V Step-Down Regulator Module (Qty: 1) — ~BDT 75
+    https://store.roboticsbd.com/voltage-regulators/2732-ams1117-5v-to-33v-step-down-regulator-module-robotics-bangladesh.html
+
+11. BC547 NPN Transistor (for 5V Buzzer Driver) (Qty: 1) — ~BDT 5
+    https://store.roboticsbd.com/components/758-bc547-npn-transistor-robotics-bangladesh.html
+
+12. 1 kOhm 1/4W Resistor (Pack of 5 — need 2: Buzzer + ESP32-CAM trigger) (Qty: 1 pack) — ~BDT 5
+    https://store.roboticsbd.com/components/245-41-resistor-robotics-bangladesh.html#/15-resistor_pack_of_5-1_k
+
+13. 1000uF 16V Electrolytic Capacitor (ESP32-CAM Anti-Brownout) (Qty: 1) — ~BDT 10
+    https://store.roboticsbd.com/capacitor/4224-1000uf-16v-electrolytic-capacitor-robotics-bangladesh.html
+
+14. 100uF 16V Electrolytic Capacitor (Clean 3.3V Rail Filter) (Qty: 1) — ~BDT 5
+    https://store.roboticsbd.com/capacitor/844-capacitor-16v-100uf-robotics-bangladesh.html
+
+15. 104 (0.1uF) Ceramic Capacitors (Pack of 5 — Radar & RFID Noise Filter) (Qty: 1 pack) — ~BDT 6
+    https://store.roboticsbd.com/capacitor/1878-104-ceramic-capacitors-pack-of-5-robotics-bangladesh.html
+
+16. Breadboard Full Size Bare 830 Tie Points (Qty: 1) — ~BDT 139
+    https://store.roboticsbd.com/breadboard-prototype/133-breadboard-full-size-bare-830-tie-points-robotics-bangladesh.html
+
+17. Jumper Wire 40 Pcs Set 20cm (Buy Qty: 2 — 1x Male-to-Male + 1x Male-to-Female) — ~BDT 198 (2 x 99)
+    https://store.roboticsbd.com/cables-wire/31-jumper-wire-40-pcs-set-20cm-robotics-bangladesh.html
+
+================================================================================
+ESTIMATED TOTAL (All 17 Items on RoboticsBD): ~BDT 3,968 (+ ~BDT 60-100 courier)
+If you already own NodeMCU V3 + RC522 (-BDT 540): ~BDT 3,428
+================================================================================

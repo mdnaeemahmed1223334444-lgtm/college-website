@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RoboticsBD Visual Component Catalog &amp; Pricing (BDT ৳)</title>
+    <style>
+    :root {
+      --bg: #0b1220;
+      --foreground: #f8fafc;
+      --muted-foreground: #94a3b8;
+      --card: #111827;
+      --card-border: #334155;
+      --primary: #0f766e;
+      --primary-foreground: #ffffff;
+      --secondary: #1e293b;
+      --secondary-foreground: #f8fafc;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 16px;
+      background: var(--bg);
+      color: var(--foreground);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .py-1\.5 { max-width: 1280px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
+    .flex { display: flex; }
+    .flex-wrap { flex-wrap: wrap; }
+    .items-center { align-items: center; }
+    .justify-between { justify-content: space-between; }
+    .gap-2 { gap: 8px; }
+    .gap-1\.5 { gap: 6px; }
+    .gap-1 { gap: 5px; }
+    .pb-2 { padding-bottom: 10px; }
+    .border-b { border-bottom: 1px solid var(--card-border); }
+    .text-xs { font-size: 12px; }
+    .leading-snug { line-height: 1.45; color: var(--muted-foreground); }
+    .w-full { width: 100%; }
+    .overflow-x-auto { overflow-x: auto; }
+    .rounded-lg { border-radius: 10px; border: 1px solid var(--card-border); background: #f8fafc; }
+    .rounded-md { border-radius: 6px; }
+    .rounded-full { border-radius: 9999px; }
+    .px-2\.5 { padding-left: 10px; padding-right: 10px; }
+    .px-2 { padding-left: 8px; padding-right: 8px; }
+    .py-1 { padding-top: 5px; padding-bottom: 5px; }
+    .w-2\.5 { width: 10px; height: 10px; display: inline-block; }
+    .font-semibold { font-weight: 600; }
+    .font-medium { font-weight: 500; }
+    .cursor-pointer { cursor: pointer; }
+    .shrink-0 { flex-shrink: 0; }
+    .block { display: block; }
+    .h-auto { height: auto; }
+    .min-w-\[780px\] { min-width: 780px; }
+    .min-w-\[820px\] { min-width: 820px; }
+    .bg-red-500 { background: #ef4444; }
+    .bg-amber-500 { background: #f59e0b; }
+    .bg-slate-500 { background: #64748b; }
+    .bg-indigo-500 { background: #6366f1; }
+    .bg-blue-500 { background: #3b82f6; }
+    .bg-emerald-500 { background: #10b981; }
+    .bg-fuchsia-500 { background: #d946ef; }
+    .bg-teal-500 { background: #14b8a6; }
+    .bg-violet-500 { background: #8b5cf6; }
+    button { font-family: inherit; font-size: 12px; }
+    #downloadPngBtn { background: #1e293b; color: #f8fafc; border: 1px solid #475569; }
+    #downloadPngBtn:hover { background: #334155; }
+    .wire-group { transition: opacity 180ms ease; }
+    .wire-group.dimmed { opacity: 0.12; }
+    .wire-group.highlighted path,
+    .wire-group.highlighted line { filter: drop-shadow(0 0 3px currentColor); }
+    .mod-box { transition: opacity 180ms ease; }
+    .mod-box.dimmed { opacity: 0.3; }
+    .part-card { cursor: pointer; transition: opacity 160ms ease; }
+    .part-card:hover rect.card-bg { stroke: #38bdf8; stroke-width: 2; }
+    .part-card.owned { opacity: 0.38; }
+    .filter-btn, .ctrl-btn {
+      transition: all 140ms ease;
+      border: 1px solid var(--card-border);
+      background: var(--card);
+      color: var(--foreground);
+    }
+    .filter-btn.active, .ctrl-btn.active {
+      background: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+    }
+  </style>
+</head>
+<body class="bg-transparent text-[var(--foreground)] antialiased p-0 m-0">
+  <div class="py-1.5 space-y-2 min-w-0">
+    <!-- Compact Controls Bar -->
+    <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--card-border)] text-xs">
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button id="btnAll" class="ctrl-btn active px-2.5 py-1 rounded-md font-semibold cursor-pointer">All 17 Items (৳3,968)</button>
+        <button id="btnUpgrade" class="ctrl-btn px-2.5 py-1 rounded-md font-medium cursor-pointer">Already Own NodeMCU + RC522 (৳3,428)</button>
+        <span class="text-[var(--muted-foreground)] hidden sm:inline">• Click any card to toggle owned</span>
+      </div>
+      <button id="downloadPngBtn" class="px-2.5 py-1 rounded-md font-semibold cursor-pointer bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--card-border)] hover:opacity-90 shrink-0">
+        Save PNG Image
+      </button>
+    </div>
+
+    <!-- Illustrated 17-Component RoboticsBD Visual Pricing Poster -->
+    <div class="w-full overflow-x-auto rounded-lg border border-[var(--card-border)] bg-[var(--card)]">
+      <svg id="catalogSvg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 760" class="w-full min-w-[820px] h-auto block select-none">
+        <defs>
+          <linearGradient id="topGrad" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#0f172a" />
+            <stop offset="65%" stop-color="#1e3a8a" />
+            <stop offset="100%" stop-color="#0f766e" />
+          </linearGradient>
+          <linearGradient id="sumGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#065f46" />
+            <stop offset="100%" stop-color="#0f766e" />
+          </linearGradient>
+        </defs>
+
+        <!-- Canvas Background -->
+        <rect width="1280" height="760" rx="12" fill="#0b1220" />
+
+        <!-- Top Header -->
+        <rect x="16" y="14" width="1248" height="62" rx="10" fill="url(#topGrad)" stroke="#334155" stroke-width="1.2" />
+        <text x="34" y="42" fill="#ffffff" font-size="19" font-weight="800">RoboticsBD Component Guide &amp; Pricing — Smart College RFID Gate + Security Camera</text>
+        <text x="34" y="63" fill="#cbd5e1" font-size="12.5" font-weight="500">All prices strictly from store.roboticsbd.com (BDT ৳) • Single 5V 3A USB-C Supply (No Switch) • Click any part to mark owned</text>
+        <rect x="1084" y="29" width="164" height="32" rx="7" fill="#2563eb" stroke="#93c5fd" stroke-width="1" />
+        <text x="1166" y="50" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="800">store.roboticsbd.com</text>
+
+        <!-- Dynamic 5x4 Grid Layer (17 Component Cards + 3-Col Summary Banner in Row 4) -->
+        <g id="gridLayer"></g>
+
+        <!-- Bottom-Right 3-Slot Summary Card (Cols 2,3,4 of Row 4: x=520..1264, y=586..742) -->
+        <g id="summaryBox">
+          <rect x="520" y="586" width="744" height="156" rx="10" fill="url(#sumGrad)" stroke="#34d399" stroke-width="1.6" />
+          <text x="542" y="616" fill="#a7f3d0" font-size="13" font-weight="700" letter-spacing="0.8">SINGLE-ORDER ROBOTICSBD SUMMARY</text>
+          <text id="sumHeadline" x="542" y="646" fill="#ffffff" font-size="20" font-weight="800">All 17 Components Selected</text>
+
+          <!-- Subtotals pills -->
+          <rect x="542" y="664" width="218" height="32" rx="6" fill="#022c22" fill-opacity="0.7" />
+          <text id="sumCore" x="554" y="685" fill="#e2e8f0" font-size="13" font-weight="700">Core Modules (7): ৳3,025</text>
+
+          <rect x="772" y="664" width="218" height="32" rx="6" fill="#022c22" fill-opacity="0.7" />
+          <text id="sumExtra" x="784" y="685" fill="#fde68a" font-size="13" font-weight="700">Power &amp; Parts (10): ৳943</text>
+
+          <text x="542" y="724" fill="#d1fae5" font-size="12.5" font-weight="500">Single courier fee (~৳60–৳100) • Excludes delivery • Prices vary slightly with live store stock</text>
+
+          <!-- Grand Total Box -->
+          <rect x="1014" y="608" width="230" height="94" rx="10" fill="#022c22" stroke="#6ee7b7" stroke-width="2" />
+          <text x="1129" y="636" text-anchor="middle" fill="#6ee7b7" font-size="12.5" font-weight="700">ESTIMATED TOTAL</text>
+          <text id="sumGrand" x="1129" y="682" text-anchor="middle" fill="#ffffff" font-size="34" font-weight="900">৳3,968</text>
+        </g>
+      </svg>
+    </div>
+  </div>
+
+  <script>
+    const NS = 'http://www.w3.org/2000/svg';
+    function el(tag, attrs, text) {
+      const n = document.createElementNS(NS, tag);
+      for (const [k, v] of Object.entries(attrs || {})) n.setAttribute(k, v);
+      if (text !== undefined) n.textContent = text;
+      return n;
+    }
+
+    // Crisp custom realistic vector illustrations for each of the 17 components (drawn in local 234x76 art box)
+    const ART = {
+      nodemcu: () => `
+        <rect x="64" y="10" width="106" height="54" rx="5" fill="#1e3a8a" stroke="#60a5fa" stroke-width="1.5"/>
+        <rect x="57" y="27" width="12" height="20" rx="2" fill="#cbd5e1" stroke="#64748b"/>
+        <rect x="86" y="18" width="44" height="38" rx="3" fill="#94a3b8" stroke="#e2e8f0" stroke-width="1.2"/>
+        <text x="108" y="40" text-anchor="middle" fill="#0f172a" font-size="9" font-weight="800">ESP-12E</text>
+        <path d="M138 22 h18 v6 h-12 v6 h12 v6 h-12 v6 h12 v6 h-18" fill="none" stroke="#fbbf24" stroke-width="2"/>
+        ${Array.from({length:12},(_,i)=>`<circle cx="${72+i*8}" cy="13" r="1.8" fill="#fbbf24"/><circle cx="${72+i*8}" cy="61" r="1.8" fill="#fbbf24"/>`).join('')}
+      `,
+      esp32cam: () => `
+        <rect x="52" y="11" width="66" height="54" rx="4" fill="#1f2937" stroke="#9ca3af" stroke-width="1.4"/>
+        <rect x="62" y="46" width="46" height="12" rx="2" fill="#d1d5db"/>
+        <rect x="75" y="18" width="20" height="20" rx="3" fill="#0f172a" stroke="#64748b"/>
+        <circle cx="85" cy="28" r="7" fill="#020617" stroke="#38bdf8" stroke-width="1.5"/>
+        <circle cx="83" cy="26" r="2" fill="#7dd3fc"/>
+        <circle cx="107" cy="20" r="3.5" fill="#fef08a"/>
+        <rect x="128" y="15" width="54" height="46" rx="4" fill="#111827" stroke="#8b5cf6" stroke-width="1.4"/>
+        <rect x="176" y="29" width="10" height="18" rx="2" fill="#cbd5e1"/>
+        <text x="155" y="42" text-anchor="middle" fill="#c4b5fd" font-size="9.5" font-weight="700">CAM-MB</text>
+      `,
+      radar: () => `
+        <rect x="76" y="10" width="82" height="54" rx="4" fill="#14532d" stroke="#22c55e" stroke-width="1.5"/>
+        <rect x="86" y="16" width="16" height="14" rx="1.5" fill="#f59e0b"/>
+        <rect x="108" y="16" width="16" height="14" rx="1.5" fill="#f59e0b"/>
+        <rect x="130" y="16" width="16" height="14" rx="1.5" fill="#f59e0b"/>
+        <rect x="86" y="34" width="16" height="14" rx="1.5" fill="#f59e0b"/>
+        <rect x="108" y="34" width="16" height="14" rx="1.5" fill="#f59e0b"/>
+        <rect x="130" y="34" width="16" height="14" rx="1.5" fill="#f59e0b"/>
+        <line x1="94" y1="30" x2="94" y2="34" stroke="#f59e0b" stroke-width="2"/>
+        <line x1="116" y1="30" x2="116" y2="34" stroke="#f59e0b" stroke-width="2"/>
+        <line x1="138" y1="30" x2="138" y2="34" stroke="#f59e0b" stroke-width="2"/>
+        ${Array.from({length:5},(_,i)=>`<circle cx="${94+i*11}" cy="58" r="2.2" fill="#fbbf24"/>`).join('')}
+      `,
+      rc522: () => `
+        <rect x="44" y="12" width="66" height="52" rx="4" fill="#1d4ed8" stroke="#60a5fa" stroke-width="1.5"/>
+        <rect x="52" y="18" width="50" height="30" rx="3" fill="none" stroke="#93c5fd" stroke-width="2"/>
+        <rect x="58" y="23" width="38" height="20" rx="2" fill="none" stroke="#93c5fd" stroke-width="1.5"/>
+        <rect x="71" y="29" width="12" height="9" fill="#0f172a"/>
+        <rect x="120" y="14" width="42" height="50" rx="4" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+        <text x="141" y="42" text-anchor="middle" fill="#475569" font-size="9" font-weight="800">RFID</text>
+        <ellipse cx="180" cy="40" rx="14" ry="18" fill="#2563eb" stroke="#93c5fd" stroke-width="1.5"/>
+        <circle cx="180" cy="27" r="3" fill="#0b1220"/>
+      `,
+      oled: () => `
+        <rect x="66" y="8" width="102" height="60" rx="5" fill="#1e3a8a" stroke="#60a5fa" stroke-width="1.5"/>
+        ${Array.from({length:4},(_,i)=>`<circle cx="${98+i*12}" cy="14" r="2.2" fill="#fbbf24"/>`).join('')}
+        <rect x="74" y="21" width="86" height="41" rx="3" fill="#020617" stroke="#38bdf8" stroke-width="1.4"/>
+        <circle cx="105" cy="37" r="3" fill="#38bdf8"/>
+        <circle cx="129" cy="37" r="3" fill="#38bdf8"/>
+        <path d="M103 48 Q117 57 131 48" fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-linecap="round"/>
+      `,
+      vib801s: () => `
+        <rect x="60" y="14" width="112" height="46" rx="4" fill="#1d4ed8" stroke="#60a5fa" stroke-width="1.5"/>
+        <rect x="70" y="24" width="28" height="24" rx="4" fill="#f59e0b" stroke="#fde68a" stroke-width="1.5"/>
+        <rect x="108" y="22" width="18" height="18" rx="2" fill="#0284c7" stroke="#e0f2fe" stroke-width="1.2"/>
+        <circle cx="117" cy="31" r="4.5" fill="#e2e8f0"/>
+        <line x1="114" y1="31" x2="120" y2="31" stroke="#475569" stroke-width="1.4"/>
+        <rect x="134" y="26" width="16" height="14" rx="1" fill="#0f172a"/>
+        ${Array.from({length:4},(_,i)=>`<line x1="172" y1="${23+i*9}" x2="184" y2="${23+i*9}" stroke="#fbbf24" stroke-width="2.5"/>`).join('')}
+      `,
+      buzzer: () => `
+        <circle cx="117" cy="36" r="24" fill="#111827" stroke="#9ca3af" stroke-width="2"/>
+        <circle cx="117" cy="36" r="7" fill="#020617" stroke="#64748b" stroke-width="1.5"/>
+        <text x="133" y="26" fill="#f87171" font-size="13" font-weight="900">+</text>
+        <line x1="108" y1="60" x2="108" y2="71" stroke="#cbd5e1" stroke-width="2.5"/>
+        <line x1="126" y1="60" x2="126" y2="68" stroke="#cbd5e1" stroke-width="2.5"/>
+      `,
+      adapter: () => `
+        <rect x="64" y="14" width="52" height="44" rx="6" fill="#1f2937" stroke="#94a3b8" stroke-width="1.6"/>
+        <rect x="46" y="24" width="18" height="6" rx="1" fill="#cbd5e1"/>
+        <rect x="46" y="42" width="18" height="6" rx="1" fill="#cbd5e1"/>
+        <text x="90" y="34" text-anchor="middle" fill="#f8fafc" font-size="10" font-weight="800">5V 3A</text>
+        <text x="90" y="47" text-anchor="middle" fill="#38bdf8" font-size="8.5" font-weight="700">USB-C</text>
+        <path d="M116 36 C138 36, 134 52, 158 52 L170 52" fill="none" stroke="#94a3b8" stroke-width="3"/>
+        <rect x="170" y="46" width="18" height="12" rx="3" fill="#475569" stroke="#cbd5e1"/>
+      `,
+      usbc: () => `
+        <rect x="82" y="16" width="70" height="44" rx="4" fill="#0f766e" stroke="#5eead4" stroke-width="1.5"/>
+        <rect x="70" y="27" width="22" height="22" rx="5" fill="#cbd5e1" stroke="#475569" stroke-width="1.5"/>
+        <rect x="74" y="34" width="12" height="8" rx="3" fill="#0f172a"/>
+        ${Array.from({length:4},(_,i)=>`<circle cx="144" cy="${24+i*9}" r="2.4" fill="#fbbf24"/>`).join('')}
+        <text x="116" y="41" text-anchor="middle" fill="#ffffff" font-size="9" font-weight="800">VBUS/GND</text>
+      `,
+      ams1117: () => `
+        <rect x="76" y="14" width="82" height="48" rx="4" fill="#b91c1c" stroke="#fca5a5" stroke-width="1.5"/>
+        <rect x="104" y="22" width="24" height="20" rx="2" fill="#111827" stroke="#9ca3af"/>
+        <rect x="110" y="17" width="12" height="5" fill="#cbd5e1"/>
+        <text x="117" y="55" text-anchor="middle" fill="#fef08a" font-size="9.5" font-weight="800">5V → 3.3V</text>
+        <line x1="64" y1="28" x2="76" y2="28" stroke="#fbbf24" stroke-width="2.5"/>
+        <line x1="64" y1="48" x2="76" y2="48" stroke="#fbbf24" stroke-width="2.5"/>
+        <line x1="158" y1="28" x2="170" y2="28" stroke="#fbbf24" stroke-width="2.5"/>
+        <line x1="158" y1="48" x2="170" y2="48" stroke="#fbbf24" stroke-width="2.5"/>
+      `,
+      bc547: () => `
+        <path d="M97 42 A20 20 0 0 1 137 42 L137 46 L97 46 Z" fill="#111827" stroke="#94a3b8" stroke-width="1.6"/>
+        <text x="117" y="39" text-anchor="middle" fill="#e2e8f0" font-size="9" font-weight="800">BC547</text>
+        <line x1="104" y1="46" x2="104" y2="66" stroke="#cbd5e1" stroke-width="2.6"/>
+        <line x1="117" y1="46" x2="117" y2="66" stroke="#cbd5e1" stroke-width="2.6"/>
+        <line x1="130" y1="46" x2="130" y2="66" stroke="#cbd5e1" stroke-width="2.6"/>
+        <text x="104" y="74" text-anchor="middle" fill="#5eead4" font-size="9" font-weight="700">C</text>
+        <text x="117" y="74" text-anchor="middle" fill="#5eead4" font-size="9" font-weight="700">B</text>
+        <text x="130" y="74" text-anchor="middle" fill="#cbd5e1" font-size="9" font-weight="700">E</text>
+      `,
+      res1k: () => `
+        <line x1="48" y1="38" x2="82" y2="38" stroke="#cbd5e1" stroke-width="3"/>
+        <line x1="152" y1="38" x2="186" y2="38" stroke="#cbd5e1" stroke-width="3"/>
+        <rect x="82" y="25" width="70" height="26" rx="10" fill="#e7c697" stroke="#b45309" stroke-width="1.5"/>
+        <rect x="94" y="25" width="7" height="26" fill="#78350f"/>
+        <rect x="108" y="25" width="7" height="26" fill="#111827"/>
+        <rect x="122" y="25" width="7" height="26" fill="#dc2626"/>
+        <rect x="137" y="25" width="6" height="26" fill="#eab308"/>
+      `,
+      cap1000: () => `
+        <rect x="94" y="10" width="46" height="46" rx="6" fill="#0f172a" stroke="#60a5fa" stroke-width="1.5"/>
+        <rect x="126" y="10" width="12" height="46" rx="2" fill="#e2e8f0"/>
+        <text x="132" y="28" text-anchor="middle" fill="#0f172a" font-size="11" font-weight="900">-</text>
+        <text x="132" y="46" text-anchor="middle" fill="#0f172a" font-size="11" font-weight="900">-</text>
+        <text x="110" y="37" text-anchor="middle" fill="#93c5fd" font-size="8.5" font-weight="800">1000µF</text>
+        <line x1="107" y1="56" x2="107" y2="72" stroke="#cbd5e1" stroke-width="2.6"/>
+        <line x1="127" y1="56" x2="127" y2="66" stroke="#cbd5e1" stroke-width="2.6"/>
+        <text x="99" y="70" fill="#f87171" font-size="10" font-weight="800">+</text>
+      `,
+      cap100: () => `
+        <rect x="100" y="16" width="34" height="38" rx="5" fill="#1e293b" stroke="#fbbf24" stroke-width="1.5"/>
+        <rect x="124" y="16" width="9" height="38" rx="2" fill="#e2e8f0"/>
+        <text x="128" y="38" text-anchor="middle" fill="#0f172a" font-size="11" font-weight="900">-</text>
+        <text x="112" y="39" text-anchor="middle" fill="#fde68a" font-size="8" font-weight="800">100µ</text>
+        <line x1="110" y1="54" x2="110" y2="70" stroke="#cbd5e1" stroke-width="2.4"/>
+        <line x1="124" y1="54" x2="124" y2="65" stroke="#cbd5e1" stroke-width="2.4"/>
+        <text x="102" y="69" fill="#fbbf24" font-size="10" font-weight="800">+</text>
+      `,
+      cap104: () => `
+        <circle cx="117" cy="30" r="18" fill="#ea580c" stroke="#fdba74" stroke-width="1.8"/>
+        <text x="117" y="34" text-anchor="middle" fill="#1c1917" font-size="12" font-weight="900">104</text>
+        <line x1="109" y1="47" x2="109" y2="68" stroke="#cbd5e1" stroke-width="2.4"/>
+        <line x1="125" y1="47" x2="125" y2="68" stroke="#cbd5e1" stroke-width="2.4"/>
+      `,
+      breadboard: () => `
+        <rect x="44" y="12" width="146" height="54" rx="4" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5"/>
+        <line x1="50" y1="18" x2="184" y2="18" stroke="#ef4444" stroke-width="1.8"/>
+        <line x1="50" y1="22" x2="184" y2="22" stroke="#2563eb" stroke-width="1.8"/>
+        <rect x="50" y="36" width="134" height="5" fill="#cbd5e1"/>
+        <line x1="50" y1="56" x2="184" y2="56" stroke="#ef4444" stroke-width="1.8"/>
+        <line x1="50" y1="60" x2="184" y2="60" stroke="#2563eb" stroke-width="1.8"/>
+        ${Array.from({length:14},(_,i)=>`<circle cx="${55+i*9.5}" cy="29" r="1.3" fill="#475569"/><circle cx="${55+i*9.5}" cy="48" r="1.3" fill="#475569"/>`).join('')}
+      `,
+      jumpers: () => `
+        <path d="M58 58 C58 14, 176 14, 176 58" fill="none" stroke="#ef4444" stroke-width="4"/>
+        <path d="M66 58 C66 20, 168 20, 168 58" fill="none" stroke="#f59e0b" stroke-width="4"/>
+        <path d="M74 58 C74 26, 160 26, 160 58" fill="none" stroke="#10b981" stroke-width="4"/>
+        <path d="M82 58 C82 32, 152 32, 152 58" fill="none" stroke="#3b82f6" stroke-width="4"/>
+        <path d="M90 58 C90 38, 144 38, 144 58" fill="none" stroke="#a855f7" stroke-width="4"/>
+        <rect x="54" y="56" width="40" height="10" rx="2" fill="#111827"/>
+        <rect x="140" y="56" width="40" height="10" rx="2" fill="#111827"/>
+      `
+    };
+
+    const ITEMS = [
+      { id: 'nodemcu',    cat: 'core',  name: 'ESP8266 NodeMCU V3',       sub: 'CH340 Main Controller',      price: 350,  owned: false },
+      { id: 'esp32cam',   cat: 'core',  name: 'ESP32-CAM + MB Board',     sub: 'OV2640 + USB Programmer',    price: 1140, owned: false },
+      { id: 'radar',      cat: 'core',  name: 'HLK-LD2402 24GHz Radar',   sub: 'Distance & Static Presence', price: 480,  owned: false },
+      { id: 'rc522',      cat: 'core',  name: 'MF RC522 RFID Kit',        sub: 'Reader + Card + Keyfob',     price: 190,  owned: false },
+      { id: 'oled',       cat: 'core',  name: '1.3" OLED Display (4-Pin)',sub: 'I2C SH1106 (Blue)',          price: 465,  owned: false },
+      { id: 'vib801s',    cat: 'core',  name: '801S Vibration Sensor',    sub: 'Tamper / Hit Module',        price: 380,  owned: false },
+      { id: 'buzzer',     cat: 'core',  name: '5V Active Buzzer',         sub: 'Alarm Sounder',              price: 20,   owned: false },
+      { id: 'adapter',    cat: 'extra', name: '5V 3A Power Adapter',      sub: 'USB Type-C Single Supply',   price: 470,  owned: false },
+      { id: 'usbc',       cat: 'extra', name: 'USB-C Female Breakout',    sub: '5V & GND Rail Input',        price: 30,   owned: false },
+      { id: 'ams1117',    cat: 'extra', name: 'AMS1117-3.3V Module',      sub: 'Clean 5V → 3.3V Rail',       price: 75,   owned: false },
+      { id: 'bc547',      cat: 'extra', name: 'BC547 NPN Transistor',     sub: 'Buzzer Switch Driver (×1)',  price: 5,    owned: false },
+      { id: 'res1k',      cat: 'extra', name: '1 kΩ Resistors (5 pcs)',   sub: 'Need 2 (Buzzer + CAM)',      price: 5,    owned: false },
+      { id: 'cap1000',    cat: 'extra', name: '1000 µF 16V Capacitor',    sub: 'ESP32-CAM Anti-Reset',       price: 10,   owned: false },
+      { id: 'cap100',     cat: 'extra', name: '100 µF Capacitor',         sub: '3.3V Rail Filter',           price: 5,    owned: false },
+      { id: 'cap104',     cat: 'extra', name: '0.1 µF (104) Cap (5 pcs)', sub: 'Radar/RFID Noise Filter',    price: 6,    owned: false },
+      { id: 'breadboard', cat: 'extra', name: '830-Point Breadboard',     sub: 'Full-Size Prototype Board',  price: 139,  owned: false },
+      { id: 'jumpers',    cat: 'extra', name: 'Jumper Wires (2× 40pcs)',  sub: 'M-M (৳99) + M-F (৳99)',      price: 198,  owned: false }
+    ];
+
+    function fmt(n) { return '৳' + n.toLocaleString('en-US'); }
+
+    function renderGrid() {
+      const layer = document.getElementById('gridLayer');
+      layer.innerHTML = '';
+
+      const startX = 16, startY = 88, cardW = 240, cardH = 156, gapX = 12, gapY = 10;
+
+      ITEMS.forEach((item, idx) => {
+        const col = idx % 5;
+        const row = Math.floor(idx / 5);
+        const x = startX + col * (cardW + gapX);
+        const y = startY + row * (cardH + gapY);
+
+        const g = el('g', {
+          class: 'part-card' + (item.owned ? ' owned' : ''),
+          transform: `translate(${x}, ${y})`
+        });
+
+        g.appendChild(el('rect', {
+          class: 'card-bg',
+          x: 0, y: 0, width: cardW, height: cardH, rx: 10,
+          fill: '#111827',
+          stroke: item.cat === 'core' ? '#1e40af' : '#334155',
+          'stroke-width': 1.3
+        }));
+
+        // Illustration stage box
+        g.appendChild(el('rect', {
+          x: 6, y: 6, width: cardW - 12, height: 78, rx: 7, fill: '#0f172a'
+        }));
+
+        // Inject crisp component artwork
+        const artGroup = el('g', { transform: 'translate(3, 6)' });
+        artGroup.innerHTML = ART[item.id]();
+        g.appendChild(artGroup);
+
+        // Category pill top-left
+        g.appendChild(el('rect', {
+          x: 11, y: 10, width: 52, height: 19, rx: 4,
+          fill: item.cat === 'core' ? '#1d4ed8' : '#b45309'
+        }));
+        g.appendChild(el('text', {
+          x: 37, y: 23, 'text-anchor': 'middle', fill: '#ffffff', 'font-size': 12, 'font-weight': 800
+        }, item.cat === 'core' ? 'CORE' : 'PART'));
+
+        // Price pill top-right
+        g.appendChild(el('rect', {
+          x: cardW - 74, y: 10, width: 64, height: 22, rx: 5,
+          fill: item.owned ? '#334155' : '#059669'
+        }));
+        g.appendChild(el('text', {
+          x: cardW - 42, y: 25, 'text-anchor': 'middle', fill: '#ffffff', 'font-size': 12.5, 'font-weight': 800
+        }, item.owned ? 'OWNED' : fmt(item.price)));
+
+        // Item name & subtitle
+        g.appendChild(el('text', {
+          x: 12, y: 108, fill: '#f8fafc', 'font-size': 13, 'font-weight': 800
+        }, item.name));
+        g.appendChild(el('text', {
+          x: 12, y: 126, fill: '#94a3b8', 'font-size': 12
+        }, item.sub));
+        g.appendChild(el('text', {
+          x: 12, y: 145, fill: '#60a5fa', 'font-size': 12, 'font-weight': 600
+        }, item.owned ? 'Click to include again' : 'RoboticsBD • ' + fmt(item.price)));
+
+        g.addEventListener('click', () => {
+          item.owned = !item.owned;
+          syncButtons();
+          renderGrid();
+        });
+
+        layer.appendChild(g);
+      });
+
+      // Update summary totals
+      let coreTotal = 0, extraTotal = 0, coreCnt = 0, extraCnt = 0;
+      ITEMS.forEach((it) => {
+        if (!it.owned) {
+          if (it.cat === 'core') { coreTotal += it.price; coreCnt++; }
+          else { extraTotal += it.price; extraCnt++; }
+        }
+      });
+      const grand = coreTotal + extraTotal;
+      const totalCnt = coreCnt + extraCnt;
+
+      document.getElementById('sumHeadline').textContent =
+        totalCnt === 17 ? 'All 17 Components Selected' : `${totalCnt} of 17 Components Selected (${17 - totalCnt} Owned)`;
+      document.getElementById('sumCore').textContent = `Core Modules (${coreCnt}): ${fmt(coreTotal)}`;
+      document.getElementById('sumExtra').textContent = `Power & Parts (${extraCnt}): ${fmt(extraTotal)}`;
+      document.getElementById('sumGrand').textContent = fmt(grand);
+    }
+
+    const btnAll = document.getElementById('btnAll');
+    const btnUpgrade = document.getElementById('btnUpgrade');
+
+    function syncButtons() {
+      const allSelected = ITEMS.every((i) => !i.owned);
+      const isUpgradePreset = ITEMS.every((i) =>
+        (i.id === 'nodemcu' || i.id === 'rc522') ? i.owned : !i.owned
+      );
+      btnAll.classList.toggle('active', allSelected);
+      btnUpgrade.classList.toggle('active', isUpgradePreset);
+    }
+
+    btnAll.addEventListener('click', () => {
+      ITEMS.forEach((i) => { i.owned = false; });
+      syncButtons();
+      renderGrid();
+    });
+
+    btnUpgrade.addEventListener('click', () => {
+      ITEMS.forEach((i) => { i.owned = (i.id === 'nodemcu' || i.id === 'rc522'); });
+      syncButtons();
+      renderGrid();
+    });
+
+    renderGrid();
+
+    // Save 2x Retina PNG Poster Image
+    document.getElementById('downloadPngBtn').addEventListener('click', () => {
+      const svg = document.getElementById('catalogSvg');
+      const clone = svg.cloneNode(true);
+      clone.setAttribute('width', '2560');
+      clone.setAttribute('height', '1520');
+      const svgData = new XMLSerializer().serializeToString(clone);
+      const blob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 2560;
+        canvas.height = 1520;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#0b1220';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        URL.revokeObjectURL(url);
+        const a = document.createElement('a');
+        a.download = 'roboticsbd-rfid-gate-components-pricing.png';
+        a.href = canvas.toDataURL('image/png');
+        a.click();
+      };
+      img.src = url;
+    });
+  </script>
+</body>
+</html>
