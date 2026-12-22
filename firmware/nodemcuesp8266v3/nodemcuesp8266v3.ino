@@ -673,8 +673,9 @@ void keepWifi() {
     gateClient.stop();
     pollActive = false;
   }
-  if (millis() - lastWifiTry >= 3000) {
+  if (millis() - lastWifiTry >= 7000) {
     lastWifiTry = millis();
+    WiFi.disconnect();
     WiFi.begin(WIFI_SSID, WIFI_PASS);
   }
 }
@@ -831,7 +832,7 @@ void serviceGatePollAsync(unsigned long now) {
                 "&sent=" + String(alertsSent) +
                 "&up=" + String(now / 1000);
 
-  gateClient.setTimeout(35);
+  gateClient.setTimeout(250);
   if (!gateClient.connect(GATE_IP, 80)) {
     finishGatePoll(false, "");
     return;

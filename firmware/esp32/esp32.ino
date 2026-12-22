@@ -250,23 +250,15 @@ esp_err_t initCameraFreq(uint32_t xclkHz) {
     c.grab_mode = CAMERA_GRAB_LATEST;
     maxCamFrame = FRAMESIZE_SVGA;
   } else {
-    c.frame_size = FRAMESIZE_VGA;
-    c.jpeg_quality = 12;
+    // Without PSRAM, start at QVGA in DRAM so WiFi AP+STA and TLS tasks always have plenty of heap.
+    c.frame_size = FRAMESIZE_QVGA;
+    c.jpeg_quality = 11;
     c.fb_count = 1;
     c.fb_location = CAMERA_FB_IN_DRAM;
-    c.grab_mode = CAMERA_GRAB_WHEN_EMPTY;
-    maxCamFrame = FRAMESIZE_VGA;
-  }
-  esp_err_t err = esp_camera_init(&c);
-  if (err != ESP_OK && !psramFound()) {
-    esp_camera_deinit();
-    delay(50);
-    c.frame_size = FRAMESIZE_QVGA;
-    c.jpeg_quality = 10;
+    c.grab_mode = CAMERA_GRAB_LATEST;
     maxCamFrame = FRAMESIZE_QVGA;
-    err = esp_camera_init(&c);
   }
-  return err;
+  return esp_camera_init(&c);
 }
 
 esp_err_t initCamera() {
@@ -876,7 +868,6 @@ const char PAGE[] PROGMEM =
 "};\n"
 "setInterval(refresh, 750);\n"
 "refresh();\n"
-"setTimeout(scanWifi, 400);\n"
 "var live = false;\n"
 "var img = document.getElementById('cam');\n"
 "var frame = function() { if (live) img.src = '/photo?t=' + Date.now(); };\n"
@@ -1379,23 +1370,7 @@ void setup() {
   prefs.end();
   if (liveResMode > 2) liveResMode = 1;
 
-  // Start the SoftAP immediately BEFORE camera init so NodeMCU connects without waiting!
-  WiFi.persistent(false);
-  WiFi.setSleep(false);
-  WiFi.setAutoReconnect(false); // nonstop retries disturb our own hotspot; loop() retries every 60s
-  WiFi.mode(WIFI_AP_STA);
-  WiFi.softAPConfig(IPAddress(192, 168, 4, 1), IPAddress(192, 168, 4, 1), IPAddress(255, 255, 255, 0));
-  WiFi.softAP(AP_SSID, AP_PASS, 1, 0, 4);
-
-  if (psramFound()) {
-    shotBuf = (uint8_t*)ps_malloc(SHOT_MAX);
-    shotCap = shotBuf ? SHOT_MAX : 0;
-  }
-  if (!shotBuf) {
-    shotBuf = (uint8_t*)malloc(65000);
-    shotCap = shotBuf ? 65000 : 0;
-  }
-
+  // Initialize camera first (QVGA in DRAM when PSRAM disabled; SVGA in PSRAM when enabled)
   esp_err_t err = initCamera();
   camErr = (int)err;
   camOk = (err == ESP_OK);
@@ -1406,14 +1381,29 @@ void setup() {
     dropFrames(3);
   }
 
-  // 16 KB stack so mbedTLS HTTPS handshake to college website never overflows
-  xTaskCreatePinnedToCore(workerTask, "GateNetWorker", 16384, nullptr, 1, &workerTaskHandle, 0);
+  // Start SoftAP cleanly (default IP is 192.168.4.1; use AP_STA only when router SSID is saved)
+  WiFi.persistent(false);
+  WiFi.mode(staSsid.length() > 0 ? WIFI_AP_STA : WIFI_AP);
+  WiFi.setSleep(false);
+  WiFi.setAutoReconnect(false);
+  WiFi.softAP(AP_SSID, AP_PASS);
 
-  // Defer router STA scan slightly until NodeMCU finishes initial SoftAP association + self-test
+  // Allocate capture buffer AFTER Wi-Fi AP has secured its internal DRAM
+  if (psramFound()) {
+    shotBuf = (uint8_t*)ps_malloc(SHOT_MAX);
+    shotCap = shotBuf ? SHOT_MAX : 0;
+  } else if (ESP.getFreeHeap() > 130000) {
+    shotBuf = (uint8_t*)malloc(24000);
+    shotCap = shotBuf ? 24000 : 0;
+  }
+
   if (staSsid.length() > 0) {
+    // Defer initial STA scan 3.5s so NodeMCU finishes SoftAP association & wire test first
     bootStaPending = true;
     lastStaAttemptMs = millis();
   }
+
+  xTaskCreatePinnedToCore(workerTask, "GateNetWorker", 12288, nullptr, 1, &workerTaskHandle, 0);
 
   server.enableCORS(true);
   server.on("/", handleRoot);
