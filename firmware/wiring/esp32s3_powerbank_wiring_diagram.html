@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>RFID Gate Wiring – Direct USB Power (NodeMCU V3 + ESP32-S3 CAM + LD2410C)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--text:#1a2230;--muted:#5b6678;--line:#cfd6e0;--red:#d92d20;--amb:#d97706;--gnd:#667085;--blue:#2563eb;--pur:#7c3aed;--grn:#059669;--tea:#0d9488;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1520;--card:#18202e;--text:#eef2f7;--muted:#9aa6b8;--line:#344057;--gnd:#98a2b3;--red:#f97066;--amb:#fbbf24;--blue:#60a5fa;--pur:#a78bfa;--grn:#34d399;--tea:#2dd4bf}}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;padding:16px}
+main{max-width:900px;margin:0 auto}
+h1{font-size:22px;margin:4px 0}
+h2{font-size:17px;margin:0 0 10px}
+p{margin:0 0 8px}
+.sub{color:var(--muted);margin-bottom:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:14px}
+.wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase}
+tr:last-child td{border-bottom:0}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;background:var(--bg);padding:1px 6px;border-radius:5px;border:1px solid var(--line);white-space:nowrap}
+.n{display:inline-block;min-width:26px;text-align:center;font-weight:700;font-size:12px;color:#fff;border-radius:6px;padding:1px 5px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+.yes{border-left:4px solid var(--grn)}
+.warn{border-left:4px solid var(--red)}
+.info{border-left:4px solid var(--blue)}
+ul{margin:0;padding-left:20px}
+li{margin-bottom:5px}
+.steps label{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.steps label:last-child{border-bottom:0}
+.steps input{margin-top:4px;accent-color:var(--grn);flex-shrink:0}
+.steps input:checked+div{opacity:.5;text-decoration:line-through}
+svg{width:100%;min-width:640px;height:auto;display:block}
+svg text{fill:var(--text);font-family:inherit}
+.zone{fill:none;stroke:var(--line);stroke-width:2;stroke-dasharray:6 5}
+.box{fill:var(--card);stroke:var(--text);stroke-width:1.4}
+.w{fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.sm{font-size:11px;fill:var(--muted)!important}
+.t{font-size:12.5px;font-weight:700}
+.zt{font-size:14px;font-weight:800}
+</style>
+</head>
+<body>
+<main>
+<h1>HRMDC RFID Gate – Direct USB Wiring Guide</h1>
+<p class="sub">ESP8266 NodeMCU V3 + RC522 + 1.3" SH1106 OLED + ESP32-S3 CAM N16R8 + HLK-LD2410C Radar + 5V Buzzer (No Vibration Sensor)</p>
+
+<div class="card yes">
+<h2>Simple Direct USB Power (Power Bank)</h2>
+<ul>
+<li><b>NodeMCU V3:</b> plug a micro-USB cable straight into it. Its own 3.3V regulator and <code>3V3</code> pin power the RC522 and OLED.</li>
+<li><b>ESP32-S3 CAM:</b> plug a USB-A → USB-C cable straight into its <b>UART</b> USB-C port. The HLK-LD2410C radar and 5V buzzer take 5V from the S3's <code>5V</code> pin.</li>
+<li><b>If your power bank has 2 USB ports:</b> plug NodeMCU into Port 1 and ESP32-S3 CAM into Port 2 — you do <b>not</b> need the USB-C breakout, AMS1117, or 1N5819 diode (keep them as spares!).</li>
+<li><b>If your power bank has only 1 USB port:</b> plug USB-A→USB-C into your 4-pin USB-C breakout on the breadboard: wire Breakout <code>V → S3 5V</code> and <code>Breakout V → 1N5819 (stripe to VIN) → NodeMCU VIN</code>, plus Breakout <code>G → Common GND</code>.</li>
+<li><b>Always keep the shared GND wire</b> (<code>L2: NodeMCU GND ↔ S3 GND</code>) connected so the <code>D8 → IO21</code> alert pulse works reliably.</li>
+</ul>
+</div>
+
+<div class="card">
+<h2>Complete System Block Diagram</h2>
+<div class="wrap">
+<svg viewBox="0 0 780 465" role="img" aria-label="Dual-board RFID gate wiring diagram">
+<rect class="zone" x="10" y="10" width="330" height="445" rx="12"/>
+<rect class="zone" x="440" y="10" width="330" height="445" rx="12"/>
+<text class="zt" x="25" y="34">SYSTEM A · NodeMCU V3</text>
+<text class="zt" x="455" y="34">SYSTEM B · ESP32-S3 CAM N16R8</text>
+
+<rect class="box" x="25" y="58" width="155" height="38" rx="6"/><text class="t" x="102" y="81" text-anchor="middle">Power Bank (Port 1)</text>
+<rect class="box" x="25" y="148" width="155" height="74" rx="6"/><text class="t" x="102" y="178" text-anchor="middle">NodeMCU V3</text><text class="sm" x="102" y="197" text-anchor="middle">ESP8266 • Greeting Face</text><text class="sm" x="102" y="212" text-anchor="middle">D4 &amp; A0 Unused</text>
+<rect class="box" x="25" y="310" width="155" height="74" rx="6"/><text class="t" x="102" y="340" text-anchor="middle">RC522 + 1.3" OLED</text><text class="sm" x="102" y="359" text-anchor="middle">3.3V Only • SPI + I2C</text>
+
+<path class="w" stroke="var(--red)" d="M102 96 V148"/>
+<text class="sm" x="112" y="126">micro-USB cable</text>
+<path class="w" stroke="var(--amb)" d="M60 222 V310"/>
+<text class="sm" x="68" y="270">3V3 pin</text>
+<path class="w" stroke="var(--blue)" d="M142 222 V310"/>
+<text class="sm" x="150" y="264">OLED: D1, D2</text>
+<text class="sm" x="150" y="280">RFID: D3,D0,D5-D7</text>
+
+<rect class="box" x="458" y="148" width="156" height="114" rx="6"/><text class="t" x="536" y="190" text-anchor="middle">ESP32-S3 CAM</text><text class="sm" x="536" y="208" text-anchor="middle">OV2640 + OPI PSRAM</text><text class="sm" x="536" y="224" text-anchor="middle">IO1/42 • IO14 • IO21</text>
+<rect class="box" x="632" y="176" width="130" height="40" rx="6"/><text class="t" x="697" y="200" text-anchor="middle">Power Bank Port 2</text>
+<rect class="box" x="458" y="310" width="116" height="62" rx="6"/><text class="t" x="516" y="335" text-anchor="middle">HLK-LD2410C</text><text class="sm" x="516" y="353" text-anchor="middle">Radar • 5V VCC • 256k</text>
+<rect class="box" x="590" y="310" width="168" height="62" rx="6"/><text class="t" x="674" y="335" text-anchor="middle">5V Buzzer + BC547</text><text class="sm" x="674" y="353" text-anchor="middle">1kΩ + 10kΩ PD + 1N4007</text>
+
+<path class="w" stroke="var(--red)" d="M632 196 H614"/>
+<text class="sm" x="623" y="187" text-anchor="middle">USB-C</text>
+<path class="w" stroke="var(--red)" d="M516 262 V310"/>
+<path class="w" stroke="var(--red)" d="M674 262 V310 M590 262 H674"/>
+<text class="sm" x="546" y="289">5V pin</text>
+<text class="sm" x="598" y="400">Radar TX→IO1, RX→IO42</text>
+<text class="sm" x="598" y="416">Buzzer: IO14 → 1kΩ → BC547 B</text>
+
+<path class="w" stroke="var(--pur)" d="M180 186 H458"/>
+<text class="t" x="392" y="168" text-anchor="middle" style="fill:var(--pur)">D8 → 1kΩ → IO21</text>
+<text class="sm" x="392" y="182" text-anchor="middle">(+ 10kΩ IO21→GND)</text>
+<path class="w" stroke="var(--gnd)" stroke-dasharray="2 6" d="M180 242 H458"/>
+<text class="t" x="392" y="262" text-anchor="middle" style="fill:var(--gnd)">GND ↔ GND (Required!)</text>
+</svg>
+</div>
+<p style="margin-top:8px"><span class="dot" style="background:var(--red)"></span>5V &nbsp; <span class="dot" style="background:var(--amb)"></span>3.3V &nbsp; <span class="dot" style="background:var(--blue)"></span>data &nbsp; <span class="dot" style="background:var(--pur)"></span>board trigger &nbsp; <span class="dot" style="background:var(--gnd)"></span>ground</p>
+</div>
+
+<div class="card warn">
+<h2>Must-Know Safety Rules</h2>
+<ul>
+<li>RC522 and OLED: <b>3.3V ONLY</b> (never 5V!). HLK-LD2410C Radar &amp; 5V Buzzer: <b>5V</b> (radar TX/RX are 3.3V TTL safe).</li>
+<li>Tie all GNDs inside each board together, and add <b>1 shared GND wire</b> between NodeMCU and ESP32-S3.</li>
+<li>Use USB <b>data</b> cables (not charge-only cables) so you can upload code cleanly.</li>
+<li>Capacitors: <b>long leg = +</b>, <b>white/silver stripe = −</b>. Check sleeve voltage rating is ≥ 10V / 16V.</li>
+<li>On ESP32-S3 CAM N16R8: <b>NEVER connect wires to GPIO35, 36, 37</b> (Octal PSRAM) or <b>GPIO4–18</b> camera bus (only <code>GPIO14</code> is free for the buzzer!).</li>
+</ul>
+</div>
+
+<div class="card">
+<h2><span class="dot" style="background:var(--red)"></span>SYSTEM A · NodeMCU V3 + RC522 + 1.3" OLED</h2>
+<div class="wrap"><table>
+<tr><th>#</th><th>From</th><th>To</th><th>Note</th></tr>
+<tr><td><span class="n" style="background:var(--red)">A1</span></td><td>Power bank Port 1</td><td>NodeMCU micro-USB port</td><td>Put <code>1000µF + 0.1µF</code> across <code>VIN/GND</code> (or <code>VU/GND</code>)</td></tr>
+<tr><td><span class="n" style="background:var(--amb)">A2</span></td><td>NodeMCU <code>3V3</code></td><td>Breadboard 3.3V rail</td><td>Put <code>100µF + 0.1µF</code> across <code>3.3V/GND</code></td></tr>
+<tr><td><span class="n" style="background:var(--gnd)">A3</span></td><td>NodeMCU <code>GND</code></td><td>Breadboard GND rail A</td><td></td></tr>
+</table></div>
+
+<p style="margin:14px 0 6px"><b>1.3" SH1106 I2C OLED</b> (verify printed <code>GND / VCC / SCL / SDA</code> silkscreen order!)</p>
+<div class="wrap"><table>
+<tr><th>#</th><th>OLED Pin</th><th>Connect To</th></tr>
+<tr><td><span class="n" style="background:var(--amb)">O1</span></td><td><code>VCC</code></td><td>Breadboard 3.3V rail</td></tr>
+<tr><td><span class="n" style="background:var(--gnd)">O2</span></td><td><code>GND</code></td><td>Breadboard GND rail A</td></tr>
+<tr><td><span class="n" style="background:var(--blue)">O3</span></td><td><code>SCL</code></td><td>NodeMCU <code>D1</code> (GPIO5)</td></tr>
+<tr><td><span class="n" style="background:var(--blue)">O4</span></td><td><code>SDA</code></td><td>NodeMCU <code>D2</code> (GPIO4)</td></tr>
+</table></div>
+
+<p style="margin:14px 0 6px"><b>MF RC522 Card Reader</b> (leave <code>D4</code> &amp; <code>A0</code> empty — no vibration sensor)</p>
+<div class="wrap"><table>
+<tr><th>#</th><th>RC522 Pin</th><th>Connect To</th></tr>
+<tr><td><span class="n" style="background:var(--amb)">R1</span></td><td><code>3.3V</code></td><td>Breadboard 3.3V rail (+ <code>0.1µF</code> ceramic across <code>3.3V/GND</code>)</td></tr>
+<tr><td><span class="n" style="background:var(--gnd)">R2</span></td><td><code>GND</code></td><td>Breadboard GND rail A</td></tr>
+<tr><td><span class="n" style="background:var(--blue)">R3</span></td><td><code>SDA (SS)</code></td><td>NodeMCU <code>D3</code> (GPIO0)</td></tr>
+<tr><td><span class="n" style="background:var(--blue)">R4</span></td><td><code>RST</code></td><td>NodeMCU <code>D0</code> (GPIO16)</td></tr>
+<tr><td><span class="n" style="background:var(--blue)">R5</span></td><td><code>SCK</code></td><td>NodeMCU <code>D5</code> (GPIO14)</td></tr>
+<tr><td><span class="n" style="background:var(--blue)">R6</span></td><td><code>MISO</code></td><td>NodeMCU <code>D6</code> (GPIO12)</td></tr>
+<tr><td><span class="n" style="background:var(--blue)">R7</span></td><td><code>MOSI</code></td><td>NodeMCU <code>D7</code> (GPIO13)</td></tr>
+<tr><td></td><td><code>IRQ</code></td><td>Leave unconnected</td></tr>
+</table></div>
+</div>
+
+<div class="card">
+<h2><span class="dot" style="background:var(--tea)"></span>SYSTEM B · ESP32-S3 CAM N16R8 + HLK-LD2410C + 5V Buzzer</h2>
+<p style="color:var(--muted)">HLK-LD2410C 5-pin header order (left → right): <code>TX | RX | OUT | GND | VCC</code></p>
+<div class="wrap"><table>
+<tr><th>#</th><th>From</th><th>To</th><th>Note</th></tr>
+<tr><td><span class="n" style="background:var(--red)">B1</span></td><td>Power bank Port 2</td><td>ESP32-S3 <b>UART</b> USB-C port</td><td>Put <code>1000µF + 0.1µF</code> right across S3 <code>5V/GND</code></td></tr>
+<tr><td><span class="n" style="background:var(--red)">B2</span></td><td>S3 <code>5V</code> pin</td><td>HLK-LD2410C <code>VCC</code> (Pin 5)</td><td>Put <code>0.1µF</code> across radar <code>VCC/GND</code></td></tr>
+<tr><td><span class="n" style="background:var(--gnd)">B3</span></td><td>S3 <code>GND</code> pin</td><td>HLK-LD2410C <code>GND</code> (Pin 4)</td><td></td></tr>
+<tr><td><span class="n" style="background:var(--blue)">B4</span></td><td>HLK-LD2410C <code>TX</code> (Pin 1)</td><td>S3 <code>IO1</code></td><td>Radar <code>OUT</code> (Pin 3) stays empty</td></tr>
+<tr><td><span class="n" style="background:var(--blue)">B5</span></td><td>HLK-LD2410C <code>RX</code> (Pin 2)</td><td>S3 <code>IO42</code></td><td>256000 baud Hardware Serial1</td></tr>
+</table></div>
+
+<p style="margin:14px 0 6px"><b>5V Buzzer Circuit</b> (BC547 flat face toward you, legs down: <code>Left = C</code>, <code>Mid = B</code>, <code>Right = E</code>)</p>
+<div class="wrap"><table>
+<tr><th>#</th><th>From</th><th>To</th></tr>
+<tr><td><span class="n" style="background:var(--tea)">Z1</span></td><td>S3 <code>IO14</code></td><td><code>1 kΩ</code> → BC547 <code>B</code> (Middle leg)</td></tr>
+<tr><td><span class="n" style="background:var(--tea)">Z2</span></td><td>S3 <code>IO14</code></td><td><code>10 kΩ</code> pull-down → Breadboard GND B</td></tr>
+<tr><td><span class="n" style="background:var(--gnd)">Z3</span></td><td>BC547 <code>E</code> (Right leg)</td><td>Breadboard GND B</td></tr>
+<tr><td><span class="n" style="background:var(--tea)">Z4</span></td><td>BC547 <code>C</code> (Left leg)</td><td>5V Buzzer <code>−</code> (short leg)</td></tr>
+<tr><td><span class="n" style="background:var(--red)">Z5</span></td><td>5V Buzzer <code>+</code> (long leg)</td><td>S3 <code>5V</code> pin</td></tr>
+<tr><td><span class="n" style="background:var(--red)">Z6</span></td><td><code>1N4007</code> across Buzzer</td><td>Silver stripe → Buzzer <code>+</code> (5V), black end → Buzzer <code>−</code></td></tr>
+</table></div>
+</div>
+
+<div class="card">
+<h2><span class="dot" style="background:var(--pur)"></span>The Two Wires Between System A and System B</h2>
+<div class="wrap"><table>
+<tr><th>#</th><th>From</th><th>To</th><th>Note</th></tr>
+<tr><td><span class="n" style="background:var(--pur)">L1</span></td><td>NodeMCU <code>D8</code></td><td><code>1 kΩ</code> → S3 <code>IO21</code></td><td>Also connect <code>10 kΩ</code> from S3 <code>IO21 → GND</code> (prevents false alerts!)</td></tr>
+<tr><td><span class="n" style="background:var(--gnd)">L2</span></td><td>NodeMCU <code>GND</code></td><td>S3 <code>GND</code></td><td>Required common voltage reference!</td></tr>
+</table></div>
+</div>
+
+<div class="card info">
+<h2>How Everything Works Together (Your Plan)</h2>
+<ul>
+<li><b>HLK-LD2410C + Greeting Face OLED:</b> Reads live presence/distance at 256k baud and streams 12.5 Hz UDP to NodeMCU. OLED sleeps (`z Z Z`), wakes and eye-tracks within 3 m, smiles and cycles moods within 1.5 m, surprises at `&lt;60 cm`, and says `Bye!`. Danger is evaluated cleanly (`SAFE / CLOSE / CAUTION`) <b>without triggering the buzzer or camera</b>.</li>
+<li><b>MF RC522 Attendance:</b> Fast Keep-Alive HTTPS scan (`https://hrmdc.vercel.app/api/attendance/scan`), card writer (`/api/attendance/write`), and OLED confirmation (`OK! / LATE / EXIT`).</li>
+<li><b>Multi-Scan Anti-Abuse:</b> Tapping the same card <code>3×</code> in 15s (when website Attendance Test Mode is OFF) or rapid spamming pulses <code>D8 → IO21</code> (200 ms). ESP32-S3 immediately snaps a <b>VGA OV2640 photo</b> (with crisp 10 MHz XCLK), uploads it to the website on Core 0, and sounds the <b>5V buzzer alarm</b>!</li>
+</ul>
+</div>
+
+<div class="card">
+<h2>Build Checklist (Tap to Tick Off)</h2>
+<div class="steps">
+<label><input type="checkbox"><div><b>Prep ESP32-S3 CAM:</b> Solder headers onto S3 CAM (and RC522 if needed). With power OFF, lift white FPC latch, slide OV2640 camera ribbon straight in, lock latch.</div></label>
+<label><input type="checkbox"><div><b>Wire System A (USB unplugged):</b> A2, A3, O1–O4, R1–R7. Leave <code>D4</code>, <code>A0</code>, <code>RX</code>, <code>TX</code> empty.</div></label>
+<label><input type="checkbox"><div><b>Test System A rails:</b> Plug NodeMCU into power bank briefly and verify ~3.3V between <code>3V3</code> &amp; <code>GND</code> (no short). Unplug.</div></label>
+<label><input type="checkbox"><div><b>Wire System B (USB unplugged):</b> Buzzer circuit (Z1–Z6) and HLK-LD2410C radar (B2–B5).</div></label>
+<label><input type="checkbox"><div><b>Connect cross-board wires:</b> L1 (<code>D8 → 1kΩ → IO21</code> + <code>10kΩ IO21 → GND</code>) and L2 (<code>GND ↔ GND</code>).</div></label>
+<label><input type="checkbox"><div><b>Check S3 5V pin:</b> Plug S3 UART USB-C port into power bank and verify ~4.7–5.0V on S3 <code>5V</code> pin before powering on fully.</div></label>
+<label><input type="checkbox"><div><b>First Wi-Fi Setup:</b> Power both boards. On your phone, join <code>College-RFID-AP</code>, open <code>http://192.168.4.1</code>, and save your college Wi-Fi. NodeMCU automatically shares Wi-Fi with ESP32-S3!</div></label>
+</div>
+</div>
+
+<div class="card">
+<h2>Arduino IDE Upload Settings</h2>
+<ul>
+<li><b>Board 1 (<code>esp8266_rfid_gate_v2.ino</code>):</b> Board = <code>NodeMCU 1.0 (ESP-12E Module)</code>. Zero extra OLED libraries needed! Unplug <code>D3</code> only if upload/boot stalls on PC USB.</li>
+<li><b>Board 2 (<code>esp32s3_cam_security_hub.ino</code>):</b> Connect PC to the <b>UART</b> USB-C port → Board = <code>ESP32S3 Dev Module</code> · Flash Size = <code>16MB (128Mb)</code> · PSRAM = <b>OPI PSRAM</b> (critical!) · USB CDC On Boot = <code>Disabled</code> (or <code>Enabled</code> if using the native USB port).</li>
+</ul>
+</div>
+</main>
+</body>
+</html>

@@ -1,0 +1,171 @@
+================================================================================
+COLLEGE SMART RFID GATE + SECURITY CAMERA — ROBOTECHSHOP AVAILABILITY & PRICES
+Store: https://robotechshop.com/ (Checked Live: 2026-12-18)
+ESP8266 NodeMCU V3 + ESP32-CAM Dual-Board Split (All 22 Audited Items)
+================================================================================
+
+SUMMARY OF AVAILABILITY ON ROBOTECHSHOP.COM:
+  - 19 of 22 exact audited items are IN STOCK right now.
+  - 3 of 22 exact items are NOT AVAILABLE / OUT OF STOCK:
+      * #3  HLK-LD2402 24GHz Radar       -> NOT LISTED (In-stock substitute: HLK-LD2410C @ BDT 700 — different voltage/baud/protocol!)
+      * #6  801S Vibration Sensor (4-pin)-> NOT LISTED (In-stock substitute: SW-18015P 3-pin @ BDT 250 — DO only, no AO pin!)
+      * #8  5V 3A USB Type-C Adapter     -> OUT OF STOCK (RPi 4 Adapter @ BDT 500 is OOS; 5V 5A SMPS @ BDT 480 is OOS)
+
+--------------------------------------------------------------------------------
+PART 1: CORE MODULES & SENSORS (7 ITEMS)
+--------------------------------------------------------------------------------
+
+1. ESP8266 NodeMCU V3 CH340 (Qty: 1) — BDT 300 [IN STOCK — USB Type-C Version]
+   Product: ESP8266 Development Board CH340 Type-C WiFi Module NodeMCU Lua ESP8266 V3 Lolin
+   Link:    https://robotechshop.com/shop/development-tools/esp/esp8266-development-board-ch340-type-c-wifi-module-nodemcu-lua-esp8266-v3-lolin/
+   Note:    Micro-USB CH340 version (BDT 270) is currently OUT OF STOCK:
+            https://robotechshop.com/shop/development-tools/esp/nodemcu-v3-esp8266-wifi-module-development-board-with-ch340/
+            Type-C LoLin V3 is electrically identical; verify USB-C plug clearance on side cutout if using the 3D-printed case.
+
+2. ESP32-CAM OV2640 + ESP32-CAM-MB Programmer (Qty: 1 + 1) — BDT 830 combined [BOTH IN STOCK]
+   (Sold separately — BDT 310 cheaper than RoboticsBD's BDT 1,140 bundle!)
+   2a. ESP32-CAM WiFi + Bluetooth Camera Module (OV2640) — BDT 640 [IN STOCK]
+       Link: https://robotechshop.com/shop/development-tools/esp/esp32-cam-wifi-bluetooth-camera-module/
+   2b. Micro USB Programmer Shield for ESP32-CAM (ESP32-CAM-MB) — BDT 190 [IN STOCK]
+       Link: https://robotechshop.com/shop/breakout-boards/micro-usb-programmer-shield-for-esp32-cam-plug-play-ftdi-alternative-with-auto-reset-boot-buttons/
+
+3. HLK-LD2402 24GHz Static Human Presence Radar (Qty: 1) — [NOT AVAILABLE ON ROBOTECHSHOP]
+   Closest In-Stock Substitute on RobotechShop:
+   - HLK-LD2410C 24GHz Wave 5M Human Presence Radar Sensor Motion Module — BDT 700 [IN STOCK]
+     Link: https://robotechshop.com/shop/sensors/hlk-ld2410c-24ghz-wave-5m-human-presence-radar-sensor-motion-module/
+   IMPORTANT DIFFERENCES IF USING HLK-LD2410C INSTEAD OF HLK-LD2402:
+     * Power: LD2410C requires 5V (not 3.3V; UART logic is 3.3V safe for ESP32-CAM).
+     * Firmware: LD2410C defaults to 256000 baud binary frames (LD2402 uses 115200 baud ASCII/binary) — firmware UART baud/parser needs a small update.
+     * Size: 16 x 22 mm (vs LD2402 20 x 20 mm).
+     * Tip: Buying exact HLK-LD2402 from RoboticsBD (BDT 480) is BDT 220 cheaper and works drop-in with zero firmware/SCAD edits!
+
+4. MF RC522 RFID Module (Qty: 1) — BDT 160 [IN STOCK]
+   Product: MFRC-522 RFID Module
+   Link:    https://robotechshop.com/shop/module/mfrc-522-rfid-module/
+   Note:    Confirm whether a card/keyfob is included; extra 13.56MHz MIFARE 1K cards are IN STOCK at BDT 28 each:
+            https://robotechshop.com/shop/miscellaneous/rfid-card-13-56mhz/
+
+5. 1.3 Inch I2C OLED Display Module 128x64 (4-Pin) (Qty: 1) — BDT 375 [IN STOCK]
+   Product: 1.3 Inch I2C OLED Display Module 128x64 for Arduino, ESP32 & Microcontrollers
+   Link:    https://robotechshop.com/shop/displays/1-3-inch-i2c-oled-display-module-128x64-for-arduino-esp32-microcontrollers/
+   Note:    Always match VCC/GND silkscreen on PCB before powering! (Our firmware supports both SH1106 & SSD1306 + 180-deg flip.)
+
+6. 801S Vibration Sensor Module (4-Pin DO + AO) (Qty: 1) — [NOT AVAILABLE ON ROBOTECHSHOP]
+   Closest In-Stock Substitute on RobotechShop:
+   - Vibration sensor (SW-18015P module) — BDT 250 [IN STOCK]
+     Link: https://robotechshop.com/shop/sensors/vibration-sensor/
+   IMPORTANT DIFFERENCES IF USING SW-18015P INSTEAD OF 801S:
+     * Outputs HIGH at rest and drops LOW on vibration (boot-safe on NodeMCU D4 FALLING IRQ!).
+     * 3-pin module (VCC, GND, DO only) — has NO AO analog output pin, so secondary A0 intensity confirmation is unavailable (rely on tuning the onboard pot + firmware hit count).
+
+7. Active Buzzer 5V (Qty: 1) — BDT 20 [IN STOCK]
+   Product: Active Buzzer Module for Arduino | Loud Alarm Beeper
+   Link:    https://robotechshop.com/shop/audio/buzzer/
+
+--------------------------------------------------------------------------------
+PART 2: SINGLE 5V POWER SUPPLY, PROTECTION, FILTERING & WIRING (15 ITEMS)
+--------------------------------------------------------------------------------
+
+8. 5V 3A USB Type-C Power Supply Adapter (Qty: 1) — [OUT OF STOCK ON ROBOTECHSHOP]
+   Listed (Currently OUT OF STOCK):
+   - Raspberry Pi 4 Power Adapter — BDT 500 [OUT OF STOCK]
+     Link: https://robotechshop.com/shop/raspberry-pi/raspberry-pi-4-power-adapter/
+   - 220V AC to 5V DC 5A SMPS (25W) — BDT 480 [OUT OF STOCK]
+     Link: https://robotechshop.com/shop/%e2%80%a2prototyping/power/220v-ac-to-5v-dc-power-supply-5a-smps-25w/
+   In-Stock Alternatives on RobotechShop:
+   - Option A (Recommended 5V 3A regulated alt — BDT 275 total):
+     * 12V Adapter 2Amp (BDT 190, IN STOCK): https://robotechshop.com/shop/adapter/12v-adapter/
+     * LM2596S DC-DC Buck Step-Down Module Fixed 5V 3A (BDT 85, IN STOCK): https://robotechshop.com/shop/module/lm2596s-dc-dc-buck-step-down-module-fixed-5v-3a/
+   - Option B (Budget barrel adapter — BDT 110, IN STOCK, tighter 2A margin):
+     * 5V Adapter 2Amp (barrel plug, NOT USB-C): https://robotechshop.com/shop/adapter/5v-adapter/
+       (Only recommended if ESP32-CAM Flash LED is toggled OFF in web UI and 1000uF cap is right at ESP32-CAM 5V/GND.)
+   - Option C (Best for USB-C enclosure cutout): Buy a genuine 5V 3A Type-C adapter from RoboticsBD (~BDT 470) or local shop.
+
+9. USB Type-C Female Breakout Board 4-Pin (Qty: 1) — BDT 25 [IN STOCK]
+   Product: USB Type-C Female Breakout Board 4 Pin, Type-C to DIP Adapter V D- D+ G
+   Link:    https://robotechshop.com/shop/breakout-boards/usb-type-c-female-breakout-board-4-pin-type-c-to-dip-adapter-v-d-d-g/
+   (Optional Right-Angle pre-pinned version — BDT 30 [IN STOCK]:
+    https://robotechshop.com/shop/breakout-boards/usb-type-c-female-breakout-board-with-header-pins-4-pin-right-angle-v-d-d-g/)
+
+10. AMS1117-3.3V Step-Down Regulator Module (Qty: 1) — BDT 30 [IN STOCK]
+    Product: AMS1117-3.3V Power Supply Module – 4.5V–7V to 3.3V Voltage Regulator
+    Link:    https://robotechshop.com/shop/module/4-5v-7v-to-3-3v-ams1117-3-3v-power-supply-module-voltage-regulator/
+
+11. BC547 NPN Transistor (Pack of 5) (Qty: 1 pack) — BDT 20 [IN STOCK]
+    Product: BC 547 NPN (5Pcs)  (Flat face C-B-E — matches our audited wiring!)
+    Link:    https://robotechshop.com/shop/components/transistors/bc-547-5pcs/
+
+12. 1N4007 Diode (Pack of 5) (Qty: 1 pack) — BDT 10 [IN STOCK]
+    Product: 1N4007 1A 1000V General Purpose Rectifier Diode 5pcs
+    Link:    https://robotechshop.com/shop/components/general/1n4007-1a-1000v-general-purpose-rectifier-diode-5pcs/
+
+13. 1N5819 Schottky Diode (Pack of 5) (Qty: 1 pack) — BDT 20 [IN STOCK]
+    Product: 1N5819 Schottky Barrier Rectifier, Diode 5pcs
+    Link:    https://robotechshop.com/shop/components/general/1n5819-schottky-barrier-rectifier/
+
+14. 1 kOhm 1/4W Resistor (Pack of 10 — Select "1K" in dropdown) (Qty: 1 pack) — BDT 8 [IN STOCK]
+    Product: Resistor Collection 10Pcs (Variation: Resistance = 1K)
+    Link:    https://robotechshop.com/shop/components/resistors/resistors-collection-10pcs/
+
+15. 10 kOhm 1/4W Resistor (Pack of 10 — Select "10K" in dropdown) (Qty: 1 pack) — BDT 8 [IN STOCK]
+    Product: Resistor Collection 10Pcs (Variation: Resistance = 10K)
+    Link:    https://robotechshop.com/shop/components/resistors/resistors-collection-10pcs/
+
+16. 1000uF Electrolytic Capacitor (Select "1000UF 1Pc" in dropdown) (Qty: 1) — BDT 10 [IN STOCK]
+    Product: Capacitor Collections (Variation: Capacitance = 1000UF 1Pc; confirm >= 10V/16V rating on delivery)
+    Link:    https://robotechshop.com/shop/components/capacitors/robotechshop-capacitor-kit/
+
+17. 100uF Electrolytic Capacitor (Select "100UF 1Pc" in dropdown) (Qty: 1) — BDT 8 [IN STOCK]
+    Product: Capacitor Collections (Variation: Capacitance = 100UF 1Pc; confirm >= 10V/16V rating on delivery)
+    Link:    https://robotechshop.com/shop/components/capacitors/robotechshop-capacitor-kit/
+
+18. 0.1uF (104) Ceramic Capacitors (Select "100NF 104C 5Pcs" in dropdown) (Qty: 1 pack) — BDT 5 [IN STOCK]
+    Product: Capacitor Collections (Variation: Capacitance = 100NF 104C 5Pcs)
+    Link:    https://robotechshop.com/shop/components/capacitors/robotechshop-capacitor-kit/
+
+19. Male Pin Header 2.54mm 40-Pin Straight (Qty: 1) — BDT 10 [IN STOCK]
+    Product: Male Headers – Straight Break Away 40Pin
+    Link:    https://robotechshop.com/shop/%e2%80%a2prototyping/connectors/break-away-headers-straight/
+
+20. Breadboard 830 Points Full Size (Qty: 1) — BDT 140 [IN STOCK]
+    Product: Breadboard 830 Points Regular Size | Solderless Project Board
+    Link:    https://robotechshop.com/shop/%e2%80%a2prototyping/boards/bread-board-a-grade/
+
+21. Jumper Wires M-M (20 Pcs) + M-F (20 Pcs) (Qty: 1 + 1) — BDT 100 (50 + 50) [IN STOCK]
+    (Buy 2x of each = BDT 200 if you want 40+40 pcs like RoboticsBD's 40-pc sets)
+    - Male to Male Jumper Wire (20PCS) — BDT 50:
+      https://robotechshop.com/shop/cables/jumper-wire/male-to-male-jumper-connector20pc/
+    - Male to Female Jumper Wire (20PCS) — BDT 50:
+      https://robotechshop.com/shop/cables/jumper-wire/male-to-female-jumper-connector20pc/
+
+22. Jumper Wires F-F (20 Pcs) (Qty: 1) — BDT 50 [IN STOCK]
+    Product: Female to Female Jumper Wire Connector (20PCS)
+    Link:    https://robotechshop.com/shop/cables/jumper-wire/jumper-wire-female-to-female20pcs/
+
+--------------------------------------------------------------------------------
+OPTIONAL 3D-PRINTED ENCLOSURE EXTRA ON ROBOTECHSHOP (IN STOCK)
+--------------------------------------------------------------------------------
+- Universal Prototype PCB / Veroboard (4.5cm x 14.5cm, cut to 48 x 36 mm) — BDT 40 [IN STOCK]
+  Link: https://robotechshop.com/shop/breakout-boards/strip-board/
+
+================================================================================
+COST SUMMARY & COMPARISON (EXCLUDING COURIER)
+================================================================================
+1. 19 Exact In-Stock Items on RobotechShop ONLY:                  BDT 2,129
+   (If you already own NodeMCU V3 + RC522, -BDT 460):             BDT 1,669
+
+2. All 22 Items from RobotechShop (using substitutes for #3, #6, #8):
+   - 19 Exact In-Stock Items:                                     BDT 2,129
+   - #3 Substitute (HLK-LD2410C instead of HLK-LD2402):         + BDT   700
+   - #6 Substitute (SW-18015P instead of 801S):                 + BDT   250
+   - #8 Substitute (12V 2A Adapter + LM2596S 5V 3A Buck):       + BDT   275
+   TOTAL (Single-Shop RobotechShop with substitutes):             BDT 3,354
+   (Note: Drop #9 USB-C Breakout -BDT 25 if using Option A buck -> BDT 3,329)
+
+3. BEST HYBRID (100% EXACT AUDITED PARTS — ZERO FIRMWARE/SCAD CHANGES!):
+   - 19 Exact In-Stock Items from RobotechShop:                   BDT 2,129
+   - 3 Missing Exact Items from RoboticsBD:
+     * HLK-LD2402 (BDT 480) + 801S (BDT 380) + 5V 3A Type-C (BDT 470) = BDT 1,330
+   COMBINED TOTAL (100% Exact Spec):                              BDT 3,459
+   (Saves ~BDT 596 before extra courier vs buying all 22 on RoboticsBD @ ~BDT 4,055!)
+================================================================================

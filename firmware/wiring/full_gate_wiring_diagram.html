@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>HRMDC Full Gate Wiring Diagram (No Buzzer)</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #ffffff;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    padding: 20px;
+    display: flex;
+    justify-content: center;
+  }
+  svg {
+    width: 100%;
+    max-width: 1760px;
+    height: auto;
+    display: block;
+    background: #ffffff;
+  }
+  .title { font-size: 26px; font-weight: 700; fill: #1e293b; }
+  .subtitle { font-size: 15px; font-weight: 500; fill: #475569; }
+  .board-title { font-size: 19px; font-weight: 700; fill: #0f172a; }
+  .rail-lbl { font-size: 15px; font-weight: 700; fill: #1e293b; }
+  .box-title { font-size: 18px; font-weight: 700; fill: #0f172a; }
+  .box-sub { font-size: 12.5px; font-weight: 500; fill: #475569; }
+  .pin { font-size: 13.5px; font-weight: 600; fill: #0f172a; }
+  .pin-muted { font-size: 12.5px; font-weight: 500; fill: #64748b; }
+  .comp-val { font-size: 13.5px; font-weight: 700; fill: #1e293b; }
+  .comp-note { font-size: 11.5px; font-weight: 500; fill: #475569; }
+  .legend-txt { font-size: 14.5px; font-weight: 600; fill: #1e293b; }
+  .badge-txt { font-size: 13px; font-weight: 700; fill: #0f172a; }
+</style>
+</head>
+<body>
+<svg viewBox="0 0 1760 1040" xmlns="http://www.w3.org/2000/svg">
+  <!-- Clean White Canvas -->
+  <rect x="0" y="0" width="1760" height="1040" fill="#ffffff"/>
+
+  <!-- Header -->
+  <text x="36" y="42" class="title">HRMDC RFID Gate — Full System Wiring Diagram (Both Breadboards)</text>
+  <text x="36" y="68" class="subtitle">NodeMCU ESP8266 V3 (RC522 + 1.3" SH1106 OLED)  +  ESP32-S3 CAM N16R8 (OV2640 + HLK-LD2410C Radar)   •   Active setup without buzzer / vibration sensor</text>
+
+  <!-- ==================== POWER BANK TOP STRIP ==================== -->
+  <rect x="610" y="84" width="540" height="72" rx="12" fill="#e8eef5" stroke="#475569" stroke-width="2"/>
+  <text x="880" y="112" text-anchor="middle" class="box-title">Dual-Port USB Power Bank (5V)</text>
+  <text x="880" y="138" text-anchor="middle" class="box-sub">Unplug BOTH USB cables before moving any wire</text>
+  <circle cx="634" cy="120" r="6" fill="#1e293b"/>
+  <text x="646" y="125" class="pin">Port 1</text>
+  <circle cx="1126" cy="120" r="6" fill="#1e293b"/>
+  <text x="1072" y="125" class="pin">Port 2</text>
+
+  <!-- ==================== BREADBOARD 1 (LEFT - 3.3V) ==================== -->
+  <rect x="36" y="182" width="790" height="752" rx="18" fill="#f5f2ea" stroke="#9ca3af" stroke-width="2"/>
+  <text x="58" y="214" class="board-title">Breadboard 1 (Left): NodeMCU + OLED + RC522 [3.3V]</text>
+
+  <!-- Top 3.3V Rail -->
+  <text x="58" y="246" class="rail-lbl" style="fill:#c62828">3.3V rail (+)</text>
+  <line x1="58" y1="262" x2="804" y2="262" stroke="#e65100" stroke-width="6" stroke-linecap="round"/>
+
+  <!-- Bottom GND Rail -->
+  <line x1="58" y1="882" x2="804" y2="882" stroke="#2563eb" stroke-width="6" stroke-linecap="round"/>
+  <text x="58" y="914" class="rail-lbl" style="fill:#1d4ed8">GND rail (-)</text>
+
+  <!-- Power Filter Caps on BB1 (Far Left: x=76 & x=120) -->
+  <!-- 100uF Electrolytic Cap -->
+  <line x1="76" y1="262" x2="76" y2="540" stroke="#e65100" stroke-width="3"/>
+  <circle cx="76" cy="262" r="5" fill="#e65100"/>
+  <line x1="76" y1="598" x2="76" y2="882" stroke="#1e293b" stroke-width="3"/>
+  <circle cx="76" cy="882" r="5" fill="#1e293b"/>
+  <rect x="52" y="540" width="48" height="58" rx="6" fill="#d1d5db" stroke="#475569" stroke-width="2"/>
+  <rect x="52" y="582" width="48" height="16" rx="2" fill="#64748b"/>
+  <text x="76" y="564" text-anchor="middle" class="comp-val">100 uF</text>
+  <text x="76" y="578" text-anchor="middle" class="comp-note">+ top</text>
+  <rect x="46" y="604" width="60" height="18" rx="4" fill="#f5f2ea"/>
+  <text x="76" y="617" text-anchor="middle" class="comp-note">stripe (-)</text>
+
+  <!-- 0.1uF Ceramic Cap -->
+  <line x1="122" y1="262" x2="122" y2="548" stroke="#e65100" stroke-width="2.5"/>
+  <circle cx="122" cy="262" r="5" fill="#e65100"/>
+  <line x1="122" y1="590" x2="122" y2="882" stroke="#1e293b" stroke-width="2.5"/>
+  <circle cx="122" cy="882" r="5" fill="#1e293b"/>
+  <rect x="104" y="548" width="36" height="42" rx="14" fill="#f59e0b" stroke="#92400e" stroke-width="2"/>
+  <text x="122" y="574" text-anchor="middle" class="comp-val" style="font-size:12px">104</text>
+  <rect x="98" y="596" width="48" height="18" rx="4" fill="#f5f2ea"/>
+  <text x="122" y="609" text-anchor="middle" class="comp-note">0.1 uF</text>
+
+  <!-- 1.3" SH1106 OLED Module (Top Center of BB1) -->
+  <rect x="184" y="294" width="200" height="136" rx="12" fill="#f3e7d1" stroke="#475569" stroke-width="2"/>
+  <text x="284" y="320" text-anchor="middle" class="box-title">1.3" SH1106 OLED</text>
+  <text x="284" y="338" text-anchor="middle" class="box-sub">I2C Address 0x3C (4-Pin)</text>
+
+  <!-- OLED Power on Left Edge (cleanly below title!) -->
+  <text x="196" y="365" class="pin">VCC</text>
+  <circle cx="184" cy="360" r="5" fill="#e65100"/>
+  <polyline points="184,360 150,360 150,262" fill="none" stroke="#e65100" stroke-width="3"/>
+  <circle cx="150" cy="262" r="5" fill="#e65100"/>
+
+  <text x="196" y="401" class="pin">GND</text>
+  <circle cx="184" cy="396" r="5" fill="#1e293b"/>
+  <polyline points="184,396 164,396 164,882" fill="none" stroke="#1e293b" stroke-width="3"/>
+  <circle cx="164" cy="882" r="5" fill="#1e293b"/>
+
+  <!-- OLED Signal Pins on Right -->
+  <text x="372" y="363" text-anchor="end" class="pin">SCL</text> <circle cx="384" cy="358" r="5.5" fill="#2563eb"/>
+  <text x="372" y="401" text-anchor="end" class="pin">SDA</text> <circle cx="384" cy="396" r="5.5" fill="#0d9488"/>
+
+  <!-- RFID MF RC522 Module (Bottom Center of BB1) -->
+  <rect x="184" y="502" width="200" height="320" rx="12" fill="#f3e7d1" stroke="#475569" stroke-width="2"/>
+  <text x="284" y="530" text-anchor="middle" class="box-title">MF RC522 RFID</text>
+  <text x="284" y="548" text-anchor="middle" class="box-sub">3.3V ONLY! Never 5V</text>
+
+  <!-- RC522 Power + NC neatly on Left Edge (no wire crossing SPI signals!) -->
+  <circle cx="184" cy="592" r="5" fill="#e65100"/> <text x="196" y="597" class="pin">3.3V</text>
+  <line x1="184" y1="592" x2="150" y2="592" stroke="#e65100" stroke-width="3"/>
+  <circle cx="150" cy="592" r="4.5" fill="#e65100"/>
+
+  <circle cx="184" cy="642" r="5" fill="#1e293b"/> <text x="196" y="647" class="pin">GND</text>
+  <line x1="184" y1="642" x2="164" y2="642" stroke="#1e293b" stroke-width="3"/>
+  <circle cx="164" cy="642" r="4.5" fill="#1e293b"/>
+
+  <text x="196" y="792" class="pin-muted">IRQ (Not connected)</text>
+
+  <!-- RC522 5 SPI Signal Pins cleanly spaced 50px apart on Right Edge -->
+  <text x="372" y="582" text-anchor="end" class="pin">SDA (SS)</text> <circle cx="384" cy="577" r="5.5" fill="#16a34a"/>
+  <text x="372" y="632" text-anchor="end" class="pin">RST</text>      <circle cx="384" cy="627" r="5.5" fill="#db2777"/>
+  <text x="372" y="682" text-anchor="end" class="pin">SCK</text>      <circle cx="384" cy="677" r="5.5" fill="#4f46e5"/>
+  <text x="372" y="732" text-anchor="end" class="pin">MISO</text>     <circle cx="384" cy="727" r="5.5" fill="#b45309"/>
+  <text x="372" y="782" text-anchor="end" class="pin">MOSI</text>     <circle cx="384" cy="777" r="5.5" fill="#0284c7"/>
+
+  <!-- NodeMCU V3 ESP8266 CH340 (Right side of BB1) -->
+  <rect x="576" y="346" width="230" height="476" rx="12" fill="#dff1ec" stroke="#475569" stroke-width="2.2"/>
+  <text x="691" y="382" text-anchor="middle" class="box-title">NodeMCU V3</text>
+  <text x="691" y="402" text-anchor="middle" class="box-sub">ESP8266 CH340 LoLin</text>
+  <text x="691" y="422" text-anchor="middle" class="box-sub">D4 &amp; A0 unused</text>
+
+  <!-- Micro-USB Port on top of NodeMCU -->
+  <rect x="655" y="330" width="72" height="22" rx="4" fill="#cbd5e1" stroke="#334155" stroke-width="1.8"/>
+  <text x="691" y="345" text-anchor="middle" class="comp-note" style="font-weight:700">Micro-USB</text>
+  <!-- USB Power cable from Power Bank Port 1 -> NodeMCU Micro-USB -->
+  <polyline points="691,330 691,224 584,224 584,120 634,120" fill="none" stroke="#334155" stroke-width="4" stroke-dasharray="8 4"/>
+  <text x="572" y="168" text-anchor="end" class="comp-note" style="font-weight:700">USB Cable (Port 1)</text>
+
+  <!-- NodeMCU 3V3 (top-left) & GND (bottom-left) so zero overlap with data wires -->
+  <circle cx="576" cy="382" r="5" fill="#e65100"/> <text x="588" y="387" class="pin">3V3</text>
+  <polyline points="576,382 554,382 554,262" fill="none" stroke="#e65100" stroke-width="3"/>
+  <circle cx="554" cy="262" r="5" fill="#e65100"/>
+
+  <circle cx="576" cy="804" r="5" fill="#1e293b"/> <text x="588" y="809" class="pin">GND</text>
+  <polyline points="576,804 554,804 554,882" fill="none" stroke="#1e293b" stroke-width="3"/>
+  <circle cx="554" cy="882" r="5" fill="#1e293b"/>
+
+  <!-- NodeMCU Signal Pins aligned directly across from OLED & RC522 -->
+  <circle cx="576" cy="454" r="5.5" fill="#2563eb"/> <text x="588" y="459" class="pin">D1 (SCL)</text>
+  <circle cx="576" cy="494" r="5.5" fill="#0d9488"/> <text x="588" y="499" class="pin">D2 (SDA)</text>
+  <circle cx="576" cy="577" r="5.5" fill="#16a34a"/> <text x="588" y="582" class="pin">D3 (RC522 SS)</text>
+  <circle cx="576" cy="627" r="5.5" fill="#db2777"/> <text x="588" y="632" class="pin">D0 (RC522 RST)</text>
+  <circle cx="576" cy="677" r="5.5" fill="#4f46e5"/> <text x="588" y="682" class="pin">D5 (RC522 SCK)</text>
+  <circle cx="576" cy="727" r="5.5" fill="#b45309"/> <text x="588" y="732" class="pin">D6 (RC522 MISO)</text>
+  <circle cx="576" cy="777" r="5.5" fill="#0284c7"/> <text x="588" y="782" class="pin">D7 (RC522 MOSI)</text>
+
+  <!-- NodeMCU Right Pin (D8 -> Alert Link) -->
+  <text x="794" y="548" text-anchor="end" class="pin">D8 (Alert OUT)</text>
+  <circle cx="806" cy="543" r="6" fill="#7c3aed"/>
+
+  <!-- CRYSTAL-CLEAR COLOR-CODED OLED & RC522 DATA WIRES WITH INLINE PIN LABELS (ZERO CROSSINGS!) -->
+  <!-- OLED SCL -> D1 (Blue) -->
+  <polyline points="384,358 430,358 430,454 576,454" fill="none" stroke="#2563eb" stroke-width="3.5"/>
+  <rect x="448" y="443" width="96" height="22" rx="6" fill="#ffffff" stroke="#2563eb" stroke-width="1.6"/>
+  <text x="496" y="458" text-anchor="middle" class="comp-val" style="fill:#1d4ed8;font-size:12px">SCL -> D1</text>
+
+  <!-- OLED SDA -> D2 (Teal) -->
+  <polyline points="384,396 410,396 410,494 576,494" fill="none" stroke="#0d9488" stroke-width="3.5"/>
+  <rect x="448" y="483" width="96" height="22" rx="6" fill="#ffffff" stroke="#0d9488" stroke-width="1.6"/>
+  <text x="496" y="498" text-anchor="middle" class="comp-val" style="fill:#0f766e;font-size:12px">SDA -> D2</text>
+
+  <!-- RC522 SDA(SS) -> D3 (Green) -->
+  <line x1="384" y1="577" x2="576" y2="577" stroke="#16a34a" stroke-width="3.5"/>
+  <rect x="434" y="566" width="92" height="22" rx="6" fill="#ffffff" stroke="#16a34a" stroke-width="1.6"/>
+  <text x="480" y="581" text-anchor="middle" class="comp-val" style="fill:#15803d;font-size:12px">SS -> D3</text>
+
+  <!-- RC522 RST -> D0 (Magenta) -->
+  <line x1="384" y1="627" x2="576" y2="627" stroke="#db2777" stroke-width="3.5"/>
+  <rect x="434" y="616" width="92" height="22" rx="6" fill="#ffffff" stroke="#db2777" stroke-width="1.6"/>
+  <text x="480" y="631" text-anchor="middle" class="comp-val" style="fill:#be185d;font-size:12px">RST -> D0</text>
+
+  <!-- RC522 SCK -> D5 (Indigo) -->
+  <line x1="384" y1="677" x2="576" y2="677" stroke="#4f46e5" stroke-width="3.5"/>
+  <rect x="434" y="666" width="92" height="22" rx="6" fill="#ffffff" stroke="#4f46e5" stroke-width="1.6"/>
+  <text x="480" y="681" text-anchor="middle" class="comp-val" style="fill:#4338ca;font-size:12px">SCK -> D5</text>
+
+  <!-- RC522 MISO -> D6 (Amber-Brown) -->
+  <line x1="384" y1="727" x2="576" y2="727" stroke="#b45309" stroke-width="3.5"/>
+  <rect x="430" y="716" width="100" height="22" rx="6" fill="#ffffff" stroke="#b45309" stroke-width="1.6"/>
+  <text x="480" y="731" text-anchor="middle" class="comp-val" style="fill:#92400e;font-size:12px">MISO -> D6</text>
+
+  <!-- RC522 MOSI -> D7 (Sky Blue) -->
+  <line x1="384" y1="777" x2="576" y2="777" stroke="#0284c7" stroke-width="3.5"/>
+  <rect x="430" y="766" width="100" height="22" rx="6" fill="#ffffff" stroke="#0284c7" stroke-width="1.6"/>
+  <text x="480" y="781" text-anchor="middle" class="comp-val" style="fill:#0369a1;font-size:12px">MOSI -> D7</text>
+
+
+  <!-- ==================== BREADBOARD 2 (RIGHT - 5V) ==================== -->
+  <rect x="934" y="182" width="790" height="752" rx="18" fill="#f5f2ea" stroke="#9ca3af" stroke-width="2"/>
+  <text x="956" y="214" class="board-title">Breadboard 2 (Right): ESP32-S3 CAM + Radar [5V]</text>
+
+  <!-- Top 5V Rail -->
+  <text x="956" y="246" class="rail-lbl" style="fill:#c62828">5V rail (+)</text>
+  <line x1="956" y1="262" x2="1702" y2="262" stroke="#dc2626" stroke-width="6" stroke-linecap="round"/>
+
+  <!-- Bottom GND Rail -->
+  <line x1="956" y1="882" x2="1702" y2="882" stroke="#2563eb" stroke-width="6" stroke-linecap="round"/>
+  <text x="956" y="914" class="rail-lbl" style="fill:#1d4ed8">GND rail (-)</text>
+
+  <!-- ==================== LINK BETWEEN BOARDS (PURPLE ALERT & BLACK GND) ==================== -->
+  <!-- 1) Common GND link FIRST -->
+  <line x1="804" y1="882" x2="956" y2="882" stroke="#111827" stroke-width="5"/>
+  <circle cx="804" cy="882" r="5.5" fill="#111827"/>
+  <circle cx="956" cy="882" r="5.5" fill="#111827"/>
+  <rect x="822" y="838" width="116" height="36" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+  <text x="880" y="854" text-anchor="middle" class="comp-val" style="font-size:12px">Common GND</text>
+  <text x="880" y="868" text-anchor="middle" class="comp-note">Join this FIRST</text>
+
+  <!-- 2) Purple Alert Wire: D8 -> ALERT IN -> 1kOhm -> IO21 node (+ 10kOhm PD to GND) -->
+  <polyline points="806,543 962,543" fill="none" stroke="#7c3aed" stroke-width="3.5"/>
+  <circle cx="962" cy="543" r="5.5" fill="#7c3aed"/>
+  <text x="880" y="531" text-anchor="middle" class="comp-val" style="fill:#6d28d9">Purple Link Wire</text>
+  <text x="880" y="562" text-anchor="middle" class="comp-note">D8 (3.3V)</text>
+
+  <!-- ALERT IN label + 1 kOhm resistor -->
+  <rect x="936" y="556" width="58" height="18" rx="4" fill="#f5f2ea"/>
+  <text x="965" y="569" text-anchor="middle" class="comp-note" style="font-weight:700">ALERT IN</text>
+  <line x1="962" y1="543" x2="988" y2="543" stroke="#7c3aed" stroke-width="3"/>
+  <rect x="988" y="531" width="60" height="24" rx="4" fill="#f0c4b0" stroke="#475569" stroke-width="1.8"/>
+  <text x="1018" y="523" text-anchor="middle" class="comp-val">1 kOhm</text>
+  <line x1="1048" y1="543" x2="1104" y2="543" stroke="#2563eb" stroke-width="3"/>
+  <!-- IO21 node junction dot -->
+  <circle cx="1104" cy="543" r="5.5" fill="#2563eb"/>
+  <rect x="1056" y="502" width="96" height="20" rx="4" fill="#f5f2ea"/>
+  <text x="1104" y="516" text-anchor="middle" class="comp-note" style="font-weight:700">IO21 (~3.0V)</text>
+
+  <!-- 10 kOhm Pull-Down Resistor from IO21 node to BB2 GND rail -->
+  <line x1="1104" y1="543" x2="1104" y2="626" stroke="#2563eb" stroke-width="3"/>
+  <rect x="1092" y="626" width="24" height="68" rx="4" fill="#f0c4b0" stroke="#475569" stroke-width="1.8"/>
+  <rect x="1024" y="640" width="64" height="38" rx="4" fill="#f5f2ea"/>
+  <text x="1084" y="656" text-anchor="end" class="comp-val">10 kOhm</text>
+  <text x="1084" y="672" text-anchor="end" class="comp-note">pull-down</text>
+  <line x1="1104" y1="694" x2="1104" y2="882" stroke="#1e293b" stroke-width="3"/>
+  <circle cx="1104" cy="882" r="5" fill="#1e293b"/>
+
+  <!-- ESP32-S3 CAM N16R8 (Center-Left of BB2) -->
+  <rect x="1162" y="346" width="248" height="456" rx="12" fill="#dff1ec" stroke="#475569" stroke-width="2.2"/>
+  <text x="1286" y="382" text-anchor="middle" class="box-title">ESP32-S3 CAM</text>
+  <text x="1286" y="402" text-anchor="middle" class="box-sub">N16R8 + OV2640 Camera</text>
+
+  <!-- Built-in OV2640 sub-badge -->
+  <rect x="1182" y="418" width="208" height="72" rx="8" fill="#ffffff" stroke="#64748b" stroke-width="1.5"/>
+  <text x="1286" y="438" text-anchor="middle" class="pin">Built-in OV2640 Ribbon</text>
+  <text x="1286" y="456" text-anchor="middle" class="comp-note">XCLK 15  •  SIOD 4  •  SIOC 5</text>
+  <text x="1286" y="472" text-anchor="middle" class="comp-note">VSYNC 6  •  HREF 7  •  PCLK 13</text>
+  <text x="1286" y="486" text-anchor="middle" class="comp-note">AP: RFID-Gate-Test (192.168.4.1)</text>
+
+  <!-- UART USB-C Port on top of ESP32-S3 -->
+  <rect x="1238" y="330" width="96" height="22" rx="4" fill="#cbd5e1" stroke="#334155" stroke-width="1.8"/>
+  <text x="1286" y="345" text-anchor="middle" class="comp-note" style="font-weight:700">UART USB-C</text>
+  <!-- USB Power cable from Power Bank Port 2 -> ESP32-S3 UART USB-C -->
+  <polyline points="1286,330 1286,292 1424,292 1424,120 1126,120" fill="none" stroke="#334155" stroke-width="4" stroke-dasharray="8 4"/>
+  <text x="1434" y="168" class="comp-note" style="font-weight:700">USB Cable (Port 2 -> UART Port)</text>
+
+  <!-- ESP32-S3 Pins -->
+  <circle cx="1162" cy="543" r="5" fill="#2563eb"/> <text x="1174" y="548" class="pin">IO21 (Alert IN)</text>
+  <line x1="1104" y1="543" x2="1162" y2="543" stroke="#2563eb" stroke-width="3"/>
+
+  <circle cx="1162" cy="608" r="5" fill="#dc2626"/> <text x="1174" y="613" class="pin">5V pin</text>
+  <circle cx="1162" cy="638" r="5" fill="#1e293b"/> <text x="1174" y="643" class="pin">GND pin</text>
+
+  <!-- S3 5V & GND to BB2 Rails -->
+  <polyline points="1162,608 1140,608 1140,262" fill="none" stroke="#dc2626" stroke-width="3"/>
+  <circle cx="1140" cy="262" r="5" fill="#dc2626"/>
+  <polyline points="1162,638 1130,638 1130,882" fill="none" stroke="#1e293b" stroke-width="3"/>
+  <circle cx="1130" cy="882" r="5" fill="#1e293b"/>
+
+  <!-- ESP32-S3 Right Pins -> Radar UART -->
+  <text x="1398" y="582" text-anchor="end" class="pin">IO1 (Radar RX)</text>  <circle cx="1410" cy="577" r="5.5" fill="#2563eb"/>
+  <text x="1398" y="622" text-anchor="end" class="pin">IO42 (Radar TX)</text> <circle cx="1410" cy="617" r="5.5" fill="#0d9488"/>
+
+  <!-- No Buzzer / Dropped parts badge inside S3 box -->
+  <rect x="1182" y="704" width="208" height="72" rx="8" fill="#fef2f2" stroke="#fca5a5" stroke-width="1.5"/>
+  <text x="1286" y="726" text-anchor="middle" class="pin" style="fill:#991b1b">No Buzzer / Vibration</text>
+  <text x="1286" y="746" text-anchor="middle" class="comp-note">5V Buzzer, BC547, 1N4007,</text>
+  <text x="1286" y="762" text-anchor="middle" class="comp-note">801S Vibration not used</text>
+
+  <!-- Main BB2 Power Filter Caps (x=974 & x=1022) -->
+  <!-- 1000uF Cap -->
+  <line x1="974" y1="262" x2="974" y2="336" stroke="#dc2626" stroke-width="3"/>
+  <circle cx="974" cy="262" r="5" fill="#dc2626"/>
+  <line x1="974" y1="400" x2="974" y2="882" stroke="#1e293b" stroke-width="3"/>
+  <circle cx="974" cy="882" r="5" fill="#1e293b"/>
+  <rect x="946" y="336" width="56" height="64" rx="7" fill="#d1d5db" stroke="#475569" stroke-width="2"/>
+  <rect x="946" y="384" width="56" height="16" rx="2" fill="#64748b"/>
+  <text x="974" y="360" text-anchor="middle" class="comp-val">1000 uF</text>
+  <text x="974" y="376" text-anchor="middle" class="comp-note">+ top</text>
+  <rect x="940" y="405" width="68" height="18" rx="4" fill="#f5f2ea"/>
+  <text x="974" y="418" text-anchor="middle" class="comp-note">stripe (-)</text>
+
+  <!-- 0.1uF Cap across 5V rail -->
+  <line x1="1024" y1="262" x2="1024" y2="344" stroke="#dc2626" stroke-width="2.5"/>
+  <circle cx="1024" cy="262" r="5" fill="#dc2626"/>
+  <line x1="1024" y1="386" x2="1024" y2="882" stroke="#1e293b" stroke-width="2.5"/>
+  <circle cx="1024" cy="882" r="5" fill="#1e293b"/>
+  <rect x="1006" y="344" width="36" height="42" rx="14" fill="#f59e0b" stroke="#92400e" stroke-width="2"/>
+  <text x="1024" y="370" text-anchor="middle" class="comp-val" style="font-size:12px">104</text>
+  <rect x="1000" y="392" width="48" height="18" rx="4" fill="#f5f2ea"/>
+  <text x="1024" y="405" text-anchor="middle" class="comp-note">0.1 uF</text>
+
+  <!-- HLK-LD2410C Radar Module (Right of BB2) -->
+  <rect x="1508" y="476" width="194" height="228" rx="12" fill="#f3e7d1" stroke="#475569" stroke-width="2"/>
+  <text x="1605" y="506" text-anchor="middle" class="box-title">HLK-LD2410C</text>
+  <text x="1605" y="524" text-anchor="middle" class="box-sub">24GHz Radar (256000 baud)</text>
+
+  <circle cx="1508" cy="544" r="5" fill="#dc2626"/> <text x="1520" y="549" class="pin">VCC (5V)</text>
+  <circle cx="1508" cy="577" r="5.5" fill="#2563eb"/> <text x="1520" y="582" class="pin">TX</text>
+  <circle cx="1508" cy="617" r="5.5" fill="#0d9488"/> <text x="1520" y="622" class="pin">RX</text>
+  <circle cx="1508" cy="650" r="5" fill="#1e293b"/> <text x="1520" y="655" class="pin">GND</text>
+  <text x="1520" y="685" class="pin-muted">OUT (Not connected)</text>
+
+  <!-- Radar Signal Wires (Distinct Blue & Teal + pills) -->
+  <line x1="1410" y1="577" x2="1508" y2="577" stroke="#2563eb" stroke-width="3.5"/>
+  <rect x="1426" y="566" width="66" height="21" rx="5" fill="#ffffff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="1459" y="580" text-anchor="middle" class="comp-val" style="fill:#1d4ed8;font-size:11px">IO1-TX</text>
+
+  <line x1="1410" y1="617" x2="1508" y2="617" stroke="#0d9488" stroke-width="3.5"/>
+  <rect x="1424" y="606" width="70" height="21" rx="5" fill="#ffffff" stroke="#0d9488" stroke-width="1.5"/>
+  <text x="1459" y="620" text-anchor="middle" class="comp-val" style="fill:#0f766e;font-size:11px">IO42-RX</text>
+
+  <!-- Radar VCC & GND Wires cleanly outside signal zone + local 0.1uF Cap -->
+  <polyline points="1508,544 1474,544 1474,262" fill="none" stroke="#dc2626" stroke-width="3"/>
+  <circle cx="1474" cy="262" r="5" fill="#dc2626"/>
+  <polyline points="1508,650 1446,650 1446,882" fill="none" stroke="#1e293b" stroke-width="3"/>
+  <circle cx="1446" cy="882" r="5" fill="#1e293b"/>
+
+  <!-- Local 0.1uF cap cleanly beside Radar VCC/GND -->
+  <polyline points="1474,544 1486,544 1486,726" fill="none" stroke="#dc2626" stroke-width="2.5"/>
+  <circle cx="1486" cy="544" r="4.5" fill="#dc2626"/>
+  <polyline points="1486,768 1486,788 1446,788" fill="none" stroke="#1e293b" stroke-width="2.5"/>
+  <circle cx="1446" cy="788" r="4.5" fill="#1e293b"/>
+  <rect x="1468" y="726" width="36" height="42" rx="14" fill="#f59e0b" stroke="#92400e" stroke-width="2"/>
+  <text x="1486" y="751" text-anchor="middle" class="comp-val" style="font-size:11.5px">104</text>
+  <text x="1512" y="744" class="comp-note">0.1 uF filter</text>
+  <text x="1512" y="758" class="comp-note">at Radar VCC/GND</text>
+
+  <!-- ==================== BOTTOM WIRE COLOR LEGEND ==================== -->
+  <rect x="36" y="958" width="1688" height="58" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+
+  <rect x="58" y="976" width="22" height="22" rx="4" fill="#dc2626"/>
+  <text x="88" y="993" class="legend-txt">Red = 5V power</text>
+
+  <rect x="242" y="976" width="22" height="22" rx="4" fill="#e65100"/>
+  <text x="272" y="993" class="legend-txt">Orange = 3.3V power</text>
+
+  <rect x="466" y="976" width="22" height="22" rx="4" fill="#1e293b"/>
+  <text x="496" y="993" class="legend-txt">Black = GND (0V)</text>
+
+  <rect x="668" y="976" width="22" height="22" rx="4" fill="#16a34a"/>
+  <rect x="694" y="976" width="22" height="22" rx="4" fill="#2563eb"/>
+  <rect x="720" y="976" width="22" height="22" rx="4" fill="#db2777"/>
+  <text x="752" y="993" class="legend-txt">Colored + Labeled = Distinct Data Pins</text>
+
+  <rect x="1084" y="976" width="22" height="22" rx="4" fill="#7c3aed"/>
+  <text x="1114" y="993" class="legend-txt">Purple = Alert link (D8 -> 1k -> IO21)</text>
+
+  <line x1="1454" y1="987" x2="1492" y2="987" stroke="#334155" stroke-width="4" stroke-dasharray="8 4"/>
+  <text x="1502" y="993" class="legend-txt">Dashed = USB Power</text>
+</svg>
+</body>
+</html>

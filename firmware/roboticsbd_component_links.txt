@@ -36,7 +36,7 @@ PART 1: CORE MODULES & SENSORS (7 ITEMS — Subtotal: ~BDT 3,025)
    https://store.roboticsbd.com/display/2052-13-inch-i2c-oled-display-module-4pin-white-robotics-bangladesh.html
 
 6. 801S Vibration Sensor Module (4-Pin VCC/GND/DO/AO) (Qty: 1) — ~BDT 380
-   (DO -> 1kOhm -> NodeMCU D4 FALLING IRQ; AO -> A0 read once after IRQ; tune blue pot so LED is OFF at rest)
+   (DO -> 1kOhm -> NodeMCU D4 FALLING IRQ; AO -> A0 read once after IRQ; TEST DO ≈ 3.3V at rest before wiring to D4!)
    https://store.roboticsbd.com/robotics-parts/415-801s-vibration-sensor-module-robotics-bangladesh.html
 
 7. Active Buzzer 5V (Qty: 1) — ~BDT 20
@@ -54,12 +54,15 @@ PART 2: SINGLE 5V POWER SUPPLY, PROTECTION, FILTERING & WIRING (15 ITEMS — Sub
    https://store.roboticsbd.com/raspberry-pi/1690-raspberry-pi-4-power-supply-5v-3a-usb-type-c-robotics-bangladesh.html
 
 9. USB Type-C Female Socket Breakout Board (matches Type-C adapter) (Qty: 1) — ~BDT 30
-   https://store.roboticsbd.com/expanders-extension-breakout-modules/3980-usb-type-c-female-socket-breakout-board-robotics-bangladesh.html
+   (Compact 4-pad JRC-B008: G, D+, D-, V — glue centered on bottom USB-C cutout!)
+   https://store.roboticsbd.com/expanders-extension-breakout-modules/3924-usb-type-c-female-socket-breakout-board-robotics-bangladesh.html
+   [Optional 6-pin Breakout Board (21.6 x 12.8 mm, VBUS/GND/D+/D-/CC1/CC2 + M2 holes, ~BDT 90):]
+   https://store.roboticsbd.com/electronics-module/3865-usb-type-c-female-breakout-board-robotics-bangladesh.html
 
 10. AMS1117 5V to 3.3V Step-Down Regulator Module (Qty: 1) — ~BDT 75
     https://store.roboticsbd.com/power-module-adapter/2732-ams1117-5v-to-33v-step-down-regulator-module-robotics-bangladesh.html
 
-11. BC547 NPN Transistor (for 5V Buzzer Driver on ESP32-CAM GPIO14) (Qty: 1) — ~BDT 5
+11. BC547 NPN Transistor (for 5V Buzzer Driver on ESP32-CAM GPIO14 — flat face C-B-E, NOT 2N2222 E-B-C!) (Qty: 1) — ~BDT 5
     https://store.roboticsbd.com/components/758-bc547-npn-transistor-robotics-bangladesh.html
 
 12. 1N4007 Diode (Flyback Protection across 5V Buzzer — silver stripe to +5V) (Qty: 1) — ~BDT 4
@@ -96,11 +99,17 @@ PART 2: SINGLE 5V POWER SUPPLY, PROTECTION, FILTERING & WIRING (15 ITEMS — Sub
     https://store.roboticsbd.com/cables-wire/2641-female-to-female-jumper-wires-20-pcs-20cm-robotics-bangladesh.html
 
 --------------------------------------------------------------------------------
-TOOLS / FINAL DEPLOYMENT REMINDERS (NOT IN SUBTOTAL — USE IF YOU DON'T ALREADY OWN)
+TOOLS & PERMANENT 3D-PRINTED ENCLOSURE EXTRAS (NOT IN BREADBOARD SUBTOTAL)
 --------------------------------------------------------------------------------
 - Soldering iron + solder wire (needed to solder 2.54mm header pins to HLK-LD2402 J2, USB-C breakout, and RC522).
+- Digital multimeter (strongly recommended to verify 5V/3.3V rails & 801S DO ≈ 3.3V at rest before connecting MCUs!).
 - Good quality Micro-USB data cable (for flashing NodeMCU V3 and ESP32-CAM-MB — avoid charge-only cables!).
-- For permanent gate/enclosure mounting (when moving off breadboard): Veroboard Dot Type (~BDT 35) + 20-22 AWG Red/Black power wires + M3/M2 screws + Plastic/Acrylic box (never metal in front of RC522 or HLK-LD2402).
+- For permanent 3D-printed enclosure assembly (matches firmware/wiring/rfid_gate_enclosure.scad):
+  * Dot-Type Veroboard / Perfboard (~BDT 35 — cut to 48 x 36 mm for AMS1117, BC547, diodes, resistors & power buses)
+  * 4x M3 x 14 mm countersunk screws (rear cover) + 2-3x wall mounting screws & rawl plugs (rear keyhole slots)
+  * 20-22 AWG Red & Black hookup wire (low-drop +5V & GND trunks) + heat-shrink tubing + hot glue / B-7000 + zip ties
+  * 3D-printed enclosure in PLA or PETG ONLY (never metal/carbon-filled filament in front of RC522 or HLK-LD2402!)
+  * Optional: 2x 5.1 kOhm resistors ONLY if you ever substitute a USB-C PD phone charger + C-to-C cable (wire CC1->5.1k->GND & CC2->5.1k->GND). Not needed for the Raspberry Pi 5V 3A captive-cable adapter above.
 
 ================================================================================
 ESTIMATED TOTAL (All 22 Items on RoboticsBD):             ~BDT 4,055 (+ ~BDT 60-100 courier)

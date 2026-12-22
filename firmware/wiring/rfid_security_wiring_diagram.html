@@ -82,6 +82,63 @@
       color: var(--primary-foreground);
       border-color: var(--primary);
     }
+    .guide-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+      gap: 12px;
+      margin-top: 6px;
+    }
+    .guide-card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 12.5px;
+      line-height: 1.5;
+    }
+    .guide-card h3 {
+      margin: 0 0 8px 0;
+      font-size: 13.5px;
+      color: #38bdf8;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .guide-card.warn h3 { color: #fbbf24; }
+    .guide-card.danger h3 { color: #f87171; }
+    .step-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+    .step-list li {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 6px 8px;
+      border-radius: 6px;
+      background: rgba(30, 41, 59, 0.55);
+      border: 1px solid rgba(51, 65, 85, 0.7);
+      cursor: pointer;
+    }
+    .step-list li.done { opacity: 0.55; text-decoration: line-through; }
+    .step-list input[type="checkbox"] { margin-top: 2px; accent-color: #10b981; cursor: pointer; }
+    .badge {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    .b-red { background: #7f1d1d; color: #fecaca; }
+    .b-amb { background: #78350f; color: #fde68a; }
+    .b-sl  { background: #334155; color: #e2e8f0; }
+    .b-grn { background: #064e3b; color: #a7f3d0; }
+    .b-pur { background: #4c1d95; color: #ddd6fe; }
+    .b-pnk { background: #831843; color: #fbcfe8; }
+    .b-tea { background: #134e4a; color: #99f6e4; }
+    .pin-table { width: 100%; border-collapse: collapse; font-size: 11.5px; margin-top: 4px; }
+    .pin-table th, .pin-table td { border-bottom: 1px solid #1e293b; padding: 4px 6px; text-align: left; }
+    .pin-table th { color: #94a3b8; font-weight: 600; }
+    .res-bands { display: inline-flex; align-items: center; gap: 3px; background: #e7c697; padding: 2px 6px; border-radius: 999px; border: 1px solid #b45309; }
+    .band { width: 6px; height: 11px; border-radius: 1px; display: inline-block; }
   </style>
 </head>
 <body class="bg-transparent text-[var(--foreground)] antialiased p-0 m-0">
@@ -130,7 +187,7 @@
 
     <!-- Full Vector Wiring Schematic -->
     <div class="w-full overflow-x-auto rounded-lg border border-[var(--card-border)] bg-[var(--card)]">
-      <svg id="wiringSvg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 685" class="w-full min-w-[780px] h-auto block select-none">
+      <svg id="wiringSvg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 685" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif" class="w-full min-w-[780px] h-auto block select-none">
         <defs>
           <pattern id="bgGrid" width="20" height="20" patternUnits="userSpaceOnUse">
             <path d="M 20 0 L 0 0 0 20" fill="none" stroke="currentColor" stroke-opacity="0.05" stroke-width="1" />
@@ -336,7 +393,7 @@
           <path d="M 975 138 L 1057 138" fill="none" stroke="#14b8a6" stroke-width="3" stroke-linecap="round" />
           <text x="897" y="148" text-anchor="middle" fill="#0d9488" font-size="11" font-weight="700">IO14→B</text>
 
-          <!-- 10kΩ Pull-Down on ESP32-CAM GPIO14 -> GND (100% silent boot!) -->
+          <!-- 10kΩ Pull-Down on ESP32-CAM GPIO14 -> GND (prevents floating/weak-pullup buzz) -->
           <circle cx="862" cy="166" r="3.5" fill="#14b8a6" />
           <line x1="862" y1="166" x2="862" y2="192" stroke="#14b8a6" stroke-width="2.4" />
           <rect x="855" y="192" width="14" height="32" rx="3" fill="#f0fdfa" stroke="#0d9488" stroke-width="1.6" />
@@ -352,14 +409,14 @@
         <!-- 1. 5V 3A POWER ADAPTER (NO SWITCH) -->
         <g class="mod-box" data-mod="psu">
           <rect x="18" y="74" width="162" height="122" rx="10" fill="#1e293b" stroke="#ef4444" stroke-width="2.2" />
-          <rect x="18" y="74" width="162" height="28" rx="10" fill="#dc2626" />
-          <rect x="18" y="92" width="162" height="10" fill="#dc2626" />
-          <text x="99" y="93" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="700">5V 3A ADAPTER</text>
+          <rect x="18" y="74" width="162" height="22" rx="10" fill="#dc2626" />
+          <rect x="18" y="88" width="162" height="8" fill="#dc2626" />
+          <text x="99" y="90" text-anchor="middle" fill="#ffffff" font-size="12.5" font-weight="700">5V 3A ADAPTER</text>
           <text x="28" y="123" fill="#e2e8f0" font-size="12" font-weight="600">Single Power</text>
           <text x="28" y="139" fill="#94a3b8" font-size="11.5">USB-C Breakout</text>
           <text x="28" y="156" fill="#fca5a5" font-size="11.5">Min 2.5A – 3A DC</text>
           <circle cx="180" cy="102" r="5" fill="#ef4444" stroke="#ffffff" stroke-width="1.5" />
-          <text x="168" y="106" text-anchor="end" fill="#fca5a5" font-size="12" font-weight="700">+5V</text>
+          <text x="168" y="109" text-anchor="end" fill="#fca5a5" font-size="11.5" font-weight="700">+5V</text>
           <circle cx="180" cy="162" r="5" fill="#64748b" stroke="#ffffff" stroke-width="1.5" />
           <text x="168" y="166" text-anchor="end" fill="#cbd5e1" font-size="12" font-weight="700">GND</text>
         </g>
@@ -367,16 +424,16 @@
         <!-- 2. AMS1117-3.3V REGULATOR -->
         <g class="mod-box" data-mod="reg">
           <rect x="18" y="236" width="162" height="210" rx="10" fill="#1e293b" stroke="#f59e0b" stroke-width="2.2" />
-          <rect x="18" y="236" width="162" height="28" rx="10" fill="#d97706" />
-          <rect x="18" y="254" width="162" height="10" fill="#d97706" />
-          <text x="99" y="255" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="700">AMS1117-3.3V</text>
+          <rect x="18" y="236" width="162" height="22" rx="10" fill="#d97706" />
+          <rect x="18" y="250" width="162" height="8" fill="#d97706" />
+          <text x="99" y="252" text-anchor="middle" fill="#ffffff" font-size="12.5" font-weight="700">AMS1117-3.3V</text>
           <text x="28" y="288" fill="#e2e8f0" font-size="12" font-weight="600">5V → 3.3V Reg</text>
           <text x="28" y="306" fill="#94a3b8" font-size="11.5">(~120mA load)</text>
           <text x="28" y="360" fill="#fde68a" font-size="12">Powers OLED,</text>
           <text x="28" y="377" fill="#fde68a" font-size="12">RC522, Radar,</text>
           <text x="28" y="394" fill="#fde68a" font-size="12">&amp; 801S cleanly</text>
           <circle cx="180" cy="266" r="5" fill="#ef4444" stroke="#ffffff" stroke-width="1.5" />
-          <text x="168" y="270" text-anchor="end" fill="#fca5a5" font-size="12" font-weight="700">IN 5V</text>
+          <text x="168" y="272" text-anchor="end" fill="#fca5a5" font-size="11.5" font-weight="700">IN 5V</text>
           <circle cx="180" cy="332" r="5" fill="#64748b" stroke="#ffffff" stroke-width="1.5" />
           <text x="168" y="336" text-anchor="end" fill="#cbd5e1" font-size="12" font-weight="700">GND</text>
           <circle cx="180" cy="426" r="5" fill="#f59e0b" stroke="#ffffff" stroke-width="1.5" />
@@ -437,7 +494,7 @@
           <circle cx="742" cy="170" r="11" fill="#020617" stroke="#38bdf8" stroke-width="2" />
           <circle cx="738" cy="166" r="3" fill="#7dd3fc" />
 
-          <text x="742" y="212" text-anchor="middle" fill="#cbd5e1" font-size="11">Photo + Silent-Boot Buzzer +</text>
+          <text x="742" y="212" text-anchor="middle" fill="#cbd5e1" font-size="11">Photo + Buzzer Driver +</text>
           <text x="742" y="227" text-anchor="middle" fill="#a7f3d0" font-size="11" font-weight="600">HLK-LD2402 Radar (UART0)</text>
           <text x="742" y="244" text-anchor="middle" fill="#94a3b8" font-size="10">(Lift off to ESP32-CAM-MB to flash)</text>
 
@@ -477,7 +534,7 @@
           <text x="948" y="162" fill="#5eead4" font-size="11.5" font-weight="800">B</text>
           <text x="981" y="135" fill="#5eead4" font-size="11.5" font-weight="800">C</text>
           <text x="982" y="208" fill="#cbd5e1" font-size="11.5" font-weight="800">E</text>
-          <text x="970" y="226" text-anchor="middle" fill="#cbd5e1" font-size="11" font-weight="600">BC547/2N2222</text>
+          <text x="976" y="226" text-anchor="middle" fill="#5eead4" font-size="9.6" font-weight="700">BC547 (Flat: C-B-E)</text>
 
           <!-- 1N4007 Flyback Diode across Buzzer (+5V cathode stripe up, anode to Collector/-) -->
           <path d="M 1030 138 L 1030 92 L 1095 92" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
@@ -577,7 +634,7 @@
           <text x="1042" y="530" text-anchor="middle" fill="#f5d0fe" font-size="11.5" font-weight="700">Tamper / Hit Detector</text>
           <text x="1042" y="548" text-anchor="middle" fill="#f9a8d4" font-size="10.8" font-weight="700">DO → 1kΩ → D4 (FALLING IRQ)</text>
           <text x="1042" y="565" text-anchor="middle" fill="#e2e8f0" font-size="10.5">AO → A0 (1× check after IRQ)</text>
-          <text x="1042" y="582" text-anchor="middle" fill="#fde047" font-size="10">Tune pot: LED OFF at rest</text>
+          <text x="1042" y="582" text-anchor="middle" fill="#fde047" font-size="9.8">Test DO ≈ 3.3V at rest FIRST!</text>
 
           <circle cx="974" cy="462" r="5" fill="#f59e0b" stroke="#ffffff" stroke-width="1.5" />
           <text x="974" y="505" text-anchor="middle" fill="#fde68a" font-size="11" font-weight="700">VCC</text>
@@ -590,6 +647,115 @@
         </g>
       </svg>
     </div>
+
+    <!-- Real-Life Workbench Assembly & Polarity Guide (Interactive Checklist) -->
+    <div class="guide-grid">
+      <!-- Card 1: Physical Component Polarity & Color Codes -->
+      <div class="guide-card warn">
+        <h3><span>1. Physical Polarity &amp; Pinout Check (Before Soldering!)</span><span class="badge b-amb">DO NOT REVERSE</span></h3>
+        <table class="pin-table">
+          <tr><th>Part</th><th>Exact Physical Orientation</th></tr>
+          <tr>
+            <td><strong>BC547 NPN</strong></td>
+            <td>Hold <strong>flat face toward you</strong>, legs down:<br>
+              <span class="badge b-tea">Left = C</span> (Buzzer −) &nbsp;
+              <span class="badge b-tea">Mid = B</span> (1k ← IO14) &nbsp;
+              <span class="badge b-sl">Right = E</span> (GND)<br>
+              <em style="color:#fca5a5">Warning: 2N2222 is E-B-C (reversed!). Verify markings!</em>
+            </td>
+          </tr>
+          <tr>
+            <td><strong>1 kΩ (×3)</strong></td>
+            <td>
+              <span class="res-bands">
+                <span class="band" style="background:#78350f"></span>
+                <span class="band" style="background:#111827"></span>
+                <span class="band" style="background:#dc2626"></span>
+                <span class="band" style="background:#eab308"></span>
+              </span>
+              Brown–Black–Red–Gold (Buzzer Base, D8→IO13, 801S DO→D4)
+            </td>
+          </tr>
+          <tr>
+            <td><strong>10 kΩ (×2)</strong></td>
+            <td>
+              <span class="res-bands">
+                <span class="band" style="background:#78350f"></span>
+                <span class="band" style="background:#111827"></span>
+                <span class="band" style="background:#f97316"></span>
+                <span class="band" style="background:#eab308"></span>
+              </span>
+              Brown–Black–Orange–Gold (IO13→GND PD &amp; IO14→GND PD)
+            </td>
+          </tr>
+          <tr>
+            <td><strong>1N5819 Diode</strong></td>
+            <td>Plain black end ← <span class="badge b-red">MAIN +5V</span> &nbsp;|&nbsp; <strong>Silver stripe →</strong> <span class="badge b-red">NodeMCU VIN</span></td>
+          </tr>
+          <tr>
+            <td><strong>1N4007 Diode</strong></td>
+            <td>Plain black end → <span class="badge b-tea">Buzzer − / BC547 C</span> &nbsp;|&nbsp; <strong>Silver stripe →</strong> <span class="badge b-red">MAIN +5V</span></td>
+          </tr>
+          <tr>
+            <td><strong>1000µF &amp; 100µF</strong></td>
+            <td><strong>Long leg = (+)</strong> to +5V / +3.3V &nbsp;|&nbsp; <strong>White (−) stripe / short leg</strong> to <span class="badge b-sl">GND</span></td>
+          </tr>
+          <tr>
+            <td><strong>HLK-LD2402<br><small>(Rear/Pin View)</small></strong></td>
+            <td>Solder <strong>5-pin J2 ONLY</strong> (leave SWD empty!). Antenna facing front, J2 at bottom:<br>
+              Rear L→R: <code>5:RX | 4:TX | 3:GND | 2:IO(nc) | 1:3V3</code> <small>(Front silkscreen L→R: V, IO, G, TX, RX)</small>
+            </td>
+          </tr>
+          <tr>
+            <td><strong>ESP32-CAM<br><small>(Rear/Pin View)</small></strong></td>
+            <td>Upright: MicroSD + lens at <strong>TOP</strong>; 24-pin FPC + <strong>bottom-right Flash LED</strong> (front view) + Wi-Fi antenna at <strong>BOTTOM</strong>. Both upper 8-pin rows run <strong>TOP → BOTTOM</strong>:<br>
+              <span class="badge b-red">Right row (−X)</span> <code>5V, GND, IO12, IO13, IO15, IO14, IO2, IO4</code><br>
+              <span class="badge b-grn">Left row (+X)</span> <code>3V3, IO16, IO0, GND, VCC, U0R, U0T, GND</code><br>
+              <em style="color:#fca5a5">Warning: 5V is at the TOP! Reversing top-to-bottom feeds +5V into 3.3V IO4!</em>
+            </td>
+          </tr>
+          <tr>
+            <td><strong>MF RC522<br><small>(Rear/Chip View)</small></strong></td>
+            <td>Chip &amp; crystal facing you, 8-pin header at bottom, L→R:<br>
+              <code>SDA(SS) | SCK | MOSI | MISO | IRQ(nc) | GND | RST | 3.3V</code>
+            </td>
+          </tr>
+          <tr>
+            <td><strong>NodeMCU V3<br><small>(Pins-Up Rear)</small></strong></td>
+            <td>Stock board pins facing you (Micro-USB on underside at left wall):<br>
+              Top row: <code>3V, G, TX, RX, D8..D5, G, 3V, D4..D0</code> &nbsp;|&nbsp; Bottom: <code>VIN, G, RST..A0</code>
+            </td>
+          </tr>
+          <tr>
+            <td><strong>1.3" OLED</strong></td>
+            <td>Always read the PCB silkscreen before wiring — RoboticsBD #1064 prints <code>GND, VCC, SCL, SDA</code> on the top edge (enclosure has both top &amp; bottom header notches!).</td>
+          </tr>
+        </table>
+      </div>
+
+      <!-- Card 2: Real-Life Step-by-Step Wiring Order -->
+      <div class="guide-card">
+        <h3><span>2. Step-by-Step Real-Life Wiring Order</span><span class="badge b-grn">CLICK TO CHECK OFF</span></h3>
+        <ul class="step-list" id="stepChecklist">
+          <li><input type="checkbox" /><span><strong>Step 1 — Power Rails First (No MCUs!):</strong> Wire USB-C <code>VBUS/GND</code> → Veroboard/Breadboard <code>+5V</code> &amp; <code>GND</code> (2× parallel jumpers or 20 AWG) → <code>AMS1117 IN/GND</code> + <code>100µF</code> at <code>OUT/GND</code> + <code>1N5819</code> (stripe → VIN pad).</span></li>
+          <li><input type="checkbox" /><span><strong>Step 2 — Multimeter Test (Mandatory):</strong> Plug in 5V 3A adapter with <em>zero boards connected</em>. Confirm <code>+5V = 4.9–5.25V</code>, <code>+3.3V = 3.25–3.35V</code>, <code>1N5819 cathode = 4.55–4.85V</code>. Unplug power!</span></li>
+          <li><input type="checkbox" /><span><strong>Step 3 — Test 801S Polarity Alone:</strong> Power 801S from <code>3.3V/GND</code>. Measure <code>DO</code> at rest — tune blue pot until <strong><code>DO ≈ 3.3V</code> at rest</strong> and drops to <code>~0V</code> on tap. (If your batch rests at 0V, do not tie straight to D4!)</span></li>
+          <li><input type="checkbox" /><span><strong>Step 4 — Wire ESP8266 NodeMCU V3:</strong> Connect <code>VIN</code> (from 1N5819 stripe) + <code>GND</code> + <code>0.1µF</code> cap; OLED (<code>D1→SCL, D2→SDA</code>); RC522 (<code>D3→SS, D0→RST, D5→SCK, D6→MISO, D7→MOSI</code> + <code>0.1µF</code>); 801S (<code>DO→1k→D4</code>, <code>AO→A0</code>). Keep <code>RX/TX</code> FREE!</span></li>
+          <li><input type="checkbox" /><span><strong>Step 5 — Wire ESP32-CAM + Local Anti-Brownout Caps:</strong> Confirm upright orientation (MicroSD/lens at <strong>TOP</strong>, bottom-right Flash LED in front view). Mount <code>1000µF + 0.1µF</code> <strong>physically right above/beside the TOP <code>5V/GND</code> pins</strong> (max 1–2 cm leads!). Use F-F/M-F jumpers so ESP32-CAM lifts cleanly onto ESP32-CAM-MB for flashing.</span></li>
+          <li><input type="checkbox" /><span><strong>Step 6 — Radar, Trigger &amp; Buzzer Driver:</strong> Wire HLK-LD2402 <code>J2</code> (<code>3V3+0.1µF, GND, TX→U0R, RX→U0T</code>); Trigger (<code>D8→1k→IO13</code> + <code>10k PD→GND</code>); Buzzer (<code>IO14→[10k PD]+1k→BC547 B</code>, <code>E→GND</code>, <code>C→Buzzer −</code>, <code>+5V→Buzzer +</code>, <code>1N4007</code> stripe→<code>+5V</code>).</span></li>
+        </ul>
+      </div>
+
+      <!-- Card 3: Critical Safety & Boot-Mode Reminders -->
+      <div class="guide-card danger">
+        <h3><span>3. Critical Real-Life Traps &amp; 3D Enclosure Tips</span><span class="badge b-red">READ FIRST</span></h3>
+        <ul class="step-list">
+          <li style="cursor:default;"><span><strong>Flashing NodeMCU on PC USB Alone:</strong> Always unplug the external 5V wall adapter first. Because <code>AMS1117 3.3V</code> is OFF, unpowered RC522 (<code>D3/GPIO0</code>) <strong>and</strong> unpowered 801S (<code>D4/GPIO2</code>) can pull both boot pins LOW — <strong>unplug both <code>D3</code> and <code>D4</code> jumpers</strong> if testing on PC USB alone!</span></li>
+          <li style="cursor:default;"><span><strong>ESP32-CAM Boot &amp; MicroSD Note:</strong> Put <code>pinMode(14, OUTPUT); digitalWrite(14, LOW);</code> first in <code>setup()</code> and <code>Serial.setDebugOutput(false);</code> for clean UART0 radar frames. The <code>10kΩ</code> PD prevents floating buzz (a tiny ~50 ms ROM click on <code>GPIO14</code> is normal). Do <strong>NOT</strong> insert a MicroSD card (shares <code>IO13</code>/<code>IO14</code>).</span></li>
+          <li style="cursor:default;"><span><strong>3D Enclosure (<code>rfid_gate_enclosure.scad</code>):</strong> Open in OpenSCAD with <code>part="internal"</code> and toggle <code>wire_filter</code> to inspect each circuit in 3D! Mount stock NodeMCU V3 <strong>pins-up</strong> (Micro-USB on underside aligned to side port; <code>D0..D8</code> top row, <code>A0..VIN</code> bottom row). Print in <strong>PLA or PETG ONLY</strong> onto a <code>48×36 mm</code> Dot Veroboard + 4× <code>M3×14</code> screws + 20 AWG power leads.</span></li>
+        </ul>
+      </div>
+    </div>
   </div>
 
   <script>
@@ -600,10 +766,10 @@
       gnd: 'COMMON GND (Slate): Tie ALL grounds together — Adapter GND, AMS1117 GND, NodeMCU GND, ESP32-CAM GND, both 10kΩ pull-downs (IO13 & IO14), OLED GND, RC522 GND, HLK-LD2402 J2 Pin 3 (GND), 801S GND, and BC547 Emitter (E).',
       rfid: 'MF RC522 RFID (NodeMCU Hardware SPI): 3.3V → Clean 3.3V (+ 0.1µF cap), GND → GND, SDA(SS) → D3, RST → D0, SCK → D5, MISO → D6, MOSI → D7. Multi-scan pulses D8 HIGH to trigger ESP32-CAM + Buzzer.',
       oled: '1.3" OLED (SH1106, 0x3C on NodeMCU I2C): VCC → 3.3V, GND → GND, SCL → D1 (GPIO5), SDA → D2 (GPIO4). Displays ☺ smiling face (distance received from ESP32-CAM via local LAN UDP / College-RFID-AP fallback) + live attendance status.',
-      vib: '801S Vibration Sensor (D4 Hardware IRQ + A0 Check): VCC → 3.3V, GND → GND, DO → 1kΩ → NodeMCU D4 (GPIO2, FALLING interrupt — never misses 1–10ms hits during HTTPS!), AO → A0 (read ONCE right after IRQ, never polled in loop!). Tune blue pot so trigger LED is OFF at rest (DO HIGH = boot-safe!).',
-      cam: 'Board-to-Board Link: NodeMCU D8 → 1kΩ → ESP32-CAM GPIO13 + 10kΩ pull-down (GPIO13 → GND) to override AI-Thinker onboard 47kΩ pull-up (0.58V idle, 3.0V active — zero false photos when unplugged!). Radar distance (cm) returns over local LAN UDP (auto-fallback to College-RFID-AP + Wi-Fi credential sync).',
+      vib: '801S Vibration Sensor (D4 Hardware IRQ + A0 Check): VCC → 3.3V, GND → GND, DO → 1kΩ → NodeMCU D4 (GPIO2, FALLING interrupt — never misses 1–10ms hits during HTTPS!), AO → A0 (read ONCE right after IRQ). VERIFY DO ≈ 3.3V at rest with multimeter first! Unplug D4 (and D3) when testing NodeMCU on PC USB alone.',
+      cam: 'Board-to-Board Link: NodeMCU D8 → 1kΩ → ESP32-CAM GPIO13 + 10kΩ pull-down (GPIO13 → GND) to override AI-Thinker onboard 47kΩ pull-up R8 (0.58V idle, 3.0V active — zero false photos when unplugged!). Radar distance (cm) returns over local LAN UDP (auto-fallback to College-RFID-AP + Wi-Fi credential sync).',
       radar: 'HLK-LD2402 24GHz Radar (J2 5-Pin → ESP32-CAM UART0 at 115200 baud): J2 Pin 1=3V3 → Clean 3.3V (+0.1µF), Pin 2=IO (unused), Pin 3=GND → GND, Pin 4=TX → ESP32-CAM U0R (GPIO3), Pin 5=RX → ESP32-CAM U0T (GPIO1). Do NOT use 4-pin J1 SWD! Call Serial.setDebugOutput(false) in firmware.',
-      buzzer: '5V Active Buzzer + 10kΩ Boot Pull-Down + 1N4007 Flyback (ESP32-CAM GPIO14): GPIO14 → 1kΩ → BC547 Base (B), plus 10kΩ pull-down from GPIO14 → GND for a 100% silent boot! Buzzer (+) → +5V, (−) → Collector (C), Emitter (E) → GND, 1N4007 across buzzer (silver stripe → +5V).'
+      buzzer: '5V Active Buzzer + 10kΩ Pull-Down + 1N4007 Flyback (ESP32-CAM GPIO14): GPIO14 → 1kΩ → BC547 Base (B — flat face legs are C-B-E, NOT 2N2222 E-B-C!), plus 10kΩ PD (GPIO14 → GND) to prevent floating buzz (a brief ~50ms ROM click is normal on GPIO14; set LOW first in setup()). Buzzer (+) → +5V, (−) → Collector (C), Emitter (E) → GND, 1N4007 stripe → +5V.'
     };
 
     const buttons = document.querySelectorAll('#filterBar .filter-btn');
@@ -638,6 +804,14 @@
 
     buttons.forEach((btn) => {
       btn.addEventListener('click', () => setGroup(btn.dataset.group));
+    });
+
+    document.querySelectorAll('#stepChecklist li').forEach((li) => {
+      const cb = li.querySelector('input[type="checkbox"]');
+      li.addEventListener('click', (e) => {
+        if (e.target !== cb) cb.checked = !cb.checked;
+        li.classList.toggle('done', cb.checked);
+      });
     });
 
     document.getElementById('downloadPngBtn').addEventListener('click', () => {
