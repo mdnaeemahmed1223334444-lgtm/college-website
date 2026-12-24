@@ -30,7 +30,7 @@ export default async function StudentPortalLayout({
         fullName: student.full_name,
         studentCode: student.student_code,
         batchName: student.batch_name,
-        roll: student.roll,
+        roll: student.roll ?? undefined,
         studyGroup: student.study_group,
         photoUrl: student.photo_url,
       }}

@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import type { StudentRecord, BatchRecord, StudyGroup, StudentStatus } from "@/features/students/types";
 import { deleteStudentAction, toggleStudentStatusAction } from "@/features/students/actions";
+import { downloadStudentsDetailPdf } from "@/lib/pdf/student-pdf";
 import StudentForm from "./StudentForm";
 
 interface StudentListManagerProps {
@@ -48,9 +49,12 @@ export default function StudentListManager({
       const q = search.trim().toLowerCase();
       const matchName = s.full_name.toLowerCase().includes(q);
       const matchCode = s.student_code.toLowerCase().includes(q);
-      const matchRoll = s.roll.toString().includes(q);
+      const matchRoll = s.roll != null ? s.roll.toString().includes(q) : false;
       const matchPhone = s.phone?.toLowerCase().includes(q);
-      if (!matchName && !matchCode && !matchRoll && !matchPhone) return false;
+      const matchSsc =
+        (s.ssc_roll && s.ssc_roll.toLowerCase().includes(q)) ||
+        (s.ssc_registration && s.ssc_registration.toLowerCase().includes(q));
+      if (!matchName && !matchCode && !matchRoll && !matchPhone && !matchSsc) return false;
     }
     return true;
   });
@@ -143,6 +147,23 @@ export default function StudentListManager({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => downloadStudentsDetailPdf(filteredStudents)}
+              disabled={filteredStudents.length === 0}
+              className="rounded-lg border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-bold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50 shadow-xs flex items-center gap-1.5 cursor-pointer"
+            >
+              <span>📄</span>
+              <span>Download All PDF ({filteredStudents.length})</span>
+            </button>
+
+            <Link
+              href="/admin/students/import-export"
+              className="rounded-lg border border-indigo-300 bg-indigo-50 px-3.5 py-2 text-xs font-bold text-indigo-800 hover:bg-indigo-100 shadow-xs"
+            >
+              📥 Bulk Import / Export
+            </Link>
+
             <Link
               href="/admin/students/batches"
               className="rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-xs font-bold text-gray-700 hover:bg-gray-50 shadow-xs"
@@ -280,6 +301,11 @@ export default function StudentListManager({
                             <div className="text-[11px] text-gray-500">{s.bangla_name}</div>
                           )}
                           <div className="font-mono text-[10px] text-blue-600">{s.student_code}</div>
+                          {(!s.photo_url || s.roll == null || !s.guardian_name) && (
+                            <span className="inline-block mt-0.5 rounded bg-amber-100 px-1.5 py-0.2 text-[9px] font-bold text-amber-800">
+                              Missing info{!s.photo_url ? " / photo" : ""}
+                            </span>
+                          )}
                         </div>
                       </div>
                     </td>
@@ -288,11 +314,25 @@ export default function StudentListManager({
                     <td className="px-4 py-3">
                       <div className="font-semibold text-gray-800">{s.batch_name || "HSC Batch"}</div>
                       <div className="mt-0.5">{groupBadge(s.study_group)}</div>
+                      {(s.main_subject || s.optional_subject) && (
+                        <div className="mt-1 text-[10px] text-gray-600">
+                          {s.main_subject && <span className="font-semibold">Main: {s.main_subject}</span>}
+                          {s.main_subject && s.optional_subject && " • "}
+                          {s.optional_subject && <span>Opt: {s.optional_subject}</span>}
+                        </div>
+                      )}
+                      {s.ssc_gpa && (
+                        <div className="text-[10px] font-mono text-gray-500">
+                          SSC GPA: {s.ssc_gpa}{s.ssc_roll ? ` • Roll: ${s.ssc_roll}` : ""}
+                        </div>
+                      )}
                     </td>
 
                     {/* Roll */}
                     <td className="px-4 py-3">
-                      <div className="font-bold text-gray-900">Roll: #{s.roll}</div>
+                      <div className="font-bold text-gray-900">
+                        {s.roll != null ? `Roll: #${s.roll}` : <span className="text-amber-600 font-semibold">Pending</span>}
+                      </div>
                     </td>
 
                     {/* Contact & Guardian */}
@@ -319,7 +359,15 @@ export default function StudentListManager({
 
                     {/* Actions */}
                     <td className="px-4 py-3 text-right">
-                      <div className="flex items-center justify-end gap-2">
+                      <div className="flex items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => downloadStudentsDetailPdf([s])}
+                          title="Download student details PDF"
+                          className="rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 shadow-xs cursor-pointer"
+                        >
+                          PDF
+                        </button>
                         <button
                           onClick={() => setEditingStudent(s)}
                           className="rounded-md border border-gray-200 bg-white px-2.5 py-1 text-xs font-semibold text-blue-700 hover:bg-blue-50 shadow-xs"

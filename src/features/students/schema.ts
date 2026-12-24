@@ -25,10 +25,10 @@ export const studentSchema = z.object({
     errorMap: () => ({ message: "Please select a valid study group" }),
   }),
   roll: z.preprocess((val) => {
-    if (val === null || val === undefined || val === "") return 1;
+    if (val === null || val === undefined || String(val).trim() === "") return null;
     const n = Number(val);
-    return isNaN(n) ? 1 : n;
-  }, z.number().int().min(1, "Roll number must be a positive integer")),
+    return isNaN(n) ? null : Math.trunc(n);
+  }, z.number().int().min(1, "Roll number must be a positive integer").nullable().optional()),
   section: optionalString,
   status: z.enum(["active", "suspended", "dropped", "passed_out"]).default("active"),
   gender: z.enum(["male", "female", "other"]).default("male"),
@@ -61,6 +61,11 @@ export const studentSchema = z.object({
   admission_date: optionalString,
   registration_number: optionalString,
   previous_institution: optionalString,
+  ssc_gpa: optionalString,
+  ssc_roll: optionalString,
+  ssc_registration: optionalString,
+  main_subject: optionalString,
+  optional_subject: optionalString,
   document_url: optionalString,
   document_name: optionalString,
   password: optionalString,

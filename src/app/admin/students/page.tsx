@@ -81,7 +81,7 @@ export default async function StudentsDashboardPage() {
       </div>
 
       {/* Quick Navigation Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Link
           href="/admin/students/list"
           className="group rounded-xl border border-gray-200 bg-white p-5 shadow-xs hover:border-blue-300 hover:shadow-sm transition-all"
@@ -89,18 +89,29 @@ export default async function StudentsDashboardPage() {
           <div className="text-lg mb-1">📋</div>
           <h3 className="font-bold text-gray-900 group-hover:text-blue-600">Student Directory</h3>
           <p className="text-xs text-gray-500 mt-1">
-            Search, filter by stream or batch, edit profiles, and view full contact lists.
+            Search, filter by stream or batch, edit profiles, and download PDFs.
           </p>
         </Link>
 
         <Link
-          href="/admin/students/add"
+          href="/admin/students/import-export"
+          className="group rounded-xl border border-indigo-200 bg-indigo-50/40 p-5 shadow-xs hover:border-indigo-400 hover:shadow-sm transition-all"
+        >
+          <div className="text-lg mb-1">📥</div>
+          <h3 className="font-bold text-gray-900 group-hover:text-indigo-700">Bulk Import &amp; PDF</h3>
+          <p className="text-xs text-gray-500 mt-1">
+            Upload Excel, Word, or JSON files to auto-create profiles &amp; export all details in PDF.
+          </p>
+        </Link>
+
+        <Link
+          href="/admin/students/id-generation"
           className="group rounded-xl border border-gray-200 bg-white p-5 shadow-xs hover:border-blue-300 hover:shadow-sm transition-all"
         >
-          <div className="text-lg mb-1">➕</div>
-          <h3 className="font-bold text-gray-900 group-hover:text-blue-600">Add New Student</h3>
+          <div className="text-lg mb-1">🪪</div>
+          <h3 className="font-bold text-gray-900 group-hover:text-blue-600">Student ID Cards</h3>
           <p className="text-xs text-gray-500 mt-1">
-            Enroll a new student with direct photo upload and automatic student ID generation.
+            View student ID cards with Main/Optional subjects &amp; SSC records, or download PDFs.
           </p>
         </Link>
 

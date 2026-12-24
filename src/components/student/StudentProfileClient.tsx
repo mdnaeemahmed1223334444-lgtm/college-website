@@ -43,6 +43,11 @@ export interface StudentProfileData {
   academic_session?: string | null;
   admission_date?: string | null;
   previous_institution?: string | null;
+  ssc_gpa?: string | null;
+  ssc_roll?: string | null;
+  ssc_registration?: string | null;
+  main_subject?: string | null;
+  optional_subject?: string | null;
 }
 
 export interface StudentExamSummary {
@@ -396,6 +401,11 @@ export default function StudentProfileClient({
         <InfoRow label="Roll Number" value={student.roll} mono />
         <InfoRow label="Section" value={student.section} />
         <InfoRow label="Academic Session" value={student.academic_session} />
+        <InfoRow label="Main Subject" value={student.main_subject} />
+        <InfoRow label="Optional (4th) Subject" value={student.optional_subject} />
+        <InfoRow label="SSC GPA" value={student.ssc_gpa} mono />
+        <InfoRow label="SSC Roll Number" value={student.ssc_roll} mono />
+        <InfoRow label="SSC Registration No." value={student.ssc_registration} mono />
         <InfoRow label="Previous Institution" value={student.previous_institution} />
         <InfoRow label="Admission Date" value={formatDateGB(student.admission_date)} />
       </dl>

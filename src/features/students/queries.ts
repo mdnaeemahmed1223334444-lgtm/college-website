@@ -176,7 +176,7 @@ export async function getStudents(filters?: {
             current_year
           )
         `)
-        .order("roll", { ascending: true });
+        .order("roll", { ascending: true, nullsFirst: false });
 
       if (filters?.batchId && filters.batchId !== "all") {
         const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(filters.batchId);
@@ -209,31 +209,7 @@ export async function getStudents(filters?: {
 
       const { data, error } = await query;
       if (!error && data && data.length > 0) {
-        return data.map((d: any) => {
-          let ext: Record<string, any> = {};
-          if (d.notes && d.notes.startsWith("{")) {
-            try {
-              ext = JSON.parse(d.notes);
-            } catch {}
-          }
-          return {
-            ...d,
-            batch_name: d.batches?.name || "Unassigned",
-            photo_url: d.photo_url || d.photo_key || null,
-            academic_session: d.academic_session || ext.academic_session || "2025-2026",
-            admission_date: d.admission_date || ext.admission_date,
-            registration_number: d.registration_number || ext.registration_number,
-            previous_institution: d.previous_institution || ext.previous_institution,
-            document_url: d.document_url || ext.document_url,
-            document_name: d.document_name || ext.document_name,
-            notification_whatsapp: d.notification_whatsapp || ext.notification_whatsapp || null,
-            notification_email: d.notification_email || ext.notification_email || null,
-            has_password: Boolean(d.password_hash || ext.password_hash || ext.current_password),
-            password_hash: d.password_hash || ext.password_hash,
-            current_password: d.current_password || ext.current_password || (d.password_hash ? undefined : "student123"),
-            notes: ext.admin_notes || d.notes,
-          };
-        }) as StudentRecord[];
+        return data.map(mapStudentRow);
       }
     } catch {
       // fallback
@@ -261,10 +237,42 @@ export async function getStudents(filters?: {
         s.full_name.toLowerCase().includes(q) ||
         s.student_code.toLowerCase().includes(q) ||
         (s.phone && s.phone.includes(q)) ||
-        s.roll.toString().includes(q)
+        (s.roll != null && s.roll.toString().includes(q))
     );
   }
   return list;
+}
+
+function mapStudentRow(d: any): StudentRecord {
+  let ext: Record<string, any> = {};
+  if (d.notes && typeof d.notes === "string" && d.notes.startsWith("{")) {
+    try {
+      ext = JSON.parse(d.notes);
+    } catch {}
+  }
+  return {
+    ...d,
+    batch_name: d.batches?.name || "Unassigned",
+    photo_url: d.photo_url || d.photo_key || null,
+    academic_session: d.academic_session || ext.academic_session || "2025-2026",
+    admission_date: d.admission_date || ext.admission_date,
+    registration_number: d.registration_number || ext.registration_number,
+    previous_institution: d.previous_institution || ext.previous_institution,
+    ssc_gpa: d.ssc_gpa || ext.ssc_gpa || null,
+    ssc_roll: d.ssc_roll || ext.ssc_roll || null,
+    ssc_registration: d.ssc_registration || ext.ssc_registration || null,
+    main_subject: d.main_subject || ext.main_subject || null,
+    optional_subject: d.optional_subject || ext.optional_subject || null,
+    document_url: d.document_url || ext.document_url,
+    document_name: d.document_name || ext.document_name,
+    notification_whatsapp: d.notification_whatsapp || ext.notification_whatsapp || null,
+    notification_email: d.notification_email || ext.notification_email || null,
+    has_password: Boolean(d.password_hash || ext.password_hash || ext.current_password),
+    password_hash: d.password_hash || ext.password_hash,
+    current_password:
+      d.current_password || ext.current_password || (d.password_hash ? undefined : "student123"),
+    notes: ext.admin_notes !== undefined ? ext.admin_notes : d.notes,
+  } as StudentRecord;
 }
 
 export async function getStudentById(id: string): Promise<StudentRecord | null> {
@@ -286,29 +294,7 @@ export async function getStudentById(id: string): Promise<StudentRecord | null> 
         .maybeSingle();
 
       if (!error && data) {
-        let ext: Record<string, any> = {};
-        if (data.notes && data.notes.startsWith("{")) {
-          try {
-            ext = JSON.parse(data.notes);
-          } catch {}
-        }
-        return {
-          ...data,
-          batch_name: data.batches?.name || "Unassigned",
-          photo_url: data.photo_url || data.photo_key || null,
-          academic_session: data.academic_session || ext.academic_session || "2025-2026",
-          admission_date: data.admission_date || ext.admission_date,
-          registration_number: data.registration_number || ext.registration_number,
-          previous_institution: data.previous_institution || ext.previous_institution,
-          document_url: data.document_url || ext.document_url,
-          document_name: data.document_name || ext.document_name,
-          notification_whatsapp: data.notification_whatsapp || ext.notification_whatsapp || null,
-          notification_email: data.notification_email || ext.notification_email || null,
-          has_password: Boolean(data.password_hash || ext.password_hash || ext.current_password),
-          password_hash: data.password_hash || ext.password_hash,
-          current_password: data.current_password || ext.current_password || (data.password_hash ? undefined : "student123"),
-          notes: ext.admin_notes || data.notes,
-        } as StudentRecord;
+        return mapStudentRow(data);
       }
     } catch {
       // fallback

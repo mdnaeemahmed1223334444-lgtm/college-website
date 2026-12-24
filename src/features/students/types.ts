@@ -22,7 +22,7 @@ export interface StudentRecord {
   batch_id: string;
   batch_name?: string;
   study_group: StudyGroup;
-  roll: number;
+  roll?: number | null;
   section?: string | null;
   status: StudentStatus;
   gender: GenderType;
@@ -52,6 +52,11 @@ export interface StudentRecord {
   admission_date?: string | null;
   registration_number?: string | null;
   previous_institution?: string | null;
+  ssc_gpa?: string | null;
+  ssc_roll?: string | null;
+  ssc_registration?: string | null;
+  main_subject?: string | null;
+  optional_subject?: string | null;
   document_url?: string | null;
   document_name?: string | null;
   // Account credential status

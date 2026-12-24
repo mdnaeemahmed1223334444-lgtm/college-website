@@ -350,7 +350,7 @@ export async function resolveWhatsAppRecipients(
           role: target === "guardians" ? "guardian" : "student",
           studentId: s.id,
           studentCode: s.student_code,
-          roll: s.roll,
+          roll: s.roll ?? undefined,
           batchName: s.batch_name,
           studyGroup: s.study_group,
         });
@@ -1888,7 +1888,7 @@ export async function sendTeacherGuidedWhatsAppAction(input: {
 
       const rendered = replaceWhatsAppVariables(text, {
         student_name: s.full_name,
-        roll: s.roll,
+        roll: s.roll ?? undefined,
         student_code: s.student_code,
         date: todayFormatted,
         college_name: "Hedayet Rashida Memorial Degree College (HRMDC)",
@@ -1899,7 +1899,7 @@ export async function sendTeacherGuidedWhatsAppAction(input: {
         index: idx,
         name: s.full_name,
         studentCode: s.student_code,
-        roll: s.roll,
+        roll: s.roll ?? undefined,
         dateFormatted: todayFormatted,
       });
 

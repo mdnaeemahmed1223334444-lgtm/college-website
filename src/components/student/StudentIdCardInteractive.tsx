@@ -20,6 +20,11 @@ interface StudentIdCardInteractiveProps {
     photoUrl?: string | null;
     status?: string | null;
     academicSession?: string | null;
+    mainSubject?: string | null;
+    optionalSubject?: string | null;
+    sscGpa?: string | null;
+    sscRoll?: string | null;
+    sscRegistration?: string | null;
   };
 }
 
@@ -134,7 +139,9 @@ export default function StudentIdCardInteractive({
                 <span className="text-blue-300 font-semibold block text-[10px] uppercase">
                   Roll Number
                 </span>
-                <span className="font-bold text-white text-xs sm:text-sm">#{student.roll}</span>
+                <span className="font-bold text-white text-xs sm:text-sm">
+                  {student.roll != null ? `#${student.roll}` : "Pending"}
+                </span>
               </div>
               <div className="min-w-0">
                 <span className="text-blue-300 font-semibold block text-[10px] uppercase">
@@ -148,6 +155,46 @@ export default function StudentIdCardInteractive({
                 </span>
                 <span className="font-bold text-white">{student.studyGroupLabel}</span>
               </div>
+              {student.mainSubject && (
+                <div className="min-w-0">
+                  <span className="text-blue-300 font-semibold block text-[10px] uppercase">
+                    Main Subject
+                  </span>
+                  <span className="font-bold text-emerald-300 break-words">{student.mainSubject}</span>
+                </div>
+              )}
+              {student.optionalSubject && (
+                <div className="min-w-0">
+                  <span className="text-blue-300 font-semibold block text-[10px] uppercase">
+                    Optional (4th) Subject
+                  </span>
+                  <span className="font-bold text-amber-200 break-words">{student.optionalSubject}</span>
+                </div>
+              )}
+              {student.sscGpa && (
+                <div className="min-w-0">
+                  <span className="text-blue-300 font-semibold block text-[10px] uppercase">
+                    SSC GPA
+                  </span>
+                  <span className="font-mono font-bold text-white">{student.sscGpa}</span>
+                </div>
+              )}
+              {student.sscRoll && (
+                <div className="min-w-0">
+                  <span className="text-blue-300 font-semibold block text-[10px] uppercase">
+                    SSC Roll No.
+                  </span>
+                  <span className="font-mono font-bold text-white">{student.sscRoll}</span>
+                </div>
+              )}
+              {student.sscRegistration && (
+                <div className="min-w-0">
+                  <span className="text-blue-300 font-semibold block text-[10px] uppercase">
+                    SSC Reg. No.
+                  </span>
+                  <span className="font-mono font-bold text-white break-all">{student.sscRegistration}</span>
+                </div>
+              )}
               {student.bloodGroup && (
                 <div className="min-w-0">
                   <span className="text-blue-300 font-semibold block text-[10px] uppercase">

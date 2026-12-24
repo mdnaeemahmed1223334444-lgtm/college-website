@@ -38,7 +38,7 @@ export default async function StudentDetailPage({ params }: Props) {
             Edit Student Profile: {student.full_name}
           </h1>
           <p className="text-sm text-gray-500 mt-1 font-mono">
-            Student Code: {student.student_code} • Roll #{student.roll} • {student.batch_name}
+            Student Code: {student.student_code} • {student.roll != null ? `Roll #${student.roll}` : "Roll Pending"} • {student.batch_name}
           </p>
         </div>
 

@@ -74,6 +74,11 @@ export default async function StudentIdCardPage() {
           photoUrl: student.photo_url,
           status: student.status,
           academicSession: student.academic_session,
+          mainSubject: student.main_subject,
+          optionalSubject: student.optional_subject,
+          sscGpa: student.ssc_gpa,
+          sscRoll: student.ssc_roll,
+          sscRegistration: student.ssc_registration,
         }}
       />
 

@@ -46,12 +46,17 @@ export default function StudentForm({
     bangla_name: initialData?.bangla_name || "",
     batch_id: initialData?.batch_id || (batches[0]?.id ?? ""),
     study_group: initialData?.study_group || "science",
-    roll: initialData?.roll ?? 1,
+    roll: initialData?.roll != null ? String(initialData.roll) : "",
     section: initialData?.section || "",
     academic_session: initialData?.academic_session || "2025-2026",
     admission_date: initialData?.admission_date ? initialData.admission_date.slice(0, 10) : "",
     registration_number: initialData?.registration_number || "",
     previous_institution: initialData?.previous_institution || "",
+    ssc_gpa: initialData?.ssc_gpa || "",
+    ssc_roll: initialData?.ssc_roll || "",
+    ssc_registration: initialData?.ssc_registration || "",
+    main_subject: initialData?.main_subject || "",
+    optional_subject: initialData?.optional_subject || "",
     status: initialData?.status || "active",
     gender: initialData?.gender || "male",
     religion: initialData?.religion || "Islam",
@@ -118,14 +123,9 @@ export default function StudentForm({
       setClientError("Please select a batch.");
       return;
     }
-    if (!formValues.roll || Number(formValues.roll) < 1) {
+    if (String(formValues.roll).trim() !== "" && Number(formValues.roll) < 1) {
       e.preventDefault();
-      setClientError("Please enter a valid roll number.");
-      return;
-    }
-    if (!formValues.guardian_name.trim()) {
-      e.preventDefault();
-      setClientError("Guardian name is required (especially if father or mother is absent).");
+      setClientError("Roll number must be at least 1 (or leave blank to assign later).");
       return;
     }
   };
@@ -209,16 +209,15 @@ export default function StudentForm({
 
           <div>
             <label className="block text-xs font-bold text-gray-800">
-              Roll Number <span className="text-red-500">*</span>
+              Roll Number <span className="text-[10px] font-normal text-gray-400">(Optional)</span>
             </label>
             <input
               type="number"
               name="roll"
               value={formValues.roll}
               onChange={handleChange}
-              required
               min={1}
-              placeholder="e.g. 101"
+              placeholder="Leave blank if unassigned"
               className="mt-1 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:outline-none"
             />
           </div>
@@ -294,6 +293,130 @@ export default function StudentForm({
               placeholder="e.g. Motijheel Govt. Boys' High School"
               className="mt-1 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:outline-none"
             />
+          </div>
+        </div>
+
+        {/* HSC Subject Allocation & SSC Academic Record */}
+        <div className="rounded-xl border border-blue-200 bg-blue-50/40 p-4 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+              <h4 className="text-xs font-extrabold uppercase tracking-wider text-blue-950">
+                📚 HSC Subject Choice &amp; Previous SSC Record
+              </h4>
+              <p className="text-[11px] text-blue-800">
+                Specify the student&apos;s Main vs Optional (4th) subject and previous SSC GPA, Roll &amp; Registration.
+              </p>
+            </div>
+            {formValues.study_group === "science" && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setFormValues((p) => ({
+                      ...p,
+                      main_subject: "Higher Mathematics",
+                      optional_subject: "Biology",
+                    }))
+                  }
+                  className="rounded-md border border-blue-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-blue-800 hover:bg-blue-100 transition cursor-pointer"
+                >
+                  Main: Higher Math / Opt: Biology
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setFormValues((p) => ({
+                      ...p,
+                      main_subject: "Biology",
+                      optional_subject: "Higher Mathematics",
+                    }))
+                  }
+                  className="rounded-md border border-blue-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-blue-800 hover:bg-blue-100 transition cursor-pointer"
+                >
+                  Main: Biology / Opt: Higher Math
+                </button>
+              </div>
+            )}
+          </div>
+
+          <datalist id="hsc-subject-suggestions">
+            <option value="Higher Mathematics" />
+            <option value="Biology" />
+            <option value="Statistics" />
+            <option value="Agriculture Studies" />
+            <option value="Computer Science / ICT" />
+            <option value="Accounting" />
+            <option value="Business Organization & Management" />
+            <option value="Finance, Banking & Insurance" />
+            <option value="Production Management & Marketing" />
+            <option value="Economics" />
+            <option value="History" />
+            <option value="Islamic History & Culture" />
+            <option value="Civics & Good Governance" />
+            <option value="Logic" />
+            <option value="Sociology" />
+            <option value="Social Work" />
+            <option value="Geography" />
+            <option value="Psychology" />
+          </datalist>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
+            <div className="lg:col-span-1">
+              <label className="block text-xs font-bold text-gray-800">Main Subject</label>
+              <input
+                name="main_subject"
+                list="hsc-subject-suggestions"
+                value={formValues.main_subject}
+                onChange={handleChange}
+                placeholder="e.g. Higher Mathematics"
+                className="mt-1 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:outline-none"
+              />
+            </div>
+
+            <div className="lg:col-span-1">
+              <label className="block text-xs font-bold text-gray-800">Optional (4th) Subject</label>
+              <input
+                name="optional_subject"
+                list="hsc-subject-suggestions"
+                value={formValues.optional_subject}
+                onChange={handleChange}
+                placeholder="e.g. Biology"
+                className="mt-1 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-gray-800">Previous GPA (SSC)</label>
+              <input
+                name="ssc_gpa"
+                value={formValues.ssc_gpa}
+                onChange={handleChange}
+                placeholder="e.g. 5.00"
+                className="mt-1 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:outline-none font-mono"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-gray-800">SSC Roll Number</label>
+              <input
+                name="ssc_roll"
+                value={formValues.ssc_roll}
+                onChange={handleChange}
+                placeholder="e.g. 104582"
+                className="mt-1 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:outline-none font-mono"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-gray-800">SSC Registration No.</label>
+              <input
+                name="ssc_registration"
+                value={formValues.ssc_registration}
+                onChange={handleChange}
+                placeholder="e.g. 1715489210"
+                className="mt-1 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:outline-none font-mono"
+              />
+            </div>
           </div>
         </div>
       </div>
@@ -672,7 +795,7 @@ export default function StudentForm({
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div>
               <span className="text-xs font-bold uppercase tracking-wide text-blue-900">
-                👨‍👧 Primary / Legal Guardian (Required) <span className="text-red-500">*</span>
+                👨‍👧 Primary / Legal Guardian <span className="text-[10px] font-normal text-blue-700">(Recommended)</span>
               </span>
               <p className="text-[11px] text-blue-700 mt-0.5">
                 The person responsible for institutional correspondence and emergency decisions.
@@ -704,13 +827,12 @@ export default function StudentForm({
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div>
               <label className="block text-xs font-bold text-gray-800">
-                Guardian Full Name <span className="text-red-500">*</span>
+                Guardian Full Name
               </label>
               <input
                 name="guardian_name"
                 value={formValues.guardian_name}
                 onChange={handleChange}
-                required
                 placeholder="Full name of guardian"
                 className="mt-1 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:outline-none"
               />
@@ -718,14 +840,13 @@ export default function StudentForm({
 
             <div>
               <label className="block text-xs font-bold text-gray-800">
-                Guardian Phone Number <span className="text-red-500">*</span>
+                Guardian Phone Number
               </label>
               <input
                 type="tel"
                 name="guardian_phone"
                 value={formValues.guardian_phone}
                 onChange={handleChange}
-                required
                 placeholder="Emergency contact number"
                 className="mt-1 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:outline-none"
               />
@@ -733,7 +854,7 @@ export default function StudentForm({
 
             <div>
               <label className="block text-xs font-bold text-gray-800">
-                Relationship to Student <span className="text-red-500">*</span>
+                Relationship to Student
               </label>
               <select
                 name="guardian_relation"

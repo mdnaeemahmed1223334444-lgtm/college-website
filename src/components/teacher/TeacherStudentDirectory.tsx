@@ -27,7 +27,7 @@ export default function TeacherStudentDirectory({
       const q = search.trim().toLowerCase();
       const matchName = s.full_name.toLowerCase().includes(q);
       const matchCode = s.student_code.toLowerCase().includes(q);
-      const matchRoll = s.roll.toString().includes(q);
+      const matchRoll = s.roll != null ? s.roll.toString().includes(q) : false;
       const matchPhone = s.phone?.toLowerCase().includes(q);
       if (!matchName && !matchCode && !matchRoll && !matchPhone) return false;
     }

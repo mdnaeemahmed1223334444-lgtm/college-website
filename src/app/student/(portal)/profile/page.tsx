@@ -94,6 +94,11 @@ export default async function StudentProfilePage() {
         academic_session: student.academic_session,
         admission_date: student.admission_date,
         previous_institution: student.previous_institution,
+        ssc_gpa: student.ssc_gpa,
+        ssc_roll: student.ssc_roll,
+        ssc_registration: student.ssc_registration,
+        main_subject: student.main_subject,
+        optional_subject: student.optional_subject,
       }}
       examSummaries={examSummaries}
     />
