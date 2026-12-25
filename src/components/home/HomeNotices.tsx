@@ -65,10 +65,10 @@ export default async function HomeNotices() {
         <div className="flex flex-col md:flex-row md:items-end justify-between mb-12">
           <div className="section-heading mb-0">
             <span className="eyebrow">
-              <TextAnimate text={eyebrowText} type="popIn" delay={0.05} />
+              <TextAnimate text={eyebrowText} type="fadeIn" delay={0.05} />
             </span>
             <h2 className="section-title">
-              <TextAnimate text={titleText} type="fadeInUp" delay={0.12} />
+              <TextAnimate text={titleText} type="fadeIn" delay={0.12} />
             </h2>
             <p className="section-description reveal">{descriptionText}</p>
             <div className="gold-line" />

@@ -1,5 +1,12 @@
 import { privateAdmin } from "@/lib/supabase/private-server";
-import type { StaffProfileRecord, StaffStats, StaffAttendanceRecord, StaffFilter } from "./types";
+import { mainPublic } from "@/lib/supabase/main-server";
+import type {
+  StaffProfileRecord,
+  StaffStats,
+  StaffAttendanceRecord,
+  StaffFilter,
+  ClassSectionConfig,
+} from "./types";
 
 export const DEFAULT_STAFF_MEMBERS: StaffProfileRecord[] = [
   // Principal & Administration
@@ -710,4 +717,35 @@ export async function getDailyStaffAttendance(dateStr?: string): Promise<StaffAt
       remarks: status === "leave" ? "Approved Casual Leave" : status === "late" ? "Traffic delay" : undefined,
     };
   });
+}
+
+export const DEFAULT_CLASS_SECTIONS: ClassSectionConfig[] = [
+  { id: "sec-xi-sci-a", className: "Class XI", group: "Science", section: "Section A", code: "Class XI - Science A" },
+  { id: "sec-xi-sci-b", className: "Class XI", group: "Science", section: "Section B", code: "Class XI - Science B" },
+  { id: "sec-xi-bus-a", className: "Class XI", group: "Business Studies", section: "Section A", code: "Class XI - Business Studies A" },
+  { id: "sec-xi-hum-a", className: "Class XI", group: "Humanities", section: "Section A", code: "Class XI - Humanities A" },
+  { id: "sec-xii-sci-a", className: "Class XII", group: "Science", section: "Section A", code: "Class XII - Science A" },
+  { id: "sec-xii-sci-b", className: "Class XII", group: "Science", section: "Section B", code: "Class XII - Science B" },
+  { id: "sec-xii-bus-a", className: "Class XII", group: "Business Studies", section: "Section A", code: "Class XII - Business Studies A" },
+  { id: "sec-xii-hum-a", className: "Class XII", group: "Humanities", section: "Section A", code: "Class XII - Humanities A" },
+];
+
+export async function getClassSections(): Promise<ClassSectionConfig[]> {
+  try {
+    const supabase = mainPublic();
+    if (supabase) {
+      const { data, error } = await supabase
+        .from("site_settings")
+        .select("value")
+        .eq("key", "class_sections")
+        .maybeSingle();
+
+      if (!error && data?.value && Array.isArray((data.value as any).sections)) {
+        return (data.value as { sections: ClassSectionConfig[] }).sections;
+      }
+    }
+  } catch (err) {
+    console.warn("getClassSections fallback to defaults", err);
+  }
+  return DEFAULT_CLASS_SECTIONS;
 }

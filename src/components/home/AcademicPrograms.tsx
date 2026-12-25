@@ -54,7 +54,7 @@ export default async function AcademicPrograms() {
             <TextAnimate text={titleText} type="shiftInUp" delay={0.12} />
           </h2>
           <p className="section-description text-[#aeb8c4] reveal">
-            {descriptionText}
+            <TextAnimate text={descriptionText} type="fadeInUp" delay={0.18} />
           </p>
           <div className="gold-line" />
         </div>
@@ -65,7 +65,7 @@ export default async function AcademicPrograms() {
             <div key={`${prog.href}-${idx}`} className={`academic-card reveal ${prog.delayClass}`}>
               <div className="academic-icon">{prog.icon}</div>
               <h3>
-                <TextAnimate text={prog.title} type="fadeInUp" delay={0.1 + idx * 0.06} />
+                <TextAnimate text={prog.title} type="fadeIn" delay={0.08 + idx * 0.05} />
               </h3>
               <p>{prog.description}</p>
               <Link href={prog.href} className="explore-link">

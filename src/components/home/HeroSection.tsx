@@ -34,7 +34,7 @@ export default async function HeroSection() {
           <div className="eyebrow text-[#dfc89f] tracking-[4px] font-bold text-[11px] mb-6">
             <TextAnimate
               text={pick(locale, `WELCOME TO ${collegeName.toUpperCase()}`, `${collegeName}-এ স্বাগতম`)}
-              type="popIn"
+              type="fadeIn"
               immediate
               delay={0.05}
             />
@@ -43,20 +43,20 @@ export default async function HeroSection() {
           <h1 className="font-serif text-[clamp(42px,6.5vw,78px)] font-normal leading-[1.08] mb-6 text-white">
             {locale === "bn" ? (
               <>
-                <TextAnimate text="যেখানে মেধা ও" type="calmInUp" immediate delay={0.12} />
+                <TextAnimate text="যেখানে মেধা ও" type="fadeIn" immediate delay={0.12} />
                 <br />
                 <span className="text-[#dfc89f]">
-                  <TextAnimate text="সম্ভাবনার" type="calmInUp" immediate delay={0.28} />
+                  <TextAnimate text="সম্ভাবনার" type="fadeIn" immediate delay={0.2} />
                 </span>{" "}
-                <TextAnimate text="মিলন ঘটে।" type="calmInUp" immediate delay={0.38} />
+                <TextAnimate text="মিলন ঘটে।" type="fadeIn" immediate delay={0.28} />
               </>
             ) : (
               <>
-                <TextAnimate text="Where Minds" type="calmInUp" immediate delay={0.12} />
+                <TextAnimate text="Where Minds" type="fadeIn" immediate delay={0.12} />
                 <br />
-                <TextAnimate text="Meet" type="calmInUp" immediate delay={0.28} />{" "}
+                <TextAnimate text="Meet" type="fadeIn" immediate delay={0.2} />{" "}
                 <span className="text-[#dfc89f] italic">
-                  <TextAnimate text="Possibilities." type="calmInUp" immediate delay={0.38} />
+                  <TextAnimate text="Possibilities." type="fadeIn" immediate delay={0.28} />
                 </span>
               </>
             )}

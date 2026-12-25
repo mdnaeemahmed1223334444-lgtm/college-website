@@ -3,9 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth/current-user";
 import { privateAdmin } from "@/lib/supabase/private-server";
+import { mainAdmin } from "@/lib/supabase/main-server";
 import { deleteUploadedFile } from "@/lib/storage/uploader";
 import { staffProfileSchema, staffAssignmentSchema, staffStatusSchema } from "./schema";
-import type { StaffFeedback } from "./types";
+import { getClassSections } from "./queries";
+import type { StaffFeedback, ClassSectionConfig } from "./types";
 import { inferStudyGroupFromText, subjectsMatch } from "@/lib/academic/teacher-subject-sync";
 
 function revalidateTeacherAndRoutinePaths() {
@@ -578,5 +580,185 @@ export async function removeSectionSubjectAction(
     };
   } catch (err: unknown) {
     return { error: extractErrorMessage(err, "Failed to remove subject") };
+  }
+}
+
+function buildSectionCode(className: string, group: string, section: string): string {
+  const shortSec = section.replace(/^section\s+/i, "").trim();
+  return `${className.trim()} - ${group.trim()} ${shortSec}`.trim();
+}
+
+async function persistClassSections(sections: ClassSectionConfig[]): Promise<{ error?: string }> {
+  const supabase = mainAdmin();
+  if (!supabase) return { error: "Main database connection not configured" };
+
+  const { error } = await supabase.from("site_settings").upsert({
+    key: "class_sections",
+    value: { sections },
+    updated_at: new Date().toISOString(),
+  });
+  if (error) return { error: extractErrorMessage(error, "Failed to save sections") };
+  return {};
+}
+
+export async function addClassSectionAction(input: {
+  className: string;
+  group: string;
+  section: string;
+  code?: string;
+}): Promise<StaffFeedback & { sections?: ClassSectionConfig[] }> {
+  try {
+    await requireRole(["admin"]);
+    const className = (input.className || "").trim();
+    const group = (input.group || "").trim();
+    const section = (input.section || "").trim();
+    if (!className || !group || !section) {
+      return { error: "Class, Group, and Section name are required." };
+    }
+
+    const code = (input.code || "").trim() || buildSectionCode(className, group, section);
+    const current = await getClassSections();
+
+    if (current.some((s) => s.code.toLowerCase() === code.toLowerCase())) {
+      return { error: `A section with code "${code}" already exists.` };
+    }
+
+    const nextSection: ClassSectionConfig = {
+      id: `sec-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      className,
+      group,
+      section,
+      code,
+    };
+
+    const updated = [...current, nextSection];
+    const saved = await persistClassSections(updated);
+    if (saved.error) return { error: saved.error };
+
+    revalidateTeacherAndRoutinePaths();
+    return { success: true, message: `Added section "${code}".`, sections: updated };
+  } catch (err: unknown) {
+    return { error: extractErrorMessage(err, "Failed to add section") };
+  }
+}
+
+export async function editClassSectionAction(input: {
+  id: string;
+  oldCode: string;
+  className: string;
+  group: string;
+  section: string;
+  code?: string;
+}): Promise<StaffFeedback & { sections?: ClassSectionConfig[] }> {
+  try {
+    await requireRole(["admin"]);
+    const className = (input.className || "").trim();
+    const group = (input.group || "").trim();
+    const section = (input.section || "").trim();
+    if (!className || !group || !section) {
+      return { error: "Class, Group, and Section name are required." };
+    }
+
+    const newCode = (input.code || "").trim() || buildSectionCode(className, group, section);
+    const current = await getClassSections();
+
+    if (current.some((s) => s.id !== input.id && s.code.toLowerCase() === newCode.toLowerCase())) {
+      return { error: `Another section already uses code "${newCode}".` };
+    }
+
+    const updated = current.map((s) =>
+      s.id === input.id ? { ...s, className, group, section, code: newCode } : s
+    );
+
+    const saved = await persistClassSections(updated);
+    if (saved.error) return { error: saved.error };
+
+    // Sync teacher class_teacher_section & assigned_classes if code changed
+    if (input.oldCode && input.oldCode !== newCode) {
+      const privClient = privateAdmin();
+      if (privClient) {
+        try {
+          await privClient
+            .from("staff_profiles")
+            .update({ class_teacher_section: newCode, updated_at: new Date().toISOString() })
+            .eq("class_teacher_section", input.oldCode);
+
+          const { data: assignedTeachers } = await privClient
+            .from("staff_profiles")
+            .select("id, assigned_classes");
+
+          for (const t of assignedTeachers || []) {
+            const clsList: string[] = Array.isArray(t.assigned_classes) ? t.assigned_classes : [];
+            if (clsList.includes(input.oldCode)) {
+              const nextList = Array.from(
+                new Set(clsList.map((c) => (c === input.oldCode ? newCode : c)))
+              );
+              await privClient
+                .from("staff_profiles")
+                .update({ assigned_classes: nextList, updated_at: new Date().toISOString() })
+                .eq("id", t.id);
+            }
+          }
+        } catch (syncErr) {
+          console.warn("editClassSectionAction teacher sync warning:", syncErr);
+        }
+      }
+    }
+
+    revalidateTeacherAndRoutinePaths();
+    return { success: true, message: `Updated section "${newCode}".`, sections: updated };
+  } catch (err: unknown) {
+    return { error: extractErrorMessage(err, "Failed to update section") };
+  }
+}
+
+export async function deleteClassSectionAction(input: {
+  id: string;
+  code: string;
+}): Promise<StaffFeedback & { sections?: ClassSectionConfig[] }> {
+  try {
+    await requireRole(["admin"]);
+    const current = await getClassSections();
+    const updated = current.filter((s) => s.id !== input.id && s.code !== input.code);
+
+    const saved = await persistClassSections(updated);
+    if (saved.error) return { error: saved.error };
+
+    // Clean up teacher references to deleted section
+    const privClient = privateAdmin();
+    if (privClient && input.code) {
+      try {
+        await privClient
+          .from("staff_profiles")
+          .update({
+            is_class_teacher: false,
+            class_teacher_section: null,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("class_teacher_section", input.code);
+
+        const { data: assignedTeachers } = await privClient
+          .from("staff_profiles")
+          .select("id, assigned_classes");
+
+        for (const t of assignedTeachers || []) {
+          const clsList: string[] = Array.isArray(t.assigned_classes) ? t.assigned_classes : [];
+          if (clsList.includes(input.code)) {
+            const nextList = clsList.filter((c) => c !== input.code);
+            await privClient
+              .from("staff_profiles")
+              .update({ assigned_classes: nextList, updated_at: new Date().toISOString() })
+              .eq("id", t.id);
+          }
+        }
+      } catch (syncErr) {
+        console.warn("deleteClassSectionAction teacher cleanup warning:", syncErr);
+      }
+    }
+
+    revalidateTeacherAndRoutinePaths();
+    return { success: true, message: `Removed section "${input.code}".`, sections: updated };
+  } catch (err: unknown) {
+    return { error: extractErrorMessage(err, "Failed to remove section") };
   }
 }

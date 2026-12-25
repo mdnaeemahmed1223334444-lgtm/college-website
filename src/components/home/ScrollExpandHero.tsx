@@ -86,13 +86,13 @@ export default async function ScrollExpandHero() {
           <div className="eyebrow text-[#dfc89f] tracking-[4px] font-bold text-[11px] uppercase mb-2">
             <TextAnimate
               text={pick(locale, `WELCOME TO ${collegeName.toUpperCase()}`, `${collegeName}-এ স্বাগতম`)}
-              type="popIn"
+              type="fadeIn"
               immediate
               delay={0.05}
             />
           </div>
           <h2 className="font-serif text-3xl sm:text-5xl md:text-6xl font-normal leading-tight text-white drop-shadow-md">
-            <TextAnimate text={heroTitle} type="fadeIn" splitBy="word" immediate delay={0.1} duration={0.7} />
+            <TextAnimate text={heroTitle} type="fadeIn" immediate delay={0.1} duration={0.7} />
           </h2>
           <p className="text-gray-200 text-sm sm:text-base md:text-lg leading-relaxed max-w-2xl mx-auto font-sans drop-shadow-sm">
             {heroSubtitle}

@@ -57,11 +57,11 @@ export default async function AdmissionCTA() {
 
       <div className="max-w-7xl mx-auto px-4 relative z-10 text-center">
         <span className="eyebrow text-[#dfc89f]">
-          <TextAnimate text={eyebrowText} type="popIn" delay={0.05} />
+          <TextAnimate text={eyebrowText} type="fadeIn" delay={0.05} />
         </span>
 
         <h2>
-          <TextAnimate text={titleText} type="calmInUp" delay={0.14} />
+          <TextAnimate text={titleText} type="fadeIn" delay={0.14} />
         </h2>
 
         <p>{descriptionText}</p>

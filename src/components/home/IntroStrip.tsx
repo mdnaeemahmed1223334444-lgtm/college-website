@@ -42,7 +42,7 @@ export default async function IntroStrip() {
         {items.map((item, idx) => (
           <div key={idx} className="intro-item">
             <strong>
-              <TextAnimate text={item.title} type="popIn" delay={idx * 0.08} />
+              <TextAnimate text={item.title} type="fadeIn" delay={idx * 0.08} />
             </strong>
             <span>{item.subtitle}</span>
           </div>

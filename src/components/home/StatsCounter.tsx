@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
 import { formatLocaleNumber } from "@/lib/i18n/translations";
 import type { HomepageStatItem } from "@/features/website/types";
@@ -25,29 +25,41 @@ export default function StatsCounter({ items }: { items?: HomepageStatItem[] }) 
   const containerRef = useRef<HTMLDivElement>(null);
   const hasAnimatedRef = useRef(false);
 
-  const statsList: StatItem[] =
-    items && items.length > 0
-      ? items.map((it, idx) => ({
-          target: Number(it.target) || 0,
-          suffix: it.suffix || "",
-          label: it.labelEn,
-          labelBn: it.labelBn || it.labelEn,
-          delayClass: idx === 0 ? "" : `reveal-delay-${Math.min(idx, 3)}`,
-        }))
-      : DEFAULT_STATS;
+  const itemsKey = items ? JSON.stringify(items) : "default";
+
+  const statsList: StatItem[] = useMemo(() => {
+    if (items && items.length > 0) {
+      return items.map((it, idx) => ({
+        target: Number(it.target) || 0,
+        suffix: it.suffix || "",
+        label: it.labelEn,
+        labelBn: it.labelBn || it.labelEn,
+        delayClass: idx === 0 ? "" : `reveal-delay-${Math.min(idx, 3)}`,
+      }));
+    }
+    return DEFAULT_STATS;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [itemsKey]);
+
+  const statsRef = useRef<StatItem[]>(statsList);
+  statsRef.current = statsList;
 
   const [counts, setCounts] = useState<number[]>(() => statsList.map(() => 0));
 
   useEffect(() => {
     const el = containerRef.current;
-    if (!el || hasAnimatedRef.current) return;
+    if (!el) return;
+
+    hasAnimatedRef.current = false;
+    setCounts(statsRef.current.map(() => 0));
 
     let rafId = 0;
+    let observer: IntersectionObserver | null = null;
 
     function runCountUp() {
       if (hasAnimatedRef.current) return;
       hasAnimatedRef.current = true;
-      const duration = 1200;
+      const duration = 1400;
       const startTime = performance.now();
 
       function tick(currentTime: number) {
@@ -55,14 +67,17 @@ export default function StatsCounter({ items }: { items?: HomepageStatItem[] }) 
         const progress = Math.min(elapsed / duration, 1);
         const eased = 1 - Math.pow(1 - progress, 4);
 
+        const list = statsRef.current;
         setCounts(
-          statsList.map((stat) =>
+          list.map((stat) =>
             progress >= 1 ? stat.target : Math.floor(stat.target * eased)
           )
         );
 
         if (progress < 1) {
           rafId = requestAnimationFrame(tick);
+        } else {
+          rafId = 0;
         }
       }
 
@@ -72,28 +87,24 @@ export default function StatsCounter({ items }: { items?: HomepageStatItem[] }) 
     const rect = el.getBoundingClientRect();
     if (rect.top <= window.innerHeight * 1.1) {
       runCountUp();
-      return () => {
-        if (rafId) cancelAnimationFrame(rafId);
-      };
+    } else {
+      observer = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((entry) => entry.isIntersecting)) {
+            runCountUp();
+            observer?.disconnect();
+          }
+        },
+        { threshold: 0.15 }
+      );
+      observer.observe(el);
     }
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          runCountUp();
-          observer.disconnect();
-        }
-      },
-      { threshold: 0.15 }
-    );
-
-    observer.observe(el);
-
     return () => {
-      observer.disconnect();
+      observer?.disconnect();
       if (rafId) cancelAnimationFrame(rafId);
     };
-  }, [statsList]);
+  }, [itemsKey]);
 
   return (
     <section className="stats" ref={containerRef}>

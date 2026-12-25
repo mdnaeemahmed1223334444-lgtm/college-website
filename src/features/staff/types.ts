@@ -88,6 +88,14 @@ export interface StaffStats {
   avgWeeklyPeriods: number;
 }
 
+export interface ClassSectionConfig {
+  id: string;
+  className: string;
+  group: string;
+  section: string;
+  code: string;
+}
+
 export interface StaffAttendanceRecord {
   id: string;
   staff_id: string;

@@ -70,7 +70,7 @@ export default async function CampusGallery() {
         <div className="flex flex-col md:flex-row md:items-end justify-between mb-12">
           <div className="section-heading mb-0">
             <span className="eyebrow">
-              <TextAnimate text={eyebrowText} type="popIn" delay={0.05} />
+              <TextAnimate text={eyebrowText} type="fadeIn" delay={0.05} />
             </span>
             <h2 className="section-title">
               <TextAnimate text={titleText} type="shiftInUp" delay={0.12} />

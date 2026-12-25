@@ -140,7 +140,7 @@ export default async function AboutSection() {
         <div className="about-text reveal-right">
           <div className="section-heading">
             <span className="eyebrow">
-              <TextAnimate text={eyebrowText} type="popIn" delay={0.08} />
+              <TextAnimate text={eyebrowText} type="fadeIn" delay={0.05} />
             </span>
             <h2 className="section-title">
               <TextAnimate text={titleText} type="shiftInUp" delay={0.14} />
