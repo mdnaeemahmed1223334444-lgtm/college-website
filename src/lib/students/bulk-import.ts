@@ -118,6 +118,7 @@ export const SAMPLE_STUDENT_ROWS: BulkStudentInput[] = [
 export const WORD_TABLE_KEYS: (keyof BulkStudentInput)[] = [
   "full_name",
   "study_group",
+  "gender",
   "roll",
   "main_subject",
   "optional_subject",
@@ -208,6 +209,13 @@ const HEADER_ALIASES: Record<string, keyof BulkStudentInput> = {
   status: "status",
   gender: "gender",
   sex: "gender",
+  student_gender: "gender",
+  gendar: "gender",
+  gender_mf: "gender",
+  gender_m_f: "gender",
+  m_f: "gender",
+  male_female: "gender",
+  লিঙ্গ: "gender",
   blood_group: "blood_group",
   blood: "blood_group",
   religion: "religion",
@@ -257,11 +265,62 @@ const HEADER_ALIASES: Record<string, keyof BulkStudentInput> = {
 
 export function normalizeHeaderKey(rawKey: string): keyof BulkStudentInput | null {
   const cleaned = String(rawKey || "")
+    .replace(/^\uFEFF/, "")
     .trim()
     .toLowerCase()
     .replace(/['’()]/g, "")
-    .replace(/[\s-]+/g, "_");
+    .replace(/[\s\-/]+/g, "_")
+    .replace(/^_+|_+$/g, "");
   return HEADER_ALIASES[cleaned] || null;
+}
+
+export function normalizeBulkGenderValue(
+  raw?: string | number | null,
+  fallback: "male" | "female" | "other" = "male"
+): "male" | "female" | "other" {
+  if (raw === null || raw === undefined) return fallback;
+  const s = String(raw).trim().toLowerCase();
+  if (!s) return fallback;
+  if (
+    s === "f" ||
+    s.startsWith("fem") ||
+    s === "girl" ||
+    s === "girls" ||
+    s === "woman" ||
+    s === "women" ||
+    s === "lady" ||
+    s === "ছাত্রী" ||
+    s === "মহিলা" ||
+    s === "নারী" ||
+    s === "মেয়ে" ||
+    s === "মেয়ে"
+  ) {
+    return "female";
+  }
+  if (
+    s === "o" ||
+    s === "other" ||
+    s === "others" ||
+    s.startsWith("third") ||
+    s.startsWith("trans") ||
+    s === "অন্যান্য"
+  ) {
+    return "other";
+  }
+  if (
+    s === "m" ||
+    s === "male" ||
+    s === "boy" ||
+    s === "boys" ||
+    s === "man" ||
+    s === "men" ||
+    s === "ছাত্র" ||
+    s === "পুরুষ" ||
+    s === "ছেলে"
+  ) {
+    return "male";
+  }
+  return fallback;
 }
 
 export function normalizeRowObject(rawObj: Record<string, unknown>): BulkStudentInput | null {
@@ -274,7 +333,23 @@ export function normalizeRowObject(rawObj: Record<string, unknown>): BulkStudent
     const str = v === null || v === undefined ? "" : String(v).trim();
     if (str.length > 0) {
       hasAnyValue = true;
-      (out as Record<string, unknown>)[mapped] = str;
+      if (mapped === "gender") {
+        // Normalize recognized values right away, preserving raw if ambiguous
+        const low = str.toLowerCase();
+        const isExplicitFemale =
+          low === "f" || low.startsWith("fem") || low === "girl" || low === "girls" ||
+          low === "woman" || low === "women" || low === "lady" ||
+          low === "ছাত্রী" || low === "মহিলা" || low === "নারী" || low === "মেয়ে" || low === "মেয়ে";
+        const isExplicitOther =
+          low === "o" || low === "other" || low === "others" ||
+          low.startsWith("third") || low.startsWith("trans") || low === "অন্যান্য";
+        const isExplicitMale =
+          low === "m" || low.startsWith("mal") || low === "boy" || low === "boys" ||
+          low === "man" || low === "men" || low === "ছাত্র" || low === "পুরুষ" || low === "ছেলে";
+        out.gender = isExplicitFemale ? "female" : isExplicitOther ? "other" : isExplicitMale ? "male" : str;
+      } else {
+        (out as Record<string, unknown>)[mapped] = str;
+      }
     }
   }
 

@@ -3,24 +3,21 @@
  * Board:   ESP32 Dev Module (ESP-WROOM-32 DevKit)
  * Parts:   SH1106 128x64 I2C OLED (SDA 21, SCL 22)
  *          MFRC522 (SCK 18, MISO 19, MOSI 23, SS 26, RST 27, 3.3V only)
- * Link:    Wi-Fi only. UDP 4210 to the ESP32-S3 SoftAP, HTTP /scan-card as fallback.
+ * Link:    Wired UART2 to the ESP32-S3. RX 16, TX 17, 115200, common GND.
+ *          Wi-Fi is never started on this board.
  * Libs:    MFRC522 (GithubCommunity), U8g2 (oliver), FluxGarage RoboEyes 1.1.x
  */
 
 #include <Arduino.h>
 #include <Wire.h>
 #include <SPI.h>
-#include <WiFi.h>
-#include <WiFiUdp.h>
-#include <HTTPClient.h>
 #include <MFRC522.h>
 #include <U8g2lib.h>
 
 // ---------------- Configuration ----------------
-const char *AP_SSID = "RFID-Gate-Test";
-const char *AP_PASS = "12345678";          // must match Board 2
-const IPAddress HUB_IP(192, 168, 4, 1);
-const uint16_t UDP_PORT = 4210;
+const int LINK_RX = 16;                    // from S3 GPIO 47
+const int LINK_TX = 17;                    // to S3 GPIO 14
+const uint32_t LINK_BAUD = 115200;
 
 const int SS_PIN = 26;
 const int RST_PIN = 27;
@@ -39,7 +36,7 @@ const uint32_t AWAY_MS = 5000;
 
 U8G2_SH1106_128X64_NONAME_F_HW_I2C u8g2(U8G2_R0, U8X8_PIN_NONE);
 MFRC522 rfid(SS_PIN, RST_PIN);
-WiFiUDP udp;
+HardwareSerial hub(2);
 
 void drawOverlay();   // hearts, sparkles and "z" drawn on top of each eye frame
 
@@ -82,7 +79,7 @@ RoboEyes<EyeCanvas> eyes(canvas);
 
 // ---------------- State ----------------
 enum { FACE_SLEEPING, FACE_WAKING, FACE_AWAKE, FACE_DROWSY };
-enum { BAN_NONE, BAN_SUBMITTING, BAN_SUCCESS, BAN_DUPLICATE, BAN_ERROR, BAN_NOWIFI, BAN_TIMEOUT };
+enum { BAN_NONE, BAN_SUBMITTING, BAN_SUCCESS, BAN_DUPLICATE, BAN_ERROR, BAN_NOWIFI, BAN_TIMEOUT, BAN_WRITE_OK, BAN_WRITE_FAIL, BAN_NOLINK };
 enum { ANIM_NONE, ANIM_LAUGH, ANIM_CONFUSED, ANIM_WINK, ANIM_SURPRISED, ANIM_ANGRY,
        ANIM_SLEEPY, ANIM_LOVE, ANIM_SPARKLE, ANIM_CURIOUS, ANIM_NERVOUS };
 
@@ -125,18 +122,17 @@ char bannerStatus[20] = "";
 
 // Event delivery
 uint32_t eventSeq = 0;
-bool evAwaitAck = false, evFallbackUsed = false;
+bool evAwaitAck = false;
 char evPacket[160];
-char evUrl[240];
 int evTries = 0;
-uint32_t evSentMs = 0, evStartMs = 0;
+uint32_t evSentMs = 0;
 uint32_t myTicket = 0;
 
-// HTTP fallback (runs in its own task so the face never freezes)
-volatile bool fbRequest = false;
-volatile bool fbReady = false;
-char fbUrl[240];
-char fbReply[64];
+// Card writing (requested from the website through the hub)
+char writeText[20] = "";
+uint32_t writeSeq = 0, writeSeenMs = 0, doneSeq = 0;
+int doneOk = 0;
+char doneUid[24] = "";
 
 // ---------------- Small helpers ----------------
 void getField(const char *line, int index, char *out, int outSize) {
@@ -158,21 +154,8 @@ long fieldNum(const char *line, int index) {
   return strtol(tmp, NULL, 10);
 }
 
-String urlEncode(const char *s) {
-  String out;
-  char hex[4];
-  for (const char *p = s; *p; p++) {
-    if (isalnum((unsigned char)*p)) out += *p;
-    else {
-      snprintf(hex, sizeof(hex), "%%%02X", (unsigned char)*p);
-      out += hex;
-    }
-  }
-  return out;
-}
-
 bool linkOk() {
-  return WiFi.status() == WL_CONNECTED && lastHubMs != 0 && millis() - lastHubMs < LINK_TIMEOUT_MS;
+  return lastHubMs != 0 && millis() - lastHubMs < LINK_TIMEOUT_MS;
 }
 
 bool rfidOk() {
@@ -185,12 +168,18 @@ void showBanner(int type) {
   bannerDrawnMs = 0;
 }
 
-// ---------------- UDP ----------------
-void sendUdp(const char *msg) {
-  if (WiFi.status() != WL_CONNECTED) return;
-  udp.beginPacket(HUB_IP, UDP_PORT);
-  udp.write((const uint8_t *)msg, strlen(msg));
-  udp.endPacket();
+// ---------------- UART link ----------------
+// Each message on the wire is  $payload*XX  where XX is an XOR checksum.
+uint8_t checksum(const char *s) {
+  uint8_t c = 0;
+  while (*s) c ^= (uint8_t)*s++;
+  return c;
+}
+
+void sendLink(const char *msg) {
+  char frame[300];
+  snprintf(frame, sizeof(frame), "$%s*%02X\n", msg, checksum(msg));
+  hub.print(frame);
 }
 
 void sendHeartbeat() {
@@ -199,7 +188,7 @@ void sendHeartbeat() {
            (unsigned long)bootId, (unsigned)readerVersion, lastUid,
            (unsigned long)scanCount, (unsigned long)alertsSent,
            (unsigned long)(millis() / 1000));
-  sendUdp(msg);
+  sendLink(msg);
 }
 
 void handleAck(const char *line) {
@@ -251,84 +240,84 @@ void handleTelemetry(const char *line) {
   }
 }
 
-void pollUdp() {
-  char buf[256];
-  for (int i = 0; i < 8; i++) {
-    int size = udp.parsePacket();
-    if (size <= 0) break;
-    int n = udp.read((uint8_t *)buf, sizeof(buf) - 1);
-    if (n <= 0) continue;
-    buf[n] = 0;
-    if (strncmp(buf, "ACK|", 4) == 0) handleAck(buf);
-    else handleTelemetry(buf);
+bool writeArmed() {
+  return writeSeq != 0 && writeSeq != doneSeq && millis() - writeSeenMs < 1000;
+}
+
+void sendWriteResult() {
+  char msg[80];
+  snprintf(msg, sizeof(msg), "WDONE|%lu|%d|%s", (unsigned long)doneSeq, doneOk, doneUid);
+  sendLink(msg);
+}
+
+void handleWrite(const char *line) {
+  // WRITE|seq|text   (repeated by the hub while it is waiting)
+  char tmp[16];
+  getField(line, 1, tmp, sizeof(tmp));
+  uint32_t seq = strtoul(tmp, NULL, 10);
+  if (seq == doneSeq) {          // hub missed our answer
+    sendWriteResult();
+    return;
+  }
+  writeSeq = seq;
+  writeSeenMs = millis();
+  getField(line, 2, writeText, 17);
+}
+
+void pollLink() {
+  static char line[300];
+  static int n = 0;
+  int budget = 600;
+  while (hub.available() && budget-- > 0) {
+    char c = hub.read();
+    if (c != '\n') {
+      if (n < (int)sizeof(line) - 1) line[n++] = c;
+      else n = 0;                      // oversized: throw it away
+      continue;
+    }
+    line[n] = 0;
+    n = 0;
+    char *start = strchr(line, '$');
+    char *star = strrchr(line, '*');
+    if (!start || !star || star < start) continue;
+    *star = 0;
+    if (strtoul(star + 1, NULL, 16) != checksum(start + 1)) continue;   // damaged
+    const char *msg = start + 1;
+    if (strncmp(msg, "ACK|", 4) == 0) handleAck(msg);
+    else if (strncmp(msg, "WRITE|", 6) == 0) handleWrite(msg);
+    else handleTelemetry(msg);
   }
 }
 
 // ---------------- Event delivery ----------------
-void httpTask(void *arg) {
-  for (;;) {
-    if (fbRequest) {
-      HTTPClient http;
-      http.setConnectTimeout(1500);
-      http.setTimeout(2500);
-      fbReply[0] = 0;
-      if (http.begin(fbUrl)) {
-        if (http.GET() == 200) {
-          String body = http.getString();
-          strlcpy(fbReply, body.c_str(), sizeof(fbReply));
-        }
-        http.end();
-      }
-      fbRequest = false;
-      fbReady = true;
-    }
-    vTaskDelay(pdMS_TO_TICKS(20));
-  }
-}
-
 void sendScanEvent(bool abuse) {
   eventSeq++;
   myTicket = 0;
   snprintf(evPacket, sizeof(evPacket), "%s|%lu|%lu|%s|%s|%d",
            abuse ? "ALERT" : "SCAN", (unsigned long)bootId, (unsigned long)eventSeq,
            lastUid, lastData, abuse ? 1 : 0);
-  String url = String("http://192.168.4.1/scan-card?uid=") + lastUid +
-               "&data=" + urlEncode(lastData) + "&abuse=" + (abuse ? "1" : "0") +
-               "&boot=" + String((unsigned long)bootId) + "&seq=" + String((unsigned long)eventSeq);
-  strlcpy(evUrl, url.c_str(), sizeof(evUrl));
   evAwaitAck = true;
-  evFallbackUsed = false;
   evTries = 1;
-  evStartMs = evSentMs = millis();
-  sendUdp(evPacket);
+  evSentMs = millis();
+  sendLink(evPacket);
 }
 
+// Resend until the hub confirms. It ignores repeats, so nothing is recorded twice.
 void serviceEvent() {
-  if (fbReady) {
-    fbReady = false;
-    if (strncmp(fbReply, "ACK|", 4) == 0) handleAck(fbReply);
+  if (!evAwaitAck || millis() - evSentMs < 250) return;
+  if (evTries >= 12) {
+    evAwaitAck = false;
+    showBanner(BAN_NOLINK);
+    return;
   }
-  if (!evAwaitAck) return;
-  uint32_t now = millis();
-  if (evTries < 4 && now - evSentMs >= 150) {
-    sendUdp(evPacket);
-    evSentMs = now;
-    evTries++;
-  }
-  // Same boot/seq as the UDP packet, so the hub never records it twice.
-  if (!evFallbackUsed && !fbRequest && now - evStartMs >= 700) {
-    strlcpy(fbUrl, evUrl, sizeof(fbUrl));
-    evFallbackUsed = true;
-    fbRequest = true;
-  }
+  sendLink(evPacket);
+  evSentMs = millis();
+  evTries++;
 }
 
 // ---------------- RFID ----------------
 void rfidSetup() {
   rfid.PCD_Init();
-  // Shorten the "no card" timeout from 25 ms to about 5 ms so the eyes stay smooth.
-  rfid.PCD_WriteRegister(MFRC522::TReloadRegH, 0x00);
-  rfid.PCD_WriteRegister(MFRC522::TReloadRegL, 0xC8);
   readerVersion = rfid.PCD_ReadRegister(MFRC522::VersionReg);
 }
 
@@ -359,6 +348,34 @@ void readCardText() {
   lastData[n] = 0;
 }
 
+// Writes up to 16 characters: NTAG pages 4-7, or MIFARE Classic block 4. Reads back to verify.
+bool writeCardText(const char *text) {
+  byte data[16] = { 0 };
+  memcpy(data, text, strnlen(text, 16));
+  MFRC522::PICC_Type type = rfid.PICC_GetType(rfid.uid.sak);
+  bool ok = false;
+
+  if (type == MFRC522::PICC_TYPE_MIFARE_UL) {
+    ok = true;
+    for (byte i = 0; i < 4 && ok; i++) {
+      ok = rfid.MIFARE_Ultralight_Write(4 + i, data + i * 4, 4) == MFRC522::STATUS_OK;
+    }
+  } else if (type == MFRC522::PICC_TYPE_MIFARE_MINI || type == MFRC522::PICC_TYPE_MIFARE_1K ||
+             type == MFRC522::PICC_TYPE_MIFARE_4K) {
+    MFRC522::MIFARE_Key key;
+    for (byte i = 0; i < 6; i++) key.keyByte[i] = 0xFF;
+    if (rfid.PCD_Authenticate(MFRC522::PICC_CMD_MF_AUTH_KEY_A, 4, &key, &rfid.uid) == MFRC522::STATUS_OK) {
+      ok = rfid.MIFARE_Write(4, data, 16) == MFRC522::STATUS_OK;
+    }
+  }
+  if (ok) {
+    byte back[18];
+    byte len = sizeof(back);
+    ok = rfid.MIFARE_Read(4, back, &len) == MFRC522::STATUS_OK && memcmp(back, data, 16) == 0;
+  }
+  return ok;
+}
+
 bool checkAbuse(uint32_t now) {
   strlcpy(histUid[histPos], lastUid, sizeof(histUid[0]));
   histMs[histPos] = now;
@@ -380,15 +397,29 @@ void pollRfid() {
   if (now - lastHealth > 2000) {
     lastHealth = now;
     readerVersion = rfid.PCD_ReadRegister(MFRC522::VersionReg);
-    if (!rfidOk()) rfidSetup();
+    // A power dip can leave the chip answering but with its antenna switched off.
+    bool antennaOn = (rfid.PCD_ReadRegister(MFRC522::TxControlReg) & 0x03) == 0x03;
+    if (!rfidOk() || !antennaOn) rfidSetup();
   }
-  if (now - lastPoll < 80) return;
+  if (now - lastPoll < 120) return;
   lastPoll = now;
   if (!rfid.PICC_IsNewCardPresent() || !rfid.PICC_ReadCardSerial()) return;
 
   char uid[24] = "";
   for (byte i = 0; i < rfid.uid.size && i < 10; i++) {
     snprintf(uid + i * 2, 3, "%02X", rfid.uid.uidByte[i]);
+  }
+  if (writeArmed()) {            // write instead of recording attendance
+    doneOk = writeCardText(writeText) ? 1 : 0;
+    doneSeq = writeSeq;
+    strlcpy(doneUid, uid, sizeof(doneUid));
+    strlcpy(lastUid, uid, sizeof(lastUid));
+    lastTapMs = millis();
+    rfid.PICC_HaltA();
+    rfid.PCD_StopCrypto1();
+    sendWriteResult();
+    showBanner(doneOk ? BAN_WRITE_OK : BAN_WRITE_FAIL);
+    return;
   }
   bool repeat = strcmp(uid, lastUid) == 0 && now - lastTapMs < SAME_UID_MS;
   if (!repeat) {
@@ -406,7 +437,7 @@ void pollRfid() {
   if (!linkOk()) {
     myTicket = 0;
     evAwaitAck = false;
-    showBanner(BAN_NOWIFI);
+    showBanner(BAN_NOLINK);
     return;
   }
   if (abuse) alertsSent++;
@@ -655,6 +686,19 @@ void drawBanner() {
     u8g2.setFont(u8g2_font_6x10_tr);
     drawCentered("Scan was not saved", 40);
     drawCentered("Please tell staff", 54);
+  } else if (banner == BAN_NOLINK) {
+    drawCentered("NO BOARD LINK", 24);
+    u8g2.setFont(u8g2_font_6x10_tr);
+    drawCentered("Scan not confirmed", 40);
+    drawCentered("Please tell staff", 54);
+  } else if (banner == BAN_WRITE_OK) {
+    drawCentered("CARD WRITTEN", 24);
+    u8g2.setFont(u8g2_font_6x10_tr);
+    drawCentered(writeText, 44);
+  } else if (banner == BAN_WRITE_FAIL) {
+    drawCentered("WRITE FAILED", 24);
+    u8g2.setFont(u8g2_font_6x10_tr);
+    drawCentered("Try again from web", 44);
   } else {
     drawCentered("SUBMIT TIMEOUT", 24);
     u8g2.setFont(u8g2_font_6x10_tr);
@@ -669,7 +713,7 @@ void drawStatusScreen() {
   u8g2.setFont(u8g2_font_6x10_tr);
   char line[28];
   bool link = linkOk();
-  snprintf(line, sizeof(line), "Wireless : %s", link ? "OK" : "CONNECTING");
+  snprintf(line, sizeof(line), "ESP32-S3 : %s", link ? "OK" : "NO LINK");
   u8g2.drawStr(4, 13, line);
   snprintf(line, sizeof(line), "RFID     : %s 0x%02X", rfidOk() ? "OK" : "FAIL", readerVersion);
   u8g2.drawStr(4, 29, line);
@@ -695,7 +739,7 @@ void updateBanner() {
     lastSeenMs = millis();
     startAnim(cheer[random(3)], 2200);
   } else if ((banner == BAN_DUPLICATE && age >= 2500) ||
-             ((banner == BAN_ERROR || banner == BAN_NOWIFI || banner == BAN_TIMEOUT) && age >= 3000)) {
+             ((banner == BAN_ERROR || banner == BAN_NOWIFI || banner == BAN_TIMEOUT || banner == BAN_WRITE_OK || banner == BAN_WRITE_FAIL || banner == BAN_NOLINK) && age >= 3000)) {
     banner = BAN_NONE;
   }
 }
@@ -708,6 +752,17 @@ void render() {
       drawBanner();
       bannerDrawnMs = now ? now : 1;
     }
+  } else if (writeArmed()) {
+    if (now - lastStatus >= 250) {
+      lastStatus = now;
+      u8g2.clearBuffer();
+      u8g2.setFont(u8g2_font_7x14B_tr);
+      drawCentered("TAP A CARD", 18);
+      u8g2.setFont(u8g2_font_6x10_tr);
+      drawCentered("to write:", 36);
+      drawCentered(writeText, 52);
+      u8g2.sendBuffer();
+    }
   } else if (!linkOk() || !rfidOk() || !camOk || !radarOk) {
     if (now - lastStatus >= 250) {
       lastStatus = now;
@@ -718,22 +773,10 @@ void render() {
   }
 }
 
-// ---------------- Wi-Fi ----------------
-void maintainWifi() {
-  static uint32_t lastTry = 0;
-  if (WiFi.status() == WL_CONNECTED) {
-    lastTry = millis();
-    return;
-  }
-  if (millis() - lastTry > 8000) {
-    lastTry = millis();
-    WiFi.disconnect();
-    WiFi.begin(AP_SSID, AP_PASS);
-  }
-}
-
 void setup() {
   Serial.begin(115200);
+  delay(300);
+  Serial.printf("\n1 gate sketch started, reset reason %d\n", (int)esp_reset_reason());
   bootId = esp_random();
 
   Wire.begin(21, 22);
@@ -741,26 +784,33 @@ void setup() {
   u8g2.setBusClock(400000UL);
   u8g2.begin();
 
+  // Show a start-up message before the reader and UART link are started.
+  u8g2.clearBuffer();
+  u8g2.setFont(u8g2_font_7x14B_tr);
+  drawCentered("STARTING...", 28);
+  u8g2.setFont(u8g2_font_6x10_tr);
+  if (esp_reset_reason() == ESP_RST_BROWNOUT) drawCentered("Last reset: LOW POWER", 50);
+  u8g2.sendBuffer();
+  delay(1500);
+  Serial.println("2 screen drawn, starting reader");
+
   SPI.begin(18, 19, 23, SS_PIN);
   rfidSetup();
+  Serial.printf("3 reader version 0x%02X, starting UART link\n", readerVersion);
 
-  WiFi.persistent(false);
-  WiFi.mode(WIFI_STA);
-  WiFi.setSleep(false);
-  WiFi.setAutoReconnect(true);
-  WiFi.begin(AP_SSID, AP_PASS);
-  udp.begin(UDP_PORT);
+  hub.setRxBufferSize(1024);
+  hub.setTxBufferSize(512);
+  hub.begin(LINK_BAUD, SERIAL_8N1, LINK_RX, LINK_TX);
 
   eyes.begin(128, 64, 42);
   setFaceState(FACE_SLEEPING);
 
-  xTaskCreatePinnedToCore(httpTask, "http", 6144, NULL, 1, NULL, 0);
+  Serial.println("4 setup finished");
 }
 
 void loop() {
   static uint32_t lastBeat = 0;
-  maintainWifi();
-  pollUdp();
+  pollLink();
   if (millis() - lastBeat >= HEARTBEAT_MS) {
     lastBeat = millis();
     sendHeartbeat();

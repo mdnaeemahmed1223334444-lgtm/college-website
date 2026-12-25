@@ -11,6 +11,8 @@ export default async function AboutSection() {
     getServerLocale(),
   ]);
 
+  const aboutCfg = homepage.aboutSection;
+
   const collegeName = localizeCollegeName(locale, branding.collegeName);
   const estYear = parseInt(branding.establishedYear, 10);
   const currentYear = new Date().getFullYear();
@@ -18,7 +20,12 @@ export default async function AboutSection() {
     !isNaN(estYear) && estYear > 1900 && estYear <= currentYear
       ? currentYear - estYear
       : 28;
-  const displayLegacyYears = locale === "bn" ? toBanglaDigits(legacyYears) : legacyYears;
+  const autoBadge = `${locale === "bn" ? toBanglaDigits(legacyYears) : legacyYears}+`;
+  const customBadge =
+    locale === "bn"
+      ? aboutCfg?.badgeNumberBn?.trim()
+      : aboutCfg?.badgeNumberEn?.trim();
+  const displayLegacyBadge = customBadge || autoBadge;
 
   const mainPhoto =
     homepage.aboutMainImageUrl ||
@@ -30,18 +37,59 @@ export default async function AboutSection() {
 
   const points =
     locale === "bn"
-      ? [
-          "অভিজ্ঞ শিক্ষকমণ্ডলী",
-          "আধুনিক গবেষণাগার",
-          "শিক্ষার্থীর সার্বিক বিকাশ",
-          "একাডেমিক উৎকর্ষতা",
-        ]
+      ? aboutCfg?.pointsBn && aboutCfg.pointsBn.filter(Boolean).length > 0
+        ? aboutCfg.pointsBn.filter(Boolean)
+        : [
+            "অভিজ্ঞ শিক্ষকমণ্ডলী",
+            "আধুনিক গবেষণাগার",
+            "শিক্ষার্থীর সার্বিক বিকাশ",
+            "একাডেমিক উৎকর্ষতা",
+          ]
+      : aboutCfg?.pointsEn && aboutCfg.pointsEn.filter(Boolean).length > 0
+      ? aboutCfg.pointsEn.filter(Boolean)
       : [
           "Dedicated Faculty",
           "Modern Laboratories",
           "Student Development",
           "Academic Excellence",
         ];
+
+  const eyebrowText =
+    locale === "bn"
+      ? aboutCfg?.eyebrowBn || "আমাদের প্রতিষ্ঠান সম্পর্কে"
+      : aboutCfg?.eyebrowEn || "About Our Institution";
+
+  const titleText =
+    locale === "bn"
+      ? aboutCfg?.titleBn || "আগামীর দক্ষ নেতৃত্ব গড়ে তোলার প্রত্যয়ে"
+      : aboutCfg?.titleEn || "Shaping Tomorrow's Leaders Today";
+
+  const p1Default =
+    locale === "bn"
+      ? `${collegeName}-এ আমরা বিশ্বাস করি প্রতিটি শিক্ষার্থীর মধ্যেই অসাধারণ কিছু অর্জনের সম্ভাবনা রয়েছে। আমাদের প্রতিষ্ঠান এমন একটি শিক্ষাবান্ধব পরিবেশ নিশ্চিত করে যেখানে কৌতূহল উৎসাহিত হয়, শৃঙ্খলা চর্চা হয় এবং জ্ঞানার্জন সর্বোচ্চ গুরুত্ব পায়।`
+      : `At ${collegeName}, we believe every student has the potential to achieve something extraordinary. Our institution provides an environment where curiosity is encouraged, discipline is cultivated, and knowledge is valued above all.`;
+
+  const p1Text =
+    (locale === "bn" ? aboutCfg?.paragraph1Bn?.trim() : aboutCfg?.paragraph1En?.trim()) ||
+    p1Default;
+
+  const p2Text =
+    (locale === "bn" ? aboutCfg?.paragraph2Bn?.trim() : aboutCfg?.paragraph2En?.trim()) ||
+    (locale === "bn"
+      ? "নিবেদিতপ্রাণ শিক্ষকমণ্ডলী, আধুনিক মাল্টিমিডিয়া শ্রেণিকক্ষ, উন্নত বিজ্ঞান ও কম্পিউটার ল্যাব এবং সমৃদ্ধ সহশিক্ষা কার্যক্রমের মাধ্যমে আমরা শিক্ষার্থীদের আত্মবিশ্বাসী, দায়িত্বশীল ও সফল নাগরিক হিসেবে গড়ে তুলি।"
+      : "Through dedicated educators, modern multimedia classrooms, advanced science and computer labs, and a vibrant co-curricular culture, we guide students to become confident, responsible, and accomplished leaders of the nation.");
+
+  const badgeLabel =
+    locale === "bn"
+      ? aboutCfg?.badgeLabelBn || "বছরের ঐতিহ্য"
+      : aboutCfg?.badgeLabelEn || "Years of Legacy";
+
+  const ctaText =
+    locale === "bn"
+      ? aboutCfg?.ctaTextBn || "আমাদের সম্পর্কে আরও জানুন ↗"
+      : aboutCfg?.ctaTextEn || "DISCOVER OUR STORY ↗";
+
+  const ctaLink = aboutCfg?.ctaLink || "/about/overview";
 
   return (
     <section className="section" id="about">
@@ -74,7 +122,7 @@ export default async function AboutSection() {
                   : undefined
               }
             >
-              {displayLegacyYears}+
+              {displayLegacyBadge}
             </strong>
             <small
               style={
@@ -83,7 +131,7 @@ export default async function AboutSection() {
                   : undefined
               }
             >
-              {pick(locale, "Years of Legacy", "বছরের ঐতিহ্য")}
+              {badgeLabel}
             </small>
           </div>
         </div>
@@ -92,33 +140,17 @@ export default async function AboutSection() {
         <div className="about-text reveal-right">
           <div className="section-heading">
             <span className="eyebrow">
-              <TextAnimate
-                text={pick(locale, "About Our Institution", "আমাদের প্রতিষ্ঠান সম্পর্কে")}
-                type="popIn"
-                delay={0.08}
-              />
+              <TextAnimate text={eyebrowText} type="popIn" delay={0.08} />
             </span>
             <h2 className="section-title">
-              <TextAnimate
-                text={pick(locale, "Shaping Tomorrow's Leaders Today", "আগামীর দক্ষ নেতৃত্ব গড়ে তোলার প্রত্যয়ে")}
-                type="shiftInUp"
-                delay={0.18}
-              />
+              <TextAnimate text={titleText} type="shiftInUp" delay={0.14} />
             </h2>
             <div className="gold-line" />
           </div>
 
-          <p className="text-[#7b8490] text-sm leading-[1.9] mb-5">
-            {locale === "bn"
-              ? `${collegeName}-এ আমরা বিশ্বাস করি প্রতিটি শিক্ষার্থীর মধ্যেই অসাধারণ কিছু অর্জনের সম্ভাবনা রয়েছে। আমাদের প্রতিষ্ঠান এমন একটি শিক্ষাবান্ধব পরিবেশ নিশ্চিত করে যেখানে কৌতূহল উৎসাহিত হয়, শৃঙ্খলা চর্চা হয় এবং জ্ঞানার্জন সর্বোচ্চ গুরুত্ব পায়।`
-              : `At ${collegeName}, we believe every student has the potential to achieve something extraordinary. Our institution provides an environment where curiosity is encouraged, discipline is cultivated, and knowledge is valued above all.`}
-          </p>
+          <p className="text-[#7b8490] text-sm leading-[1.9] mb-5">{p1Text}</p>
 
-          <p className="text-[#7b8490] text-sm leading-[1.9] mb-7">
-            {locale === "bn"
-              ? "নিবেদিতপ্রাণ শিক্ষকমণ্ডলী, আধুনিক মাল্টিমিডিয়া শ্রেণিকক্ষ, উন্নত বিজ্ঞান ও কম্পিউটার ল্যাব এবং সমৃদ্ধ সহশিক্ষা কার্যক্রমের মাধ্যমে আমরা শিক্ষার্থীদের আত্মবিশ্বাসী, দায়িত্বশীল ও সফল নাগরিক হিসেবে গড়ে তুলি।"
-              : "Through dedicated educators, modern multimedia classrooms, advanced science and computer labs, and a vibrant co-curricular culture, we guide students to become confident, responsible, and accomplished leaders of the nation."}
-          </p>
+          <p className="text-[#7b8490] text-sm leading-[1.9] mb-7">{p2Text}</p>
 
           <div className="grid grid-cols-2 gap-4 mb-9 about-points">
             {points.map((point, idx) => (
@@ -129,8 +161,8 @@ export default async function AboutSection() {
             ))}
           </div>
 
-          <Link href="/about/overview" className="btn btn-primary">
-            {pick(locale, "DISCOVER OUR STORY ↗", "আমাদের সম্পর্কে আরও জানুন ↗")}
+          <Link href={ctaLink} className="btn btn-primary">
+            {ctaText}
           </Link>
         </div>
       </div>

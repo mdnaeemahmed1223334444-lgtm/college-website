@@ -47,9 +47,13 @@ export async function saveClassRoutineAction(
       if (error) return { error: error.message };
     }
     revalidatePath("/admin/academic/routines");
+    revalidatePath("/admin/staff/class-section");
+    revalidatePath("/admin/staff/workload");
     revalidatePath("/student/class-routine");
     revalidatePath("/student/dashboard");
     revalidatePath("/teacher/routines");
+    revalidatePath("/teacher/classes");
+    revalidatePath("/academic/class-routine");
     return { success: true };
   } catch (err: any) {
     return { error: err.message || "Unknown error" };
@@ -135,9 +139,13 @@ export async function saveFullRoutineGridAction(
     }
 
     revalidatePath("/admin/academic/routines");
+    revalidatePath("/admin/staff/class-section");
+    revalidatePath("/admin/staff/workload");
     revalidatePath("/student/class-routine");
     revalidatePath("/student/dashboard");
     revalidatePath("/teacher/routines");
+    revalidatePath("/teacher/classes");
+    revalidatePath("/academic/class-routine");
     return { success: true };
   } catch (err: any) {
     return { error: err.message || "Failed to save routine grid" };
@@ -151,9 +159,13 @@ export async function deleteClassRoutineAction(id: string): Promise<{ success?: 
     const { error } = await supabase.from("class_routines").delete().eq("id", id);
     if (error) return { error: error.message };
     revalidatePath("/admin/academic/routines");
+    revalidatePath("/admin/staff/class-section");
+    revalidatePath("/admin/staff/workload");
     revalidatePath("/student/class-routine");
     revalidatePath("/student/dashboard");
     revalidatePath("/teacher/routines");
+    revalidatePath("/teacher/classes");
+    revalidatePath("/academic/class-routine");
     return { success: true };
   } catch (err: any) {
     return { error: err.message || "Unknown error" };
@@ -174,9 +186,13 @@ export async function publishRoutineGroupAction(
     const { error } = await query;
     if (error) return { error: error.message };
     revalidatePath("/admin/academic/routines");
+    revalidatePath("/admin/staff/class-section");
+    revalidatePath("/admin/staff/workload");
     revalidatePath("/student/class-routine");
     revalidatePath("/student/dashboard");
     revalidatePath("/teacher/routines");
+    revalidatePath("/teacher/classes");
+    revalidatePath("/academic/class-routine");
     return { success: true };
   } catch (err: any) {
     return { error: err.message || "Unknown error" };

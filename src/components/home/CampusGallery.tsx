@@ -1,19 +1,38 @@
 import Link from "next/link";
 import TextAnimate from "@/components/ui/text-animate";
 import { getRandomGalleryPhotos } from "@/features/content/queries";
-import { getBrandingSettings } from "@/features/website/queries";
+import { getBrandingSettings, getHomepageSettings } from "@/features/website/queries";
 import { isMeaningfulTitle } from "@/features/content/types";
 import { getServerLocale } from "@/lib/i18n/server";
-import { localizeCollegeName, pick } from "@/lib/i18n/translations";
+import { localizeCollegeName } from "@/lib/i18n/translations";
 
 export default async function CampusGallery() {
-  const [photos, branding, locale] = await Promise.all([
+  const [photos, branding, homepage, locale] = await Promise.all([
     getRandomGalleryPhotos(6),
     getBrandingSettings(),
+    getHomepageSettings(),
     getServerLocale(),
   ]);
 
   const collegeName = localizeCollegeName(locale, branding.collegeName);
+  const cfg = homepage.gallerySection;
+  const eyebrowText =
+    (locale === "bn" ? cfg?.eyebrowBn?.trim() : cfg?.eyebrowEn?.trim()) ||
+    (locale === "bn" ? `${collegeName}-এ ক্যাম্পাস জীবন` : `Life at ${collegeName}`);
+  const titleText =
+    locale === "bn"
+      ? cfg?.titleBn || "শ্রেণিকক্ষের বাইরেও প্রাণবন্ত ক্যাম্পাস"
+      : cfg?.titleEn || "More Than Just a Classroom";
+  const descriptionText =
+    locale === "bn"
+      ? cfg?.descriptionBn ||
+        "যেখানে বন্ধুত্ব গড়ে ওঠে, সৃজনশীল চিন্তার বিকাশ ঘটে এবং প্রতিদিন তৈরি হয় অবিস্মরণীয় স্মৃতি।"
+      : cfg?.descriptionEn ||
+        "A place where friendships grow, ideas flourish, and unforgettable memories are created every single day.";
+  const ctaText =
+    locale === "bn"
+      ? cfg?.ctaTextBn || "সম্পূর্ণ গ্যালারি দেখুন ↗"
+      : cfg?.ctaTextEn || "EXPLORE FULL GALLERY ↗";
 
   const fallbackPhotos = [
     {
@@ -51,32 +70,18 @@ export default async function CampusGallery() {
         <div className="flex flex-col md:flex-row md:items-end justify-between mb-12">
           <div className="section-heading mb-0">
             <span className="eyebrow">
-              <TextAnimate
-                text={pick(locale, `Life at ${collegeName}`, `${collegeName}-এ ক্যাম্পাস জীবন`)}
-                type="popIn"
-                delay={0.05}
-              />
+              <TextAnimate text={eyebrowText} type="popIn" delay={0.05} />
             </span>
             <h2 className="section-title">
-              <TextAnimate
-                text={pick(locale, "More Than Just a Classroom", "শ্রেণিকক্ষের বাইরেও প্রাণবন্ত ক্যাম্পাস")}
-                type="shiftInUp"
-                delay={0.15}
-              />
+              <TextAnimate text={titleText} type="shiftInUp" delay={0.12} />
             </h2>
-            <p className="section-description reveal">
-              {pick(
-                locale,
-                "A place where friendships grow, ideas flourish, and unforgettable memories are created every single day.",
-                "যেখানে বন্ধুত্ব গড়ে ওঠে, সৃজনশীল চিন্তার বিকাশ ঘটে এবং প্রতিদিন তৈরি হয় অবিস্মরণীয় স্মৃতি।"
-              )}
-            </p>
+            <p className="section-description reveal">{descriptionText}</p>
             <div className="gold-line" />
           </div>
 
           <div className="mt-6 md:mt-0 reveal">
             <Link href="/gallery" className="btn btn-primary">
-              {pick(locale, "EXPLORE FULL GALLERY ↗", "সম্পূর্ণ গ্যালারি দেখুন ↗")}
+              {ctaText}
             </Link>
           </div>
         </div>

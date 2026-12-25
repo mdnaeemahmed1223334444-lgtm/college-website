@@ -9,6 +9,7 @@ import {
   type BulkStudentInput,
 } from "@/features/students/actions";
 import {
+  normalizeBulkGenderValue,
   SAMPLE_STUDENT_ROWS,
   STUDENT_FIXED_COLUMNS,
   WORD_TABLE_KEYS,
@@ -29,6 +30,7 @@ export default function BulkImportExportManager({
   const [defaultBatchId, setDefaultBatchId] = useState<string>(batches[0]?.id || "");
   const [defaultGroup, setDefaultGroup] = useState<StudyGroup>("science");
   const [defaultSession, setDefaultSession] = useState<string>("2025-2026");
+  const [defaultGender, setDefaultGender] = useState<"male" | "female" | "other">("male");
 
   const [parsing, setParsing] = useState(false);
   const [detectedFormat, setDetectedFormat] = useState<string | null>(null);
@@ -98,6 +100,7 @@ export default function BulkImportExportManager({
         batch_id: defaultBatchId,
         study_group: defaultGroup,
         academic_session: defaultSession,
+        gender: defaultGender,
       });
 
       if (res.success) {
@@ -308,8 +311,8 @@ export default function BulkImportExportManager({
           </p>
         </div>
 
-        {/* Default fallback selectors for missing batch/group/session */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 rounded-xl bg-gray-50 border border-gray-200 p-4">
+        {/* Default fallback selectors for missing batch/group/session/gender */}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 rounded-xl bg-gray-50 border border-gray-200 p-4">
           <div>
             <label className="block text-xs font-bold text-gray-800">
               Default Batch (if blank in file)
@@ -339,6 +342,21 @@ export default function BulkImportExportManager({
               <option value="science">Science</option>
               <option value="business_studies">Business Studies</option>
               <option value="humanities">Humanities</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-gray-800">
+              Default Gender (if blank in file)
+            </label>
+            <select
+              value={defaultGender}
+              onChange={(e) => setDefaultGender(e.target.value as "male" | "female" | "other")}
+              className="mt-1 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-xs text-gray-900"
+            >
+              <option value="male">Male</option>
+              <option value="female">Female</option>
+              <option value="other">Other</option>
             </select>
           </div>
 
@@ -418,6 +436,7 @@ export default function BulkImportExportManager({
                   <tr>
                     <th className="px-3 py-2">#</th>
                     <th className="px-3 py-2">Full Name</th>
+                    <th className="px-3 py-2">Gender</th>
                     <th className="px-3 py-2">Group</th>
                     <th className="px-3 py-2">Roll</th>
                     <th className="px-3 py-2">Main Subject</th>
@@ -429,10 +448,34 @@ export default function BulkImportExportManager({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
-                  {parsedRows.map((r, i) => (
+                  {parsedRows.map((r, i) => {
+                    const effectiveGender = normalizeBulkGenderValue(r.gender, defaultGender);
+                    return (
                     <tr key={i} className="hover:bg-gray-50">
                       <td className="px-3 py-2 text-gray-400">{i + 1}</td>
                       <td className="px-3 py-2 font-bold text-gray-900">{r.full_name || "Auto-named"}</td>
+                      <td className="px-3 py-2">
+                        <select
+                          value={effectiveGender}
+                          onChange={(e) => {
+                            const val = e.target.value as "male" | "female" | "other";
+                            setParsedRows((prev) =>
+                              prev.map((row, idx) => (idx === i ? { ...row, gender: val } : row))
+                            );
+                          }}
+                          className={`rounded border px-2 py-1 text-[11px] font-bold capitalize ${
+                            effectiveGender === "female"
+                              ? "border-pink-200 bg-pink-50 text-pink-800"
+                              : effectiveGender === "other"
+                              ? "border-purple-200 bg-purple-50 text-purple-800"
+                              : "border-blue-200 bg-blue-50 text-blue-800"
+                          }`}
+                        >
+                          <option value="male">Male</option>
+                          <option value="female">Female</option>
+                          <option value="other">Other</option>
+                        </select>
+                      </td>
                       <td className="px-3 py-2 text-gray-700">{r.study_group || defaultGroup}</td>
                       <td className="px-3 py-2 font-mono">{r.roll || "—"}</td>
                       <td className="px-3 py-2 text-gray-700">{r.main_subject || "—"}</td>
@@ -442,7 +485,8 @@ export default function BulkImportExportManager({
                       <td className="px-3 py-2 font-mono">{r.ssc_registration || "—"}</td>
                       <td className="px-3 py-2 font-mono">{r.phone || "—"}</td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

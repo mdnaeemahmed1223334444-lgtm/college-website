@@ -28,6 +28,87 @@ export const appearanceSchema = z.object({
   containerWidth: safeString("max-w-7xl"),
 });
 
+export const homepageIntroItemSchema = z.object({
+  titleEn: safeString(""),
+  titleBn: safeString(""),
+  subtitleEn: safeString(""),
+  subtitleBn: safeString(""),
+});
+
+export const homepageAboutConfigSchema = z.object({
+  eyebrowEn: safeString(""),
+  eyebrowBn: safeString(""),
+  titleEn: safeString(""),
+  titleBn: safeString(""),
+  paragraph1En: safeString(""),
+  paragraph1Bn: safeString(""),
+  paragraph2En: safeString(""),
+  paragraph2Bn: safeString(""),
+  badgeNumberEn: safeString(""),
+  badgeNumberBn: safeString(""),
+  badgeLabelEn: safeString(""),
+  badgeLabelBn: safeString(""),
+  pointsEn: z.array(z.string()).default([]),
+  pointsBn: z.array(z.string()).default([]),
+  ctaTextEn: safeString(""),
+  ctaTextBn: safeString(""),
+  ctaLink: safeString("/about/overview"),
+});
+
+export const homepageAcademicProgramSchema = z.object({
+  icon: safeString("📘"),
+  titleEn: safeString(""),
+  titleBn: safeString(""),
+  descriptionEn: safeString(""),
+  descriptionBn: safeString(""),
+  href: safeString("/academic/courses"),
+});
+
+export const homepageAcademicConfigSchema = z.object({
+  eyebrowEn: safeString(""),
+  eyebrowBn: safeString(""),
+  titleEn: safeString(""),
+  titleBn: safeString(""),
+  descriptionEn: safeString(""),
+  descriptionBn: safeString(""),
+  ctaTextEn: safeString(""),
+  ctaTextBn: safeString(""),
+  programs: z.array(homepageAcademicProgramSchema).default([]),
+});
+
+export const homepageStatItemSchema = z.object({
+  target: z.preprocess((val) => Number(val || 0), z.number().min(0)).default(0),
+  suffix: safeString(""),
+  labelEn: safeString(""),
+  labelBn: safeString(""),
+});
+
+export const homepageSimpleHeaderSchema = z.object({
+  eyebrowEn: safeString(""),
+  eyebrowBn: safeString(""),
+  titleEn: safeString(""),
+  titleBn: safeString(""),
+  descriptionEn: safeString(""),
+  descriptionBn: safeString(""),
+  ctaTextEn: safeString(""),
+  ctaTextBn: safeString(""),
+});
+
+export const homepageAdmissionCtaSchema = z.object({
+  eyebrowEn: safeString(""),
+  eyebrowBn: safeString(""),
+  titleEn: safeString(""),
+  titleBn: safeString(""),
+  descriptionEn: safeString(""),
+  descriptionBn: safeString(""),
+  primaryCtaTextEn: safeString(""),
+  primaryCtaTextBn: safeString(""),
+  primaryCtaLink: safeString("/admission/apply"),
+  secondaryCtaTextEn: safeString(""),
+  secondaryCtaTextBn: safeString(""),
+  secondaryCtaLink: safeString("/admission"),
+});
+
 export const homepageSchema = z.object({
   heroTitle: z.preprocess(
     (val) => (val === null || val === undefined ? "" : String(val)),
@@ -44,6 +125,13 @@ export const homepageSchema = z.object({
   admissionCtaImageUrl: safeString(""),
   noticeTickerSpeed: z.preprocess((val) => (val ? Number(val) : 25), z.number()).default(25),
   noticeTickerText: safeString(""),
+  introItems: z.array(homepageIntroItemSchema).optional(),
+  aboutSection: homepageAboutConfigSchema.optional(),
+  academicSection: homepageAcademicConfigSchema.optional(),
+  statsItems: z.array(homepageStatItemSchema).optional(),
+  noticesSection: homepageSimpleHeaderSchema.optional(),
+  gallerySection: homepageSimpleHeaderSchema.optional(),
+  admissionCtaSection: homepageAdmissionCtaSchema.optional(),
 });
 
 export const homepageSectionsSchema = z.object({

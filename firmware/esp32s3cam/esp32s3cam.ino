@@ -11,7 +11,6 @@
 
 #include <Arduino.h>
 #include <WiFi.h>
-#include <WiFiUdp.h>
 #include <WiFiClientSecure.h>
 #include <HTTPClient.h>
 #include <WebServer.h>
@@ -21,8 +20,10 @@
 
 // ---------------- Configuration ----------------
 const char *AP_SSID = "RFID-Gate-Test";
-const char *AP_PASS = "12345678";          // must match Board 1
-const uint16_t UDP_PORT = 4210;
+const char *AP_PASS = "12345678";          // dashboard Wi-Fi password
+const int LINK_RX = 14;                    // from ESP32 GPIO 17
+const int LINK_TX = 47;                    // to ESP32 GPIO 16
+const uint32_t LINK_BAUD = 115200;
 const char *DEFAULT_URL = "https://hrmdc.vercel.app/api/attendance/scan";
 const char *DEVICE_ID = "GATE-01";
 const char *DEVICE_TOKEN = "dmc_gate01_secret_key_2026";
@@ -50,7 +51,7 @@ const int BUZZER_PIN = 21;                 // to BC547 base through 1k (HIGH = b
 #define CAM_PIN_PCLK  13
 
 WebServer server(80);
-WiFiUDP udp;
+HardwareSerial gate(2);                    // wired link to Board 1
 Preferences prefs;
 HardwareSerial radar(1);
 
@@ -109,8 +110,6 @@ int radarState = 0, movDist = 0, movEnergy = 0, statDist = 0, statEnergy = 0, de
 
 // Board 1 telemetry
 uint32_t lastReaderMs = 0;
-IPAddress readerIp;
-bool readerSeen = false;
 unsigned readerVer = 0;
 char readerUid[24] = "-";
 char readerData[20] = "";
@@ -236,7 +235,7 @@ uint32_t acceptScan(uint32_t boot, uint32_t seq, const char *uid, const char *da
   return job.ticket;
 }
 
-// ---------------- UDP ----------------
+// ---------------- UART link ----------------
 void buildTelemetry(char *out, int size) {
   xSemaphoreTake(dataMutex, portMAX_DELAY);
   snprintf(out, size, "%c%d%d|%d|%d|%d|%d|%d|%d|%lu|%d|%s|%s|%s|%d|%d|%lu|%d|%d",
@@ -247,17 +246,23 @@ void buildTelemetry(char *out, int size) {
   xSemaphoreGive(dataMutex);
 }
 
-void sendUdp(IPAddress ip, uint16_t port, const char *msg) {
-  udp.beginPacket(ip, port);
-  udp.write((const uint8_t *)msg, strlen(msg));
-  udp.endPacket();
+// Each message on the wire is  $payload*XX  where XX is an XOR checksum.
+uint8_t checksum(const char *s) {
+  uint8_t c = 0;
+  while (*s) c ^= (uint8_t)*s++;
+  return c;
+}
+
+void sendLink(const char *msg) {
+  char frame[300];
+  snprintf(frame, sizeof(frame), "$%s*%02X\n", msg, checksum(msg));
+  gate.print(frame);
 }
 
 void pushTelemetry() {
   char msg[256];
   buildTelemetry(msg, sizeof(msg));
-  if (readerSeen) sendUdp(readerIp, UDP_PORT, msg);
-  sendUdp(IPAddress(192, 168, 4, 255), UDP_PORT, msg);
+  sendLink(msg);
 }
 
 void handlePacket(const char *line) {
@@ -278,10 +283,10 @@ void handlePacket(const char *line) {
     readerUptime = strtoul(f6, NULL, 10);
     char msg[256];
     buildTelemetry(msg, sizeof(msg));
-    sendUdp(udp.remoteIP(), udp.remotePort(), msg);
+    sendLink(msg);
     if (writeState == 1) {
       snprintf(msg, sizeof(msg), "WRITE|%lu|%s", (unsigned long)writeSeq, writeText);
-      sendUdp(udp.remoteIP(), udp.remotePort(), msg);
+      sendLink(msg);
     }
   } else if (strcmp(type, "WDONE") == 0) {       // WDONE|seq|ok|uid
     if (writeState == 1 && strtoul(f1, NULL, 10) == writeSeq) {
@@ -299,22 +304,30 @@ void handlePacket(const char *line) {
     char msg[64];
     snprintf(msg, sizeof(msg), "ACK|%lu|%lu|%lu", (unsigned long)boot, (unsigned long)seq,
              (unsigned long)ticket);
-    sendUdp(udp.remoteIP(), udp.remotePort(), msg);
+    sendLink(msg);
   }
 }
 
-void pollUdp() {
-  char buf[180];
-  for (int i = 0; i < 16; i++) {
-    int size = udp.parsePacket();
-    if (size <= 0) break;
-    int n = udp.read((uint8_t *)buf, sizeof(buf) - 1);
-    if (n <= 0) continue;
-    buf[n] = 0;
-    readerIp = udp.remoteIP();
-    readerSeen = true;
+void pollLink() {
+  static char line[300];
+  static int n = 0;
+  int budget = 600;
+  while (gate.available() && budget-- > 0) {
+    char c = gate.read();
+    if (c != '\n') {
+      if (n < (int)sizeof(line) - 1) line[n++] = c;
+      else n = 0;                      // oversized: throw it away
+      continue;
+    }
+    line[n] = 0;
+    n = 0;
+    char *start = strchr(line, '$');
+    char *star = strrchr(line, '*');
+    if (!start || !star || star < start) continue;
+    *star = 0;
+    if (strtoul(star + 1, NULL, 16) != checksum(start + 1)) continue;   // damaged
     lastReaderMs = millis();
-    handlePacket(buf);
+    handlePacket(start + 1);
   }
 }
 
@@ -1070,7 +1083,9 @@ void setup() {
 
   radar.setRxBufferSize(1024);
   radar.begin(256000, SERIAL_8N1, RADAR_RX, RADAR_TX);
-  udp.begin(UDP_PORT);
+  gate.setRxBufferSize(1024);
+  gate.setTxBufferSize(1024);
+  gate.begin(LINK_BAUD, SERIAL_8N1, LINK_RX, LINK_TX);
   writeSeq = esp_random() >> 1;           // so a reboot never reuses a number
 
   server.on("/", handleRoot);
@@ -1098,7 +1113,7 @@ void setup() {
 void loop() {
   static uint32_t lastCamCheck = 0;
   pollRadar();
-  pollUdp();
+  pollLink();
   server.handleClient();
   serviceAlert();
   maintainSta();
@@ -1106,7 +1121,7 @@ void loop() {
 
   uint32_t now = millis();
   if (writeState == 1 && now - writeStart > 30000) writeState = 4;
-  if (resultChanged) {                     // heartbeats are answered in pollUdp()
+  if (resultChanged) {                     // heartbeats are answered in pollLink()
     resultChanged = false;
     if (resOk == 1) startBeep(1, 120, 80, false);        // recorded
     else if (resOk == 2) startBeep(2, 80, 80, false);    // already in

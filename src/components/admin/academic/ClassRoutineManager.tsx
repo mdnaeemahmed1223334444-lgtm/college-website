@@ -13,6 +13,7 @@ import {
   GROUP_SUBJECT_SUGGESTIONS,
 } from "@/features/academic/routine-defaults";
 import { downloadRoutineAsPdf } from "@/lib/pdf/routine-pdf";
+import { findTeacherForRoutineSlot } from "@/lib/academic/teacher-subject-sync";
 
 interface GridCell {
   day: string;
@@ -106,13 +107,17 @@ export default function ClassRoutineManager({ initialRecords, batches, teachers 
 
           if (match) {
             const sub = match.subject || "";
+            const matchedTeacher =
+              match.teacher_name ||
+              findTeacherForRoutineSlot(teachers, sub, group)?.full_name ||
+              "";
             map[key] = {
               day,
               periodNumber: slot.number,
               startTime: match.start_time?.slice(0, 5) || slot.defaultStart,
               endTime: match.end_time?.slice(0, 5) || slot.defaultEnd,
               subject: sub,
-              teacherName: match.teacher_name || "",
+              teacherName: matchedTeacher,
               isPhysicalTraining: Boolean(match.is_physical_training) || sub.toLowerCase().includes("physical training") || sub.toLowerCase().includes("(pt)"),
               isPractical: Boolean(match.is_practical) || sub.toLowerCase().includes("practical"),
             };
@@ -120,11 +125,12 @@ export default function ClassRoutineManager({ initialRecords, batches, teachers 
           }
         }
 
-        // Default routine pre-fill
+        // Default routine pre-fill (auto-assigns teacher from Class/Section/Subject allocations)
         const defaultSubjects = DEFAULT_ROUTINES_BY_GROUP[group]?.[day] || [];
         const defaultSubject = defaultSubjects[slot.number - 1] || "";
         const isPT = defaultSubject.toLowerCase().includes("physical training") || defaultSubject.toLowerCase().includes("(pt)");
         const isPrac = defaultSubject.toLowerCase().includes("practical");
+        const matchedTeacher = findTeacherForRoutineSlot(teachers, defaultSubject, group)?.full_name || "";
 
         map[key] = {
           day,
@@ -132,7 +138,7 @@ export default function ClassRoutineManager({ initialRecords, batches, teachers 
           startTime: slot.defaultStart,
           endTime: slot.defaultEnd,
           subject: defaultSubject,
-          teacherName: "",
+          teacherName: matchedTeacher,
           isPhysicalTraining: isPT,
           isPractical: isPrac,
         };
@@ -210,6 +216,29 @@ export default function ClassRoutineManager({ initialRecords, batches, teachers 
     setEditingCell(null);
   };
 
+  const handleSyncAllocatedTeachers = () => {
+    let updatedCount = 0;
+    setCellMap((prev) => {
+      const next: Record<string, GridCell> = {};
+      for (const [key, cell] of Object.entries(prev)) {
+        const matched = findTeacherForRoutineSlot(teachers, cell.subject, selectedGroup);
+        if (matched && matched.full_name !== cell.teacherName) {
+          updatedCount++;
+          next[key] = { ...cell, teacherName: matched.full_name };
+        } else {
+          next[key] = cell;
+        }
+      }
+      return next;
+    });
+    showToast(
+      "success",
+      updatedCount > 0
+        ? `Synced ${updatedCount} period(s) from Teacher & Section allocations. Click 'Save & Publish Routine' to persist.`
+        : "All routine subjects are already synced with allocated teachers."
+    );
+  };
+
   const handleResetToDefault = () => {
     if (!confirm(`Reset timetable to default 7-period schedule with tiffin break for ${selectedGroup.toUpperCase()}?`)) return;
     const map: Record<string, GridCell> = {};
@@ -220,20 +249,21 @@ export default function ClassRoutineManager({ initialRecords, batches, teachers 
         const defaultSubject = defaultSubjects[slot.number - 1] || "";
         const isPT = defaultSubject.toLowerCase().includes("physical training") || defaultSubject.toLowerCase().includes("(pt)");
         const isPrac = defaultSubject.toLowerCase().includes("practical");
+        const matchedTeacher = findTeacherForRoutineSlot(teachers, defaultSubject, selectedGroup)?.full_name || "";
         map[key] = {
           day,
           periodNumber: slot.number,
           startTime: slot.defaultStart,
           endTime: slot.defaultEnd,
           subject: defaultSubject,
-          teacherName: "",
+          teacherName: matchedTeacher,
           isPhysicalTraining: isPT,
           isPractical: isPrac,
         };
       }
     }
     setCellMap(map);
-    showToast("success", "Loaded default 7-period routine table. Click 'Save Full Routine' to commit.");
+    showToast("success", "Loaded default 7-period routine table with allocated teachers. Click 'Save & Publish Routine' to commit.");
   };
 
   const handleSaveFullRoutine = async (publish: boolean = true) => {
@@ -415,6 +445,13 @@ export default function ClassRoutineManager({ initialRecords, batches, teachers 
 
         {/* Action Buttons */}
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={handleSyncAllocatedTeachers}
+            className="rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-xs font-bold text-indigo-800 hover:bg-indigo-100 shadow-xs transition"
+            title="Auto-fill teachers assigned in Teacher & Staff Management -> Class & Section Assignment"
+          >
+            🔗 Sync Teachers
+          </button>
           <button
             onClick={handleResetToDefault}
             className="rounded-xl border border-gray-300 bg-white px-3.5 py-2 text-xs font-bold text-gray-700 hover:bg-gray-50 shadow-xs transition"

@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useMemo, useRef } from "react";
-import { motion, useInView, useReducedMotion, type Variants } from "motion/react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useDeviceAnimationTier } from "@/lib/perf/device-tier";
 
 export type AnimationType =
   | "fadeIn"
@@ -19,11 +19,11 @@ export interface TextAnimateProps {
   className?: string;
   /** Optional delay (in seconds) before the stagger starts */
   delay?: number;
-  /** Optional duration multiplier or override */
+  /** Optional duration (in seconds) override */
   duration?: number;
   /**
-   * "auto" animates character-by-character for Latin/English text
-   * and word-by-word for complex scripts like Bangla so conjuncts & vowel signs never break.
+   * "auto" animates word-by-word (and short Latin words <= 12 chars optionally by character)
+   * while keeping Bangla/Indic scripts in word mode so conjuncts & vowel signs never break.
    */
   splitBy?: "auto" | "character" | "word";
   /** Trigger immediately on mount instead of waiting for viewport intersection */
@@ -33,225 +33,26 @@ export interface TextAnimateProps {
 }
 
 const BANGLA_OR_INDIC_REGEX = /[\u0900-\u0DFF]/;
-
 const MASKED_TYPES = new Set<AnimationType>(["shiftInUp", "whipInUp", "calmInUp"]);
 
-function getVariants(
-  type: AnimationType,
-  isWordMode: boolean,
-  delay: number,
-  durationOverride?: number
-): { container: Variants; child: Variants } {
-  // Slightly wider stagger for word-mode (Bangla) so the cadence feels just as rhythmic as letter-mode
-  const staggerFactor = isWordMode ? 2.4 : 1;
-
+function getHiddenTransform(type: AnimationType): string {
   switch (type) {
     case "fadeIn":
-      return {
-        container: {
-          hidden: { opacity: 0 },
-          visible: {
-            opacity: 1,
-            transition: {
-              delayChildren: delay,
-              staggerChildren: 0.028 * staggerFactor,
-            },
-          },
-        },
-        child: {
-          hidden: { opacity: 0 },
-          visible: {
-            opacity: 1,
-            transition: {
-              duration: durationOverride ?? 0.45,
-              ease: "easeOut",
-            },
-          },
-        },
-      };
-
+      return "translate3d(0, 0, 0)";
     case "fadeInUp":
-      return {
-        container: {
-          hidden: { opacity: 0 },
-          visible: {
-            opacity: 1,
-            transition: {
-              delayChildren: delay,
-              staggerChildren: 0.028 * staggerFactor,
-            },
-          },
-        },
-        child: {
-          hidden: { opacity: 0, y: 18 },
-          visible: {
-            opacity: 1,
-            y: 0,
-            transition: {
-              duration: durationOverride ?? 0.48,
-              ease: [0.22, 1, 0.36, 1],
-            },
-          },
-        },
-      };
-
+      return "translate3d(0, 14px, 0)";
     case "popIn":
-      return {
-        container: {
-          hidden: { opacity: 0 },
-          visible: {
-            opacity: 1,
-            transition: {
-              delayChildren: delay,
-              staggerChildren: 0.025 * staggerFactor,
-            },
-          },
-        },
-        child: {
-          hidden: { opacity: 0, scale: 0.65, y: 10 },
-          visible: {
-            opacity: 1,
-            scale: 1,
-            y: 0,
-            transition: {
-              type: "spring",
-              damping: 14,
-              stiffness: 260,
-            },
-          },
-        },
-      };
-
+      return "translate3d(0, 8px, 0) scale(0.9)";
     case "shiftInUp":
-      return {
-        container: {
-          hidden: { opacity: 0 },
-          visible: {
-            opacity: 1,
-            transition: {
-              delayChildren: delay,
-              staggerChildren: 0.024 * staggerFactor,
-            },
-          },
-        },
-        child: {
-          hidden: { y: "105%", opacity: 0.001 },
-          visible: {
-            y: "0%",
-            opacity: 1,
-            transition: {
-              duration: durationOverride ?? 0.52,
-              ease: [0.22, 1, 0.36, 1],
-            },
-          },
-        },
-      };
-
+      return "translate3d(0, 100%, 0)";
     case "rollIn":
-      return {
-        container: {
-          hidden: { opacity: 0 },
-          visible: {
-            opacity: 1,
-            transition: {
-              delayChildren: delay,
-              staggerChildren: 0.032 * staggerFactor,
-            },
-          },
-        },
-        child: {
-          hidden: { opacity: 0, y: "0.35em", rotateX: -75 },
-          visible: {
-            opacity: 1,
-            y: "0em",
-            rotateX: 0,
-            transition: {
-              duration: durationOverride ?? 0.55,
-              ease: [0.2, 0.65, 0.3, 0.9],
-            },
-          },
-        },
-      };
-
+      return "translate3d(0, 10px, 0)";
     case "whipIn":
-      return {
-        container: {
-          hidden: { opacity: 0 },
-          visible: {
-            opacity: 1,
-            transition: {
-              delayChildren: delay,
-              staggerChildren: 0.022 * staggerFactor,
-            },
-          },
-        },
-        child: {
-          hidden: { opacity: 0, y: "0.45em", x: "-0.2em", rotate: -6 },
-          visible: {
-            opacity: 1,
-            y: "0em",
-            x: "0em",
-            rotate: 0,
-            transition: {
-              type: "spring",
-              damping: 12,
-              stiffness: 220,
-            },
-          },
-        },
-      };
-
+      return "translate3d(-8px, 8px, 0) rotate(-3deg)";
     case "whipInUp":
-      return {
-        container: {
-          hidden: { opacity: 0 },
-          visible: {
-            opacity: 1,
-            transition: {
-              delayChildren: delay,
-              staggerChildren: 0.024 * staggerFactor,
-            },
-          },
-        },
-        child: {
-          hidden: { y: "160%", opacity: 0.001 },
-          visible: {
-            y: "0%",
-            opacity: 1,
-            transition: {
-              type: "spring",
-              damping: 16,
-              stiffness: 210,
-            },
-          },
-        },
-      };
-
     case "calmInUp":
     default:
-      return {
-        container: {
-          hidden: { opacity: 0 },
-          visible: {
-            opacity: 1,
-            transition: {
-              delayChildren: delay,
-              staggerChildren: 0.028 * staggerFactor,
-            },
-          },
-        },
-        child: {
-          hidden: { y: "115%", opacity: 0 },
-          visible: {
-            y: "0%",
-            opacity: 1,
-            transition: {
-              duration: durationOverride ?? 0.72,
-              ease: [0.16, 1, 0.3, 1],
-            },
-          },
-        },
-      };
+      return "translate3d(0, 105%, 0)";
   }
 }
 
@@ -265,85 +66,152 @@ export default function TextAnimate({
   immediate = false,
   as = "span",
 }: TextAnimateProps) {
-  const ref = useRef<HTMLSpanElement | null>(null);
-  const isInView = useInView(ref, { once: true, amount: 0.15 });
-  const prefersReducedMotion = useReducedMotion();
+  const Tag = as;
+  const ref = useRef<HTMLElement | null>(null);
+  const { isLite, checked } = useDeviceAnimationTier();
+  const [visible, setVisible] = useState<boolean>(immediate);
 
-  const isWordMode = useMemo(() => {
-    if (splitBy === "word") return true;
-    if (splitBy === "character") return false;
-    // Automatically use word mode for Bangla / Indic scripts so ligatures & vowel marks stay intact,
-    // and also for very long strings (> 45 chars) to keep DOM & mobile frame rate silky smooth.
-    return BANGLA_OR_INDIC_REGEX.test(text) || text.length > 48;
-  }, [splitBy, text]);
+  useEffect(() => {
+    if (isLite || immediate) {
+      setVisible(true);
+      return;
+    }
+
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === "undefined") {
+      setVisible(true);
+      return;
+    }
+
+    const rect = el.getBoundingClientRect();
+    if (rect.top <= window.innerHeight * 1.08) {
+      setVisible(true);
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setVisible(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.05, rootMargin: "0px 0px 60px 0px" }
+    );
+
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [immediate, isLite, text]);
+
+  const useCharMode = useMemo(() => {
+    if (isLite || type === "fadeIn") return false;
+    if (BANGLA_OR_INDIC_REGEX.test(text)) return false;
+    if (splitBy === "character") return text.length <= 24;
+    if (splitBy === "word") return false;
+    // Keep DOM lightweight: only split very short English strings into characters
+    return text.length <= 12;
+  }, [isLite, splitBy, text, type]);
 
   const words = useMemo(() => text.trim().split(/\s+/).filter(Boolean), [text]);
-  const { container, child } = useMemo(
-    () => getVariants(type, isWordMode, delay, duration),
-    [type, isWordMode, delay, duration]
-  );
 
-  if (prefersReducedMotion) {
-    const StaticTag = as;
-    return <StaticTag className={className}>{text}</StaticTag>;
+  // Low-power devices & reduced-motion: zero animation overhead
+  if (checked && isLite) {
+    return <Tag className={className}>{text}</Tag>;
   }
 
+  const effDuration = Math.round((duration ?? (type === "fadeIn" ? 0.5 : 0.45)) * 1000);
+  const baseDelayMs = Math.round(delay * 1000);
+  const easing = "cubic-bezier(0.22, 1, 0.36, 1)";
+  const hiddenTransform = getHiddenTransform(type);
   const isMasked = MASKED_TYPES.has(type);
-  const shouldAnimate = immediate || isInView;
-  const MotionTag = motion[as] as typeof motion.span;
+
+  // Single-node smooth fadeIn (zero extra spans)
+  if (type === "fadeIn") {
+    return (
+      <Tag
+        ref={ref as React.Ref<never>}
+        className={className}
+        style={{
+          display: as === "span" ? "inline-block" : undefined,
+          opacity: visible ? 1 : 0,
+          transition: `opacity ${effDuration}ms ease-out ${baseDelayMs}ms`,
+        }}
+      >
+        {text}
+      </Tag>
+    );
+  }
+
+  let runningIdx = 0;
 
   return (
-    <MotionTag
-      ref={ref}
-      key={`${type}-${text}`}
+    <Tag
+      ref={ref as React.Ref<never>}
       className={className}
-      variants={container}
-      initial="hidden"
-      animate={shouldAnimate ? "visible" : "hidden"}
       aria-label={text}
-      style={type === "rollIn" ? { perspective: "700px" } : undefined}
     >
-      {words.map((word, wIdx) => (
-        <React.Fragment key={`${word}-${wIdx}`}>
-          {isWordMode ? (
-            <span
-              aria-hidden="true"
-              className={
-                isMasked
-                  ? "inline-block overflow-hidden align-bottom py-[0.14em] -my-[0.14em] px-[0.03em] -mx-[0.03em]"
-                  : "inline-block"
-              }
-            >
-              <motion.span
-                variants={child}
-                className="inline-block"
+      {words.map((word, wIdx) => {
+        if (!useCharMode) {
+          const itemDelay = baseDelayMs + runningIdx * 36;
+          runningIdx++;
+          return (
+            <React.Fragment key={`${word}-${wIdx}`}>
+              <span
+                aria-hidden="true"
+                className={
+                  isMasked
+                    ? "inline-block overflow-hidden align-bottom py-[0.12em] -my-[0.12em]"
+                    : "inline-block"
+                }
               >
-                {word}
-              </motion.span>
-            </span>
-          ) : (
+                <span
+                  className="inline-block"
+                  style={{
+                    opacity: visible ? 1 : 0.001,
+                    transform: visible ? "translate3d(0, 0, 0) scale(1)" : hiddenTransform,
+                    transition: `opacity ${effDuration}ms ${easing} ${itemDelay}ms, transform ${effDuration}ms ${easing} ${itemDelay}ms`,
+                  }}
+                >
+                  {word}
+                </span>
+              </span>
+              {wIdx < words.length - 1 ? " " : null}
+            </React.Fragment>
+          );
+        }
+
+        return (
+          <React.Fragment key={`${word}-${wIdx}`}>
             <span
               aria-hidden="true"
               className={
                 isMasked
-                  ? "inline-block whitespace-nowrap overflow-hidden align-bottom py-[0.14em] -my-[0.14em] px-[0.03em] -mx-[0.03em]"
+                  ? "inline-block whitespace-nowrap overflow-hidden align-bottom py-[0.12em] -my-[0.12em]"
                   : "inline-block whitespace-nowrap"
               }
             >
-              {Array.from(word).map((char, cIdx) => (
-                <motion.span
-                  key={`${wIdx}-${cIdx}`}
-                  variants={child}
-                  className="inline-block"
-                >
-                  {char}
-                </motion.span>
-              ))}
+              {Array.from(word).map((char, cIdx) => {
+                const itemDelay = baseDelayMs + runningIdx * 22;
+                runningIdx++;
+                return (
+                  <span
+                    key={`${wIdx}-${cIdx}`}
+                    className="inline-block"
+                    style={{
+                      opacity: visible ? 1 : 0.001,
+                      transform: visible ? "translate3d(0, 0, 0) scale(1)" : hiddenTransform,
+                      transition: `opacity ${effDuration}ms ${easing} ${itemDelay}ms, transform ${effDuration}ms ${easing} ${itemDelay}ms`,
+                    }}
+                  >
+                    {char}
+                  </span>
+                );
+              })}
             </span>
-          )}
-          {wIdx < words.length - 1 ? " " : null}
-        </React.Fragment>
-      ))}
-    </MotionTag>
+            {wIdx < words.length - 1 ? " " : null}
+          </React.Fragment>
+        );
+      })}
+    </Tag>
   );
 }

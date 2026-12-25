@@ -4,6 +4,7 @@ import { getDhakaDate, formatDhakaDayOfWeek } from "@/lib/utils/datetime";
 import TeacherRoutineViewer from "@/components/teacher/TeacherRoutineViewer";
 import { getServerLocale } from "@/lib/i18n/server";
 import { pick } from "@/lib/i18n/translations";
+import { getTeacherProfiles } from "@/features/staff/queries";
 
 export const metadata = {
   title: "Class Routine | Hedayet Rashida Memorial Degree College (HRMDC)",
@@ -11,8 +12,9 @@ export const metadata = {
 };
 
 export default async function PublicClassRoutinePage() {
-  const [locale, supabase] = await Promise.all([
+  const [locale, teachers, supabase] = await Promise.all([
     getServerLocale(),
+    getTeacherProfiles(),
     Promise.resolve(privateAdmin()),
   ]);
   const todayName = formatDhakaDayOfWeek(getDhakaDate());
@@ -71,6 +73,7 @@ export default async function PublicClassRoutinePage() {
         todayName={todayName}
         dbRoutines={dbRoutines}
         batches={batches}
+        teachers={teachers}
         mode="public"
       />
     </div>

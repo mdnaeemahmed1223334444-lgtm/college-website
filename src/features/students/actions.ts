@@ -7,6 +7,7 @@ import { deleteUploadedFile } from "@/lib/storage/uploader";
 import { studentSchema, batchSchema } from "./schema";
 import type { StudentFeedback } from "./types";
 import { hashPassword } from "./auth";
+import { normalizeBulkGenderValue } from "@/lib/students/bulk-import";
 
 function extractErrorMessage(err: any, fallback: string): string {
   const msg =
@@ -501,6 +502,7 @@ export async function bulkCreateStudentsAction(
     batch_id?: string;
     study_group?: "science" | "business_studies" | "humanities";
     academic_session?: string;
+    gender?: "male" | "female" | "other";
   } = {}
 ): Promise<BulkImportFeedback> {
   try {
@@ -640,7 +642,7 @@ export async function bulkCreateStudentsAction(
         roll: rollNum,
         section: cleanText(raw.section),
         status: normalizeStatus(raw.status),
-        gender: normalizeGender(raw.gender),
+        gender: normalizeBulkGenderValue(raw.gender, defaults.gender || "male"),
         religion: cleanText(raw.religion),
         date_of_birth: normalizeOptionalDate(cleanText(raw.date_of_birth)) || null,
         blood_group: cleanText(raw.blood_group),

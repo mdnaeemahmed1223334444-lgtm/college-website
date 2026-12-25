@@ -17,11 +17,14 @@ import {
   pick,
   type Locale,
 } from "@/lib/i18n/translations";
+import type { StaffProfileRecord } from "@/features/staff/types";
+import { findTeacherForRoutineSlot } from "@/lib/academic/teacher-subject-sync";
 
 interface TeacherRoutineViewerProps {
   todayName: string;
   dbRoutines: any[];
   batches: Array<{ id: string; name: string }>;
+  teachers?: StaffProfileRecord[];
   currentUserFullName?: string;
   mode?: "teacher" | "public";
   titlePrefix?: string;
@@ -34,6 +37,7 @@ export default function TeacherRoutineViewer({
   todayName,
   dbRoutines,
   batches,
+  teachers = [],
   currentUserFullName,
   mode = "teacher",
   titlePrefix,
@@ -90,7 +94,10 @@ export default function TeacherRoutineViewer({
             startTime: match.start_time?.slice(0, 5) || slot.defaultStart,
             endTime: match.end_time?.slice(0, 5) || slot.defaultEnd,
             subject: match.subject || "",
-            teacherName: match.teacher_name || "",
+            teacherName:
+              match.teacher_name ||
+              findTeacherForRoutineSlot(teachers, match.subject || "", selectedGroup)?.full_name ||
+              "",
             isPT,
             isPractical,
             batchName: batchMap.get(match.batch_id) || undefined,
@@ -110,7 +117,8 @@ export default function TeacherRoutineViewer({
         startTime: slot.defaultStart,
         endTime: slot.defaultEnd,
         subject: defSub,
-        teacherName: "",
+        teacherName:
+          findTeacherForRoutineSlot(teachers, defSub, selectedGroup)?.full_name || "",
         isPT,
         isPractical,
         studyGroup: selectedGroup,

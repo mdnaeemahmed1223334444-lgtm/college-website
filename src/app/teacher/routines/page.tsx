@@ -1,6 +1,7 @@
 import { privateAdmin } from "@/lib/supabase/private-server";
 import { getDhakaDate, formatDhakaDayOfWeek } from "@/lib/utils/datetime";
 import { getCurrentUser } from "@/lib/auth/current-user";
+import { getTeacherProfiles } from "@/features/staff/queries";
 import TeacherRoutineViewer from "@/components/teacher/TeacherRoutineViewer";
 
 export const metadata = {
@@ -8,8 +9,9 @@ export const metadata = {
 };
 
 export default async function TeacherRoutinesPage() {
-  const [currentUser, supabase] = await Promise.all([
+  const [currentUser, teachers, supabase] = await Promise.all([
     getCurrentUser(),
+    getTeacherProfiles(),
     Promise.resolve(privateAdmin()),
   ]);
 
@@ -51,6 +53,7 @@ export default async function TeacherRoutinesPage() {
         todayName={todayName}
         dbRoutines={dbRoutines}
         batches={batches}
+        teachers={teachers}
         currentUserFullName={currentUser?.fullName}
       />
     </div>

@@ -14,15 +14,18 @@ import UnifiedRoutineTable, {
 } from "@/components/routine/UnifiedRoutineTable";
 import { getServerLocale } from "@/lib/i18n/server";
 import { localizeStudyGroup, pick } from "@/lib/i18n/translations";
+import { getTeacherProfiles } from "@/features/staff/queries";
+import { findTeacherForRoutineSlot } from "@/lib/academic/teacher-subject-sync";
 
 export const metadata = {
   title: "Class Routine | Student Portal",
 };
 
 export default async function ClassRoutinePage() {
-  const [student, locale] = await Promise.all([
+  const [student, locale, teachers] = await Promise.all([
     getAuthenticatedStudent(),
     getServerLocale(),
+    getTeacherProfiles(),
   ]);
   if (!student) redirect("/student/login");
 
@@ -93,7 +96,10 @@ export default async function ClassRoutinePage() {
             startTime: match.start_time?.slice(0, 5) || slot.defaultStart,
             endTime: match.end_time?.slice(0, 5) || slot.defaultEnd,
             subject: match.subject || "",
-            teacherName: match.teacher_name || "",
+            teacherName:
+              match.teacher_name ||
+              findTeacherForRoutineSlot(teachers, match.subject || "", studyGroup)?.full_name ||
+              "",
             isPT,
             isPractical,
           };
@@ -111,7 +117,8 @@ export default async function ClassRoutinePage() {
         startTime: slot.defaultStart,
         endTime: slot.defaultEnd,
         subject: defSub,
-        teacherName: "",
+        teacherName:
+          findTeacherForRoutineSlot(teachers, defSub, studyGroup)?.full_name || "",
         isPT,
         isPractical,
       };

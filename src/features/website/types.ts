@@ -20,6 +20,87 @@ export interface AppearanceSettings {
   containerWidth: string;
 }
 
+export interface HomepageIntroItem {
+  titleEn: string;
+  titleBn: string;
+  subtitleEn: string;
+  subtitleBn: string;
+}
+
+export interface HomepageAboutConfig {
+  eyebrowEn: string;
+  eyebrowBn: string;
+  titleEn: string;
+  titleBn: string;
+  paragraph1En: string;
+  paragraph1Bn: string;
+  paragraph2En: string;
+  paragraph2Bn: string;
+  badgeNumberEn: string;
+  badgeNumberBn: string;
+  badgeLabelEn: string;
+  badgeLabelBn: string;
+  pointsEn: string[];
+  pointsBn: string[];
+  ctaTextEn: string;
+  ctaTextBn: string;
+  ctaLink: string;
+}
+
+export interface HomepageAcademicProgramItem {
+  icon: string;
+  titleEn: string;
+  titleBn: string;
+  descriptionEn: string;
+  descriptionBn: string;
+  href: string;
+}
+
+export interface HomepageAcademicConfig {
+  eyebrowEn: string;
+  eyebrowBn: string;
+  titleEn: string;
+  titleBn: string;
+  descriptionEn: string;
+  descriptionBn: string;
+  ctaTextEn: string;
+  ctaTextBn: string;
+  programs: HomepageAcademicProgramItem[];
+}
+
+export interface HomepageStatItem {
+  target: number;
+  suffix: string;
+  labelEn: string;
+  labelBn: string;
+}
+
+export interface HomepageSimpleHeaderConfig {
+  eyebrowEn: string;
+  eyebrowBn: string;
+  titleEn: string;
+  titleBn: string;
+  descriptionEn: string;
+  descriptionBn: string;
+  ctaTextEn: string;
+  ctaTextBn: string;
+}
+
+export interface HomepageAdmissionCtaConfig {
+  eyebrowEn: string;
+  eyebrowBn: string;
+  titleEn: string;
+  titleBn: string;
+  descriptionEn: string;
+  descriptionBn: string;
+  primaryCtaTextEn: string;
+  primaryCtaTextBn: string;
+  primaryCtaLink: string;
+  secondaryCtaTextEn: string;
+  secondaryCtaTextBn: string;
+  secondaryCtaLink: string;
+}
+
 export interface HomepageSettings {
   heroTitle: string;
   heroSubtitle: string;
@@ -33,6 +114,13 @@ export interface HomepageSettings {
   admissionCtaImageUrl?: string;
   noticeTickerSpeed: number;
   noticeTickerText: string;
+  introItems?: HomepageIntroItem[];
+  aboutSection?: HomepageAboutConfig;
+  academicSection?: HomepageAcademicConfig;
+  statsItems?: HomepageStatItem[];
+  noticesSection?: HomepageSimpleHeaderConfig;
+  gallerySection?: HomepageSimpleHeaderConfig;
+  admissionCtaSection?: HomepageAdmissionCtaConfig;
 }
 
 export interface HomepageSectionsSettings {

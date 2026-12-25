@@ -6,6 +6,61 @@ import { privateAdmin } from "@/lib/supabase/private-server";
 import { deleteUploadedFile } from "@/lib/storage/uploader";
 import { staffProfileSchema, staffAssignmentSchema, staffStatusSchema } from "./schema";
 import type { StaffFeedback } from "./types";
+import { inferStudyGroupFromText, subjectsMatch } from "@/lib/academic/teacher-subject-sync";
+
+function revalidateTeacherAndRoutinePaths() {
+  revalidatePath("/admin/staff");
+  revalidatePath("/admin/staff/departments");
+  revalidatePath("/admin/staff/subjects");
+  revalidatePath("/admin/staff/class-section");
+  revalidatePath("/admin/staff/workload");
+  revalidatePath("/admin/academic/routines");
+  revalidatePath("/teacher/routines");
+  revalidatePath("/teacher/classes");
+  revalidatePath("/student/class-routine");
+  revalidatePath("/student/dashboard");
+  revalidatePath("/academic/class-routine");
+}
+
+async function syncTeacherToRoutines(
+  privClient: NonNullable<ReturnType<typeof privateAdmin>>,
+  teacherName: string,
+  subjects: string[],
+  targetGroups: Array<string | null> = []
+) {
+  if (!teacherName || subjects.length === 0) return;
+  try {
+    const { data: rows } = await privClient
+      .from("class_routines")
+      .select("id, study_group, subject, teacher_name");
+
+    if (!rows || rows.length === 0) return;
+
+    const validGroups = targetGroups.filter((g): g is string => Boolean(g));
+    const idsToUpdate: string[] = [];
+
+    for (const r of rows) {
+      const groupOk =
+        validGroups.length === 0 ||
+        !r.study_group ||
+        validGroups.includes(r.study_group);
+      if (!groupOk) continue;
+
+      if (subjects.some((sub) => subjectsMatch(r.subject, sub))) {
+        idsToUpdate.push(r.id);
+      }
+    }
+
+    if (idsToUpdate.length > 0) {
+      await privClient
+        .from("class_routines")
+        .update({ teacher_name: teacherName })
+        .in("id", idsToUpdate);
+    }
+  } catch (err) {
+    console.warn("syncTeacherToRoutines warning:", err);
+  }
+}
 
 function extractErrorMessage(err: any, fallback: string): string {
   const msg =
@@ -263,27 +318,53 @@ export async function saveStaffAssignmentsAction(
     await requireRole(["admin"]);
 
     const staff_id = formData.get("staff_id") as string;
-    const department = formData.get("department") as string;
-    const is_head_of_department = formData.get("is_head_of_department") === "true";
-    const is_class_teacher = formData.get("is_class_teacher") === "true";
-    const class_teacher_section = (formData.get("class_teacher_section") as string) || undefined;
-    const weekly_periods = Number(formData.get("weekly_periods") || 0);
+    const privClient = privateAdmin();
 
-    const assignedSubjectsRaw = formData.get("assigned_subjects") as string;
-    const assignedClassesRaw = formData.get("assigned_classes") as string;
+    // Fetch existing record first so partial assignment forms (e.g. Appoint Class Teacher)
+    // do not wipe out existing assigned_subjects, assigned_classes, or weekly_periods.
+    let existingStaff: any = null;
+    if (privClient && staff_id) {
+      const { data } = await privClient
+        .from("staff_profiles")
+        .select(
+          "full_name, department, is_head_of_department, is_class_teacher, class_teacher_section, weekly_periods, assigned_subjects, assigned_classes"
+        )
+        .eq("id", staff_id)
+        .maybeSingle();
+      existingStaff = data;
+    }
 
-    const assigned_subjects = assignedSubjectsRaw
-      ? assignedSubjectsRaw
+    const department =
+      (formData.get("department") as string) || existingStaff?.department || "Academic";
+    const is_head_of_department = formData.has("is_head_of_department")
+      ? formData.get("is_head_of_department") === "true"
+      : Boolean(existingStaff?.is_head_of_department);
+    const is_class_teacher = formData.has("is_class_teacher")
+      ? formData.get("is_class_teacher") === "true"
+      : Boolean(existingStaff?.is_class_teacher);
+    const class_teacher_section = formData.has("class_teacher_section")
+      ? (formData.get("class_teacher_section") as string) || undefined
+      : existingStaff?.class_teacher_section || undefined;
+    const weekly_periods = formData.has("weekly_periods")
+      ? Number(formData.get("weekly_periods") || 0)
+      : Number(existingStaff?.weekly_periods || 0);
+
+    const assigned_subjects: string[] = formData.has("assigned_subjects")
+      ? String(formData.get("assigned_subjects") || "")
           .split(",")
           .map((s) => s.trim())
           .filter(Boolean)
+      : Array.isArray(existingStaff?.assigned_subjects)
+      ? existingStaff.assigned_subjects
       : [];
 
-    const assigned_classes = assignedClassesRaw
-      ? assignedClassesRaw
+    const assigned_classes: string[] = formData.has("assigned_classes")
+      ? String(formData.get("assigned_classes") || "")
           .split(",")
           .map((c) => c.trim())
           .filter(Boolean)
+      : Array.isArray(existingStaff?.assigned_classes)
+      ? existingStaff.assigned_classes
       : [];
 
     const parsed = staffAssignmentSchema.safeParse({
@@ -301,7 +382,6 @@ export async function saveStaffAssignmentsAction(
       return { error: parsed.error.issues[0]?.message || "Validation error" };
     }
 
-    const privClient = privateAdmin();
     if (privClient) {
       const { error } = await privClient
         .from("staff_profiles")
@@ -317,15 +397,23 @@ export async function saveStaffAssignmentsAction(
         })
         .eq("id", staff_id);
       if (error) throw error;
+
+      if (formData.has("assigned_subjects") && existingStaff?.full_name) {
+        const targetGroups = assigned_classes
+          .map((c) => inferStudyGroupFromText(c))
+          .filter(Boolean);
+        await syncTeacherToRoutines(
+          privClient,
+          existingStaff.full_name,
+          assigned_subjects,
+          targetGroups
+        );
+      }
     }
 
-    revalidatePath("/admin/staff");
-    revalidatePath("/admin/staff/departments");
-    revalidatePath("/admin/staff/subjects");
-    revalidatePath("/admin/staff/class-section");
-    revalidatePath("/admin/staff/workload");
+    revalidateTeacherAndRoutinePaths();
 
-    return { success: true, message: "Assignments saved successfully." };
+    return { success: true, message: "Assignments saved and synced with class routines." };
   } catch (err: unknown) {
     return { error: extractErrorMessage(err, "Failed to save assignments") };
   }
@@ -378,17 +466,20 @@ export async function assignSectionSubjectAction(
 
     const { data: teacher, error: fetchErr } = await privClient
       .from("staff_profiles")
-      .select("assigned_subjects, assigned_classes")
+      .select("full_name, assigned_subjects, assigned_classes")
       .eq("id", teacherId)
       .single();
 
     if (fetchErr || !teacher) return { error: "Teacher not found" };
 
+    const cleanSub = subjectName.trim();
+    const cleanSec = sectionCode.trim();
+
     const existingSubjects: string[] = teacher.assigned_subjects || [];
     const existingClasses: string[] = teacher.assigned_classes || [];
 
-    const updatedSubjects = Array.from(new Set([...existingSubjects, subjectName.trim()])).filter(Boolean);
-    const updatedClasses = Array.from(new Set([...existingClasses, sectionCode.trim()])).filter(Boolean);
+    const updatedSubjects = Array.from(new Set([...existingSubjects, cleanSub])).filter(Boolean);
+    const updatedClasses = Array.from(new Set([...existingClasses, cleanSec])).filter(Boolean);
 
     const { error } = await privClient
       .from("staff_profiles")
@@ -401,9 +492,20 @@ export async function assignSectionSubjectAction(
 
     if (error) throw error;
 
-    revalidatePath("/admin/staff/class-section");
-    revalidatePath("/admin/staff/subjects");
-    return { success: true, message: `Assigned ${subjectName} in ${sectionCode} successfully.` };
+    // Sync teacher assignment into class_routines for matching group & subject
+    const inferredGroup = inferStudyGroupFromText(cleanSec);
+    await syncTeacherToRoutines(
+      privClient,
+      teacher.full_name,
+      [cleanSub],
+      inferredGroup ? [inferredGroup] : []
+    );
+
+    revalidateTeacherAndRoutinePaths();
+    return {
+      success: true,
+      message: `Assigned ${cleanSub} in ${cleanSec} and synced with Class Routine & Subject Matrix.`,
+    };
   } catch (err: unknown) {
     return { error: extractErrorMessage(err, "Failed to assign subject") };
   }
@@ -421,7 +523,7 @@ export async function removeSectionSubjectAction(
 
     const { data: teacher, error: fetchErr } = await privClient
       .from("staff_profiles")
-      .select("assigned_subjects, assigned_classes")
+      .select("full_name, assigned_subjects, assigned_classes")
       .eq("id", teacherId)
       .single();
 
@@ -441,9 +543,39 @@ export async function removeSectionSubjectAction(
 
     if (error) throw error;
 
-    revalidatePath("/admin/staff/class-section");
-    revalidatePath("/admin/staff/subjects");
-    return { success: true, message: `Removed ${subjectName} from teacher assignment.` };
+    // Clear matching routine teacher assignments for this removed subject & group
+    try {
+      const inferredGroup = inferStudyGroupFromText(sectionCode);
+      const { data: routineRows } = await privClient
+        .from("class_routines")
+        .select("id, study_group, subject, teacher_name")
+        .eq("teacher_name", teacher.full_name);
+
+      if (routineRows && routineRows.length > 0) {
+        const idsToClear = routineRows
+          .filter(
+            (r: any) =>
+              (!inferredGroup || !r.study_group || r.study_group === inferredGroup) &&
+              subjectsMatch(r.subject, subjectName)
+          )
+          .map((r: any) => r.id);
+
+        if (idsToClear.length > 0) {
+          await privClient
+            .from("class_routines")
+            .update({ teacher_name: null })
+            .in("id", idsToClear);
+        }
+      }
+    } catch (syncErr) {
+      console.warn("removeSectionSubjectAction routine sync warning:", syncErr);
+    }
+
+    revalidateTeacherAndRoutinePaths();
+    return {
+      success: true,
+      message: `Removed ${subjectName} from teacher assignment and synced routines.`,
+    };
   } catch (err: unknown) {
     return { error: extractErrorMessage(err, "Failed to remove subject") };
   }

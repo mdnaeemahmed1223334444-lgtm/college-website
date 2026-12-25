@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef } from "react";
-import { motion, useReducedMotion } from "motion/react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useDeviceAnimationTier } from "@/lib/perf/device-tier";
 import "./ScrollExpand.css";
 
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
@@ -57,6 +57,9 @@ const ScrollExpand: React.FC<ScrollExpandProps> = ({
   style,
   ...rest
 }) => {
+  const { isLite, checked } = useDeviceAnimationTier();
+  const [lagDetected, setLagDetected] = useState(false);
+
   const rootRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -67,7 +70,8 @@ const ScrollExpand: React.FC<ScrollExpandProps> = ({
   const scrimRef = useRef<HTMLDivElement>(null);
   const hintRef = useRef<HTMLDivElement>(null);
   const isMobileRef = useRef(false);
-  const prefersReducedMotion = useReducedMotion();
+
+  const useStaticHero = !enabled || (checked && isLite) || lagDetected;
 
   const lastStateRef = useRef({
     p: -1,
@@ -117,7 +121,6 @@ const ScrollExpand: React.FC<ScrollExpandProps> = ({
     const c = propsRef.current;
     const e = smoothstep(0, 1, p);
 
-    // Adapt initial frame width/height responsively on narrow mobile viewports (cached on resize)
     const isMobile = isMobileRef.current;
     const baseW = isMobile ? Math.max(c.startWidth, 84) : c.startWidth;
     const baseH = isMobile ? Math.max(c.startHeight, 52) : c.startHeight;
@@ -126,6 +129,8 @@ const ScrollExpand: React.FC<ScrollExpandProps> = ({
     if (isExpanded) {
       if (!last.fullyExpanded || force) {
         frame.style.clipPath = "none";
+        frame.style.willChange = "auto";
+        media.style.willChange = "auto";
         last.fullyExpanded = true;
       }
     } else {
@@ -134,6 +139,8 @@ const ScrollExpand: React.FC<ScrollExpandProps> = ({
       const ix = Math.max(0, (100 - w) / 2);
       const iy = Math.max(0, (100 - h) / 2);
       const r = c.startRadius + (c.endRadius - c.startRadius) * e;
+      frame.style.willChange = "clip-path";
+      media.style.willChange = "transform";
       frame.style.clipPath = `inset(${iy.toFixed(2)}% ${ix.toFixed(2)}% ${iy.toFixed(2)}% ${ix.toFixed(2)}% round ${r.toFixed(1)}px)`;
       last.fullyExpanded = false;
     }
@@ -153,7 +160,7 @@ const ScrollExpand: React.FC<ScrollExpandProps> = ({
       const out = smoothstep(0.4, 0.88, p);
       if (force || out !== last.titleOut) {
         titleRef.current.style.opacity = `${(1 - out).toFixed(3)}`;
-        titleRef.current.style.transform = `translate3d(0, ${(-28 * out).toFixed(1)}px, 0) scale(${(1 + 0.06 * out).toFixed(4)})`;
+        titleRef.current.style.transform = `translate3d(0, ${(-24 * out).toFixed(1)}px, 0) scale(${(1 + 0.05 * out).toFixed(4)})`;
         last.titleOut = out;
       }
     }
@@ -171,13 +178,15 @@ const ScrollExpand: React.FC<ScrollExpandProps> = ({
       const inn = smoothstep(0.68, 1, p);
       if (force || inn !== last.overlayIn) {
         overlayRef.current.style.opacity = `${inn.toFixed(3)}`;
-        overlayRef.current.style.transform = `translate3d(0, ${(18 * (1 - inn)).toFixed(1)}px, 0)`;
+        overlayRef.current.style.transform = `translate3d(0, ${(16 * (1 - inn)).toFixed(1)}px, 0)`;
         last.overlayIn = inn;
       }
     }
   }, []);
 
   useEffect(() => {
+    if (useStaticHero) return;
+
     const root = rootRef.current;
     const track = trackRef.current;
     const stage = stageRef.current;
@@ -198,6 +207,7 @@ const ScrollExpand: React.FC<ScrollExpandProps> = ({
     let trackDocTop = 0;
     let running = false;
     let lastTickTime = 0;
+    let slowFrameStreak = 0;
 
     const measure = (forceHeight = false) => {
       const c = propsRef.current;
@@ -207,9 +217,6 @@ const ScrollExpand: React.FC<ScrollExpandProps> = ({
 
       isMobileRef.current = winW < 640;
 
-      // On mobile, browser address-bar collapse/expand fires vertical-only resize events
-      // (same width, <180px height delta). Locking track height avoids mid-scroll document
-      // reflows and scroll position jumps while CSS 100dvh keeps the sticky stage full-bleed.
       const widthChanged = winW !== lastMeasuredW;
       const majorHeightChange = stageH === 0 || Math.abs(nextH - stageH) >= 180;
 
@@ -243,16 +250,31 @@ const ScrollExpand: React.FC<ScrollExpandProps> = ({
     };
 
     const tick = (now: number) => {
-      const c = propsRef.current;
-      const dt = lastTickTime > 0 ? clamp((now - lastTickTime) / 1000, 0.001, 0.05) : 1 / 60;
+      const rawDeltaMs = lastTickTime > 0 ? now - lastTickTime : 16;
       lastTickTime = now;
 
-      // Keep responsive direct tracking on touchscreens while preserving smooth glide
+      // Runtime lag detector: if 5 consecutive frames drop below ~20 FPS while animating,
+      // automatically switch to static hero so slow devices never stutter on scroll.
+      if (rawDeltaMs > 48) {
+        slowFrameStreak++;
+        if (slowFrameStreak >= 5) {
+          running = false;
+          raf = 0;
+          setLagDetected(true);
+          return;
+        }
+      } else {
+        slowFrameStreak = 0;
+      }
+
+      const c = propsRef.current;
+      const dt = clamp(rawDeltaMs / 1000, 0.001, 0.05);
+
       const effSmooth = isCoarsePointer ? Math.min(c.smoothing, 0.035) : c.smoothing;
       const k = effSmooth <= 0 ? 1 : 1 - Math.exp(-dt / effSmooth);
       current += (target - current) * k;
 
-      if (Math.abs(target - current) < 0.0005) {
+      if (Math.abs(target - current) < 0.0008) {
         current = target;
         running = false;
       }
@@ -263,6 +285,7 @@ const ScrollExpand: React.FC<ScrollExpandProps> = ({
       } else {
         raf = 0;
         lastTickTime = 0;
+        slowFrameStreak = 0;
       }
     };
 
@@ -270,12 +293,12 @@ const ScrollExpand: React.FC<ScrollExpandProps> = ({
       if (running) return;
       running = true;
       lastTickTime = performance.now();
+      slowFrameStreak = 0;
       if (!raf) raf = requestAnimationFrame(tick);
     };
 
     const onScroll = () => {
       const nextTarget = readProgress();
-      // Skip all work once scrolled completely past the hero or pinned at rest
       if (nextTarget === target && !running && nextTarget === current) {
         return;
       }
@@ -320,7 +343,7 @@ const ScrollExpand: React.FC<ScrollExpandProps> = ({
       window.removeEventListener("resize", onResize);
       ro.disconnect();
     };
-  }, [applyProgress, useWindowScroll]);
+  }, [applyProgress, useWindowScroll, useStaticHero]);
 
   const media =
     mediaType === "video" ? (
@@ -347,6 +370,32 @@ const ScrollExpand: React.FC<ScrollExpandProps> = ({
       />
     );
 
+  // Fast static hero mode for low-end/mobile/lagging devices or when ScrollExpand is disabled
+  if (useStaticHero) {
+    return (
+      <div
+        className={`scroll-expand-static ${className}`.trim()}
+        style={style}
+        {...rest}
+      >
+        {media}
+        <div
+          className="scroll-expand__scrim"
+          style={{ opacity: Math.max(0.55, overlayScrim) }}
+        />
+        <div className="scroll-expand-static__overlay">
+          <div className="w-full">
+            {children || (
+              <h1 className="font-serif text-3xl sm:text-5xl font-normal text-white drop-shadow-md">
+                {title}
+              </h1>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
       ref={rootRef}
@@ -367,14 +416,7 @@ const ScrollExpand: React.FC<ScrollExpandProps> = ({
           </div>
           {title ? (
             <div ref={titleRef} className="scroll-expand__title">
-              <motion.span
-                initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ duration: 0.9, ease: "easeOut" }}
-                className="inline-block"
-              >
-                {title}
-              </motion.span>
+              <span className="scroll-expand__title-fade">{title}</span>
             </div>
           ) : null}
           {scrollHint ? (

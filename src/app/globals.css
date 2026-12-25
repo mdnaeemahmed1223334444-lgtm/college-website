@@ -2374,6 +2374,28 @@ input.admin-dark-input:focus {
     transform: none !important;
   }
 }
+
+/* Automatic Lite Mode for low-end / mobile / likely-to-lag devices */
+html.perf-lite .hero-bg,
+html.perf-lite .hero-content,
+html.perf-lite .hero-scroll::after,
+html.perf-lite .about-badge,
+html.perf-lite .rb-aurora-blob-1,
+html.perf-lite .rb-aurora-blob-2,
+html.perf-lite .rb-shiny-text,
+html.perf-lite .rb-blur-word,
+html.perf-lite .rb-star-border-beam,
+html.perf-lite .profile-orb-float {
+  animation: none !important;
+}
+
+html.perf-lite .reveal,
+html.perf-lite .reveal-left,
+html.perf-lite .reveal-right {
+  opacity: 1 !important;
+  transform: none !important;
+  transition: none !important;
+}
 @media (max-width: 767px) {
   .profile-orb-float {
     animation: none;

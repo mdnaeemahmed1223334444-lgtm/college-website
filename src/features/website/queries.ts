@@ -50,6 +50,143 @@ export const defaultHomepage: HomepageSettings = {
   noticeTickerSpeed: 25,
   noticeTickerText:
     "Admissions for HSC Academic Session 2026-2027 are now open! | Pre-board exam schedule published. | Annual sports meet begins next Monday.",
+  introItems: [
+    {
+      titleEn: "Knowledge",
+      titleBn: "জ্ঞান",
+      subtitleEn: "Building a stronger tomorrow",
+      subtitleBn: "একটি সমৃদ্ধ আগামীর ভিত্তি",
+    },
+    {
+      titleEn: "Character",
+      titleBn: "চরিত্র",
+      subtitleEn: "Growing with integrity",
+      subtitleBn: "সততা ও নৈতিকতায় বিকশিত",
+    },
+    {
+      titleEn: "Excellence",
+      titleBn: "উৎকর্ষতা",
+      subtitleEn: "Inspiring lifelong learning",
+      subtitleBn: "আজীবন শিক্ষার অনুপ্রেরণা",
+    },
+  ],
+  aboutSection: {
+    eyebrowEn: "About Our Institution",
+    eyebrowBn: "আমাদের প্রতিষ্ঠান সম্পর্কে",
+    titleEn: "Shaping Tomorrow's Leaders Today",
+    titleBn: "আগামীর দক্ষ নেতৃত্ব গড়ে তোলার প্রত্যয়ে",
+    paragraph1En: "",
+    paragraph1Bn: "",
+    paragraph2En:
+      "Through dedicated educators, modern multimedia classrooms, advanced science and computer labs, and a vibrant co-curricular culture, we guide students to become confident, responsible, and accomplished leaders of the nation.",
+    paragraph2Bn:
+      "নিবেদিতপ্রাণ শিক্ষকমণ্ডলী, আধুনিক মাল্টিমিডিয়া শ্রেণিকক্ষ, উন্নত বিজ্ঞান ও কম্পিউটার ল্যাব এবং সমৃদ্ধ সহশিক্ষা কার্যক্রমের মাধ্যমে আমরা শিক্ষার্থীদের আত্মবিশ্বাসী, দায়িত্বশীল ও সফল নাগরিক হিসেবে গড়ে তুলি।",
+    badgeNumberEn: "",
+    badgeNumberBn: "",
+    badgeLabelEn: "Years of Legacy",
+    badgeLabelBn: "বছরের ঐতিহ্য",
+    pointsEn: [
+      "Dedicated Faculty",
+      "Modern Laboratories",
+      "Student Development",
+      "Academic Excellence",
+    ],
+    pointsBn: [
+      "অভিজ্ঞ শিক্ষকমণ্ডলী",
+      "আধুনিক গবেষণাগার",
+      "শিক্ষার্থীর সার্বিক বিকাশ",
+      "একাডেমিক উৎকর্ষতা",
+    ],
+    ctaTextEn: "DISCOVER OUR STORY ↗",
+    ctaTextBn: "আমাদের সম্পর্কে আরও জানুন ↗",
+    ctaLink: "/about/overview",
+  },
+  academicSection: {
+    eyebrowEn: "Academic Excellence",
+    eyebrowBn: "একাডেমিক উৎকর্ষতা",
+    titleEn: "Explore Our Academic Programs",
+    titleBn: "আমাদের একাডেমিক বিভাগসমূহ",
+    descriptionEn:
+      "Comprehensive higher secondary curricula designed to challenge, inspire, and prepare students for world-class university entrance.",
+    descriptionBn:
+      "উচ্চ মাধ্যমিক ও ডিগ্রি পর্যায়ের সমন্বিত পাঠ্যক্রম, যা শিক্ষার্থীদের সেরা বিশ্ববিদ্যালয়ে ভর্তি ও উজ্জ্বল কর্মজীবনের জন্য প্রস্তুত করে।",
+    ctaTextEn: "EXPLORE PROGRAM ↗",
+    ctaTextBn: "বিস্তারিত দেখুন ↗",
+    programs: [
+      {
+        icon: "🔬",
+        titleEn: "Science",
+        titleBn: "বিজ্ঞান বিভাগ",
+        descriptionEn:
+          "Develop analytical thinking, scientific inquiry, and laboratory research skills across Physics, Chemistry, Biology, and Higher Mathematics.",
+        descriptionBn:
+          "পদার্থবিজ্ঞান, রসায়ন, জীববিজ্ঞান ও উচ্চতর গণিতে বিশ্লেষণধর্মী চিন্তা, বৈজ্ঞানিক অনুসন্ধান এবং আধুনিক ল্যাবরেটরি দক্ষতা গড়ে তুলুন।",
+        href: "/academic/courses#science",
+      },
+      {
+        icon: "📊",
+        titleEn: "Business Studies",
+        titleBn: "ব্যবসায় শিক্ষা বিভাগ",
+        descriptionEn:
+          "Build a strong foundation in Accounting, Finance, Management, and modern Economics to thrive in commerce and entrepreneurship.",
+        descriptionBn:
+          "হিসাববিজ্ঞান, ফিন্যান্স, ব্যবস্থাপনা ও আধুনিক অর্থনীতিতে দৃঢ় ভিত্তি তৈরি করে বাণিজ্য ও উদ্যোক্তা জগতে এগিয়ে থাকুন।",
+        href: "/academic/courses#business-studies",
+      },
+      {
+        icon: "🌍",
+        titleEn: "Humanities",
+        titleBn: "মানবিক বিভাগ",
+        descriptionEn:
+          "Explore civic systems, history, language, philosophy, and social sciences that shape progressive thought and global perspective.",
+        descriptionBn:
+          "পৌরনীতি, ইতিহাস, ভাষা, দর্শন ও সমাজবিজ্ঞান অধ্যয়নের মাধ্যমে প্রগতিশীল চিন্তা ও বৈশ্বিক দৃষ্টিভঙ্গি বিকশিত করুন।",
+        href: "/academic/courses#humanities",
+      },
+    ],
+  },
+  statsItems: [
+    { target: 28, suffix: "+", labelEn: "Years of Excellence", labelBn: "বছরের গৌরবময় ঐতিহ্য" },
+    { target: 3000, suffix: "+", labelEn: "Enrolled Students", labelBn: "অধ্যয়নরত শিক্ষার্থী" },
+    { target: 120, suffix: "+", labelEn: "Faculty Members", labelBn: "অভিজ্ঞ শিক্ষকমণ্ডলী" },
+    { target: 98, suffix: "%", labelEn: "Board Success Rate", labelBn: "বোর্ড পরীক্ষায় পাসের হার" },
+  ],
+  noticesSection: {
+    eyebrowEn: "Stay Informed",
+    eyebrowBn: "সর্বশেষ আপডেট",
+    titleEn: "Latest News & Announcements",
+    titleBn: "সাম্প্রতিক নোটিশ ও ঘোষণা",
+    descriptionEn: "Keep up with official circulars, examination routines, and academic notices.",
+    descriptionBn: "সরকারি বিজ্ঞপ্তি, পরীক্ষার রুটিন এবং একাডেমিক নোটিশ সম্পর্কে সর্বদা অবগত থাকুন।",
+    ctaTextEn: "VIEW ALL NOTICES ↗",
+    ctaTextBn: "সকল নোটিশ দেখুন ↗",
+  },
+  gallerySection: {
+    eyebrowEn: "",
+    eyebrowBn: "",
+    titleEn: "More Than Just a Classroom",
+    titleBn: "শ্রেণিকক্ষের বাইরেও প্রাণবন্ত ক্যাম্পাস",
+    descriptionEn:
+      "A place where friendships grow, ideas flourish, and unforgettable memories are created every single day.",
+    descriptionBn:
+      "যেখানে বন্ধুত্ব গড়ে ওঠে, সৃজনশীল চিন্তার বিকাশ ঘটে এবং প্রতিদিন তৈরি হয় অবিস্মরণীয় স্মৃতি।",
+    ctaTextEn: "EXPLORE FULL GALLERY ↗",
+    ctaTextBn: "সম্পূর্ণ গ্যালারি দেখুন ↗",
+  },
+  admissionCtaSection: {
+    eyebrowEn: "Your Future Starts Here",
+    eyebrowBn: "আপনার উজ্জ্বল ভবিষ্যতের সূচনা এখান থেকেই",
+    titleEn: "Take the First Step Towards Your Future",
+    titleBn: "সফল ভবিষ্যতের পথে প্রথম পদক্ষেপ নিন",
+    descriptionEn: "",
+    descriptionBn: "",
+    primaryCtaTextEn: "APPLY FOR ADMISSION ↗",
+    primaryCtaTextBn: "ভর্তির জন্য আবেদন করুন ↗",
+    primaryCtaLink: "/admission/apply",
+    secondaryCtaTextEn: "ADMISSION GUIDELINES",
+    secondaryCtaTextBn: "ভর্তি নির্দেশিকা",
+    secondaryCtaLink: "/admission",
+  },
 };
 
 export const defaultHomepageSections: HomepageSectionsSettings = {
@@ -306,7 +443,51 @@ export async function getAppearanceSettings(): Promise<AppearanceSettings> {
 }
 
 export async function getHomepageSettings(): Promise<HomepageSettings> {
-  return getSetting<HomepageSettings>("homepage", defaultHomepage);
+  const raw = await getSetting<HomepageSettings>("homepage", defaultHomepage);
+  return {
+    ...defaultHomepage,
+    ...raw,
+    introItems:
+      Array.isArray(raw.introItems) && raw.introItems.length > 0
+        ? raw.introItems
+        : defaultHomepage.introItems,
+    aboutSection: {
+      ...defaultHomepage.aboutSection!,
+      ...(raw.aboutSection || {}),
+      pointsEn:
+        Array.isArray(raw.aboutSection?.pointsEn) && raw.aboutSection.pointsEn.length > 0
+          ? raw.aboutSection.pointsEn
+          : defaultHomepage.aboutSection!.pointsEn,
+      pointsBn:
+        Array.isArray(raw.aboutSection?.pointsBn) && raw.aboutSection.pointsBn.length > 0
+          ? raw.aboutSection.pointsBn
+          : defaultHomepage.aboutSection!.pointsBn,
+    },
+    academicSection: {
+      ...defaultHomepage.academicSection!,
+      ...(raw.academicSection || {}),
+      programs:
+        Array.isArray(raw.academicSection?.programs) && raw.academicSection.programs.length > 0
+          ? raw.academicSection.programs
+          : defaultHomepage.academicSection!.programs,
+    },
+    statsItems:
+      Array.isArray(raw.statsItems) && raw.statsItems.length > 0
+        ? raw.statsItems
+        : defaultHomepage.statsItems,
+    noticesSection: {
+      ...defaultHomepage.noticesSection!,
+      ...(raw.noticesSection || {}),
+    },
+    gallerySection: {
+      ...defaultHomepage.gallerySection!,
+      ...(raw.gallerySection || {}),
+    },
+    admissionCtaSection: {
+      ...defaultHomepage.admissionCtaSection!,
+      ...(raw.admissionCtaSection || {}),
+    },
+  };
 }
 
 export async function getHomepageSectionsSettings(): Promise<HomepageSectionsSettings> {

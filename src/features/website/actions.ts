@@ -118,6 +118,16 @@ export async function updateHomepageAction(_prev: ActionFeedback, formData: Form
   const existing = await getHomepageSettings();
   const str = (key: string): string => ((formData.get(key) as string) ?? "").trim();
 
+  let sectionsExtra: Record<string, unknown> = {};
+  const rawSectionsJson = formData.get("homepageSectionsPayload");
+  if (typeof rawSectionsJson === "string" && rawSectionsJson.trim().startsWith("{")) {
+    try {
+      sectionsExtra = JSON.parse(rawSectionsJson);
+    } catch {
+      return { success: false, error: "Invalid homepage sections data format." };
+    }
+  }
+
   const parsed = homepageSchema.safeParse({
     heroTitle: str("heroTitle"),
     heroSubtitle: str("heroSubtitle"),
@@ -131,6 +141,13 @@ export async function updateHomepageAction(_prev: ActionFeedback, formData: Form
     admissionCtaImageUrl: str("admissionCtaImageUrl"),
     noticeTickerSpeed: formData.get("noticeTickerSpeed"),
     noticeTickerText: str("noticeTickerText"),
+    introItems: sectionsExtra.introItems ?? existing.introItems,
+    aboutSection: sectionsExtra.aboutSection ?? existing.aboutSection,
+    academicSection: sectionsExtra.academicSection ?? existing.academicSection,
+    statsItems: sectionsExtra.statsItems ?? existing.statsItems,
+    noticesSection: sectionsExtra.noticesSection ?? existing.noticesSection,
+    gallerySection: sectionsExtra.gallerySection ?? existing.gallerySection,
+    admissionCtaSection: sectionsExtra.admissionCtaSection ?? existing.admissionCtaSection,
   });
 
   if (!parsed.success) {

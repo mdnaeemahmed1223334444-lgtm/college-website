@@ -1,6 +1,7 @@
 import Link from "next/link";
 import TextAnimate from "@/components/ui/text-animate";
 import { getNotices } from "@/features/content/queries";
+import { getHomepageSettings } from "@/features/website/queries";
 import { getServerLocale } from "@/lib/i18n/server";
 import {
   localizeMonthShort,
@@ -11,10 +12,27 @@ import {
 import { DHAKA_TIMEZONE } from "@/lib/utils/datetime";
 
 export default async function HomeNotices() {
-  const [notices, locale] = await Promise.all([
+  const [notices, homepage, locale] = await Promise.all([
     getNotices({ limit: 4 }),
+    getHomepageSettings(),
     getServerLocale(),
   ]);
+
+  const cfg = homepage.noticesSection;
+  const eyebrowText =
+    locale === "bn" ? cfg?.eyebrowBn || "সর্বশেষ আপডেট" : cfg?.eyebrowEn || "Stay Informed";
+  const titleText =
+    locale === "bn"
+      ? cfg?.titleBn || "সাম্প্রতিক নোটিশ ও ঘোষণা"
+      : cfg?.titleEn || "Latest News & Announcements";
+  const descriptionText =
+    locale === "bn"
+      ? cfg?.descriptionBn || "সরকারি বিজ্ঞপ্তি, পরীক্ষার রুটিন এবং একাডেমিক নোটিশ সম্পর্কে সর্বদা অবগত থাকুন।"
+      : cfg?.descriptionEn || "Keep up with official circulars, examination routines, and academic notices.";
+  const ctaText =
+    locale === "bn"
+      ? cfg?.ctaTextBn || "সকল নোটিশ দেখুন ↗"
+      : cfg?.ctaTextEn || "VIEW ALL NOTICES ↗";
 
   function formatNoticeDate(dateStr?: string) {
     let rawDay = "24";
@@ -47,32 +65,18 @@ export default async function HomeNotices() {
         <div className="flex flex-col md:flex-row md:items-end justify-between mb-12">
           <div className="section-heading mb-0">
             <span className="eyebrow">
-              <TextAnimate
-                text={pick(locale, "Stay Informed", "সর্বশেষ আপডেট")}
-                type="popIn"
-                delay={0.05}
-              />
+              <TextAnimate text={eyebrowText} type="popIn" delay={0.05} />
             </span>
             <h2 className="section-title">
-              <TextAnimate
-                text={pick(locale, "Latest News & Announcements", "সাম্প্রতিক নোটিশ ও ঘোষণা")}
-                type="fadeInUp"
-                delay={0.15}
-              />
+              <TextAnimate text={titleText} type="fadeInUp" delay={0.12} />
             </h2>
-            <p className="section-description reveal">
-              {pick(
-                locale,
-                "Keep up with official circulars, examination routines, and academic notices.",
-                "সরকারি বিজ্ঞপ্তি, পরীক্ষার রুটিন এবং একাডেমিক নোটিশ সম্পর্কে সর্বদা অবগত থাকুন।"
-              )}
-            </p>
+            <p className="section-description reveal">{descriptionText}</p>
             <div className="gold-line" />
           </div>
 
           <div className="mt-6 md:mt-0 reveal">
             <Link href="/notices" className="btn btn-outline !border-[#101f32]/30 !text-[#101f32] hover:!bg-[#101f32] hover:!text-white">
-              {pick(locale, "VIEW ALL NOTICES ↗", "সকল নোটিশ দেখুন ↗")}
+              {ctaText}
             </Link>
           </div>
         </div>

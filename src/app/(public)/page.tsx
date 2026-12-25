@@ -6,15 +6,24 @@ import StatsCounter from "@/components/home/StatsCounter";
 import HomeNotices from "@/components/home/HomeNotices";
 import CampusGallery from "@/components/home/CampusGallery";
 import AdmissionCTA from "@/components/home/AdmissionCTA";
+import {
+  getHomepageSectionsSettings,
+  getHomepageSettings,
+} from "@/features/website/queries";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
-export default function HomePage() {
+export default async function HomePage() {
+  const [homepage, sections] = await Promise.all([
+    getHomepageSettings(),
+    getHomepageSectionsSettings(),
+  ]);
+
   return (
     <div>
       {/* 1. ScrollExpand Opening Hero Experience */}
-      <ScrollExpandHero />
+      {sections.heroSection !== false && <ScrollExpandHero />}
 
       {/* 2. Intro Strip with Values */}
       <IntroStrip />
@@ -26,13 +35,13 @@ export default function HomePage() {
       <AcademicPrograms />
 
       {/* 5. Statistics Counter with Eased Count-Up on Scroll */}
-      <StatsCounter />
+      {sections.statistics !== false && <StatsCounter items={homepage.statsItems} />}
 
       {/* 6. Notices & Announcements with Rotating Date Blocks */}
-      <HomeNotices />
+      {sections.latestNews !== false && <HomeNotices />}
 
       {/* 7. Campus Photo Gallery with Randomized Photos & Hover Animations */}
-      <CampusGallery />
+      {sections.galleryPreview !== false && <CampusGallery />}
 
       {/* 8. Call To Action for Admission */}
       <AdmissionCTA />

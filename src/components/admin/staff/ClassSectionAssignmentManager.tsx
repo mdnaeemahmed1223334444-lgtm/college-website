@@ -9,6 +9,7 @@ import {
   removeSectionSubjectAction,
 } from "@/features/staff/actions";
 import { SubmitButton } from "@/components/admin/website/FormControls";
+import { sectionMatchesCode } from "@/lib/academic/teacher-subject-sync";
 
 const SECTIONS = [
   { class: "Class XI", group: "Science", section: "Section A", code: "Class XI - Science A" },
@@ -187,7 +188,7 @@ export default function ClassSectionAssignmentManager({
           // Subject Teachers allocated to this section
           const subjectTeachersForSection: { teacher: StaffProfileRecord; subject: string }[] = [];
           for (const t of teachers) {
-            const teachesInSec = t.assigned_classes?.some((c) => c.includes(sec.code) || sec.code.includes(c));
+            const teachesInSec = t.assigned_classes?.some((c) => sectionMatchesCode(c, sec.code));
             if (teachesInSec && t.assigned_subjects) {
               for (const sub of t.assigned_subjects) {
                 subjectTeachersForSection.push({ teacher: t, subject: sub });

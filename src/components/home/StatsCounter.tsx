@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useLanguage } from "@/lib/i18n/LanguageProvider";
 import { formatLocaleNumber } from "@/lib/i18n/translations";
+import type { HomepageStatItem } from "@/features/website/types";
 
 interface StatItem {
   target: number;
@@ -12,18 +13,30 @@ interface StatItem {
   delayClass: string;
 }
 
-const STATS: StatItem[] = [
+const DEFAULT_STATS: StatItem[] = [
   { target: 28, suffix: "+", label: "Years of Excellence", labelBn: "বছরের গৌরবময় ঐতিহ্য", delayClass: "" },
   { target: 3000, suffix: "+", label: "Enrolled Students", labelBn: "অধ্যয়নরত শিক্ষার্থী", delayClass: "reveal-delay-1" },
   { target: 120, suffix: "+", label: "Faculty Members", labelBn: "অভিজ্ঞ শিক্ষকমণ্ডলী", delayClass: "reveal-delay-2" },
   { target: 98, suffix: "%", label: "Board Success Rate", labelBn: "বোর্ড পরীক্ষায় পাসের হার", delayClass: "reveal-delay-3" },
 ];
 
-export default function StatsCounter() {
+export default function StatsCounter({ items }: { items?: HomepageStatItem[] }) {
   const { locale, isBn } = useLanguage();
   const containerRef = useRef<HTMLDivElement>(null);
   const hasAnimatedRef = useRef(false);
-  const [counts, setCounts] = useState<number[]>(() => STATS.map(() => 0));
+
+  const statsList: StatItem[] =
+    items && items.length > 0
+      ? items.map((it, idx) => ({
+          target: Number(it.target) || 0,
+          suffix: it.suffix || "",
+          label: it.labelEn,
+          labelBn: it.labelBn || it.labelEn,
+          delayClass: idx === 0 ? "" : `reveal-delay-${Math.min(idx, 3)}`,
+        }))
+      : DEFAULT_STATS;
+
+  const [counts, setCounts] = useState<number[]>(() => statsList.map(() => 0));
 
   useEffect(() => {
     const el = containerRef.current;
@@ -34,7 +47,7 @@ export default function StatsCounter() {
     function runCountUp() {
       if (hasAnimatedRef.current) return;
       hasAnimatedRef.current = true;
-      const duration = 1400;
+      const duration = 1200;
       const startTime = performance.now();
 
       function tick(currentTime: number) {
@@ -43,7 +56,7 @@ export default function StatsCounter() {
         const eased = 1 - Math.pow(1 - progress, 4);
 
         setCounts(
-          STATS.map((stat) =>
+          statsList.map((stat) =>
             progress >= 1 ? stat.target : Math.floor(stat.target * eased)
           )
         );
@@ -80,13 +93,13 @@ export default function StatsCounter() {
       observer.disconnect();
       if (rafId) cancelAnimationFrame(rafId);
     };
-  }, []);
+  }, [statsList]);
 
   return (
     <section className="stats" ref={containerRef}>
       <div className="max-w-7xl mx-auto px-4 stats-grid">
-        {STATS.map((stat, idx) => (
-          <div key={stat.label} className={`stat reveal ${stat.delayClass}`}>
+        {statsList.map((stat, idx) => (
+          <div key={`${stat.label}-${idx}`} className={`stat reveal ${stat.delayClass}`}>
             <strong
               style={
                 isBn
@@ -94,7 +107,7 @@ export default function StatsCounter() {
                   : undefined
               }
             >
-              {formatLocaleNumber(locale, counts[idx])}
+              {formatLocaleNumber(locale, counts[idx] ?? stat.target)}
               {stat.suffix}
             </strong>
             <span
