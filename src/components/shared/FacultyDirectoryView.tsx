@@ -14,6 +14,8 @@ const SCIENCE_DEPTS = [
   "mathematics",
   "higher mathematics",
   "biology",
+  "statistics",
+  "home economics",
   "information & communication technology",
   "ict",
 ];
@@ -24,6 +26,8 @@ const BUSINESS_DEPTS = [
   "management",
   "finance & banking",
   "finance",
+  "production management & marketing",
+  "marketing",
 ];
 
 const HUMANITIES_DEPTS = [
@@ -31,9 +35,14 @@ const HUMANITIES_DEPTS = [
   "bengali",
   "english",
   "economics",
+  "political science",
   "civics & good governance",
   "civics",
   "sociology",
+  "social work",
+  "logic",
+  "geography",
+  "islamic studies",
   "history & islamic history",
   "history",
 ];

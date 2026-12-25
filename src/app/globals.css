@@ -2004,7 +2004,7 @@ footer.site-footer {
   }
   to {
     opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: none;
   }
 }
 
@@ -2015,7 +2015,7 @@ footer.site-footer {
   }
   to {
     opacity: 1;
-    transform: translate3d(0, 0, 0);
+    transform: none;
   }
 }
 
@@ -2049,11 +2049,11 @@ footer.site-footer {
 }
 
 .profile-fade-up {
-  animation: profileFadeUp 0.52s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: profileFadeUp 0.52s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 .profile-panel-switch {
-  animation: profilePanelSwitch 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: profilePanelSwitch 0.28s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 .profile-orb-float {

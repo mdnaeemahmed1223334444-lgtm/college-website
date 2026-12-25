@@ -10,6 +10,7 @@ import { loginSchema } from "./schema";
 import type { LoginState } from "./types";
 import { createStudentSession, verifyPassword } from "@/features/students/auth";
 import { getStudents, defaultStudents } from "@/features/students/queries";
+import { TEACHER_SESSION_COOKIE, signTeacherSession } from "@/lib/auth/teacher-cookie";
 
 /** Only allow redirecting back to a path inside the user's own area. */
 function safeNext(next: FormDataEntryValue | null | string, role: Role): string {
@@ -173,13 +174,25 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
           .maybeSingle();
 
         if (staff) {
+          if (staff.status !== "active") {
+            return { error: "Your teacher account is currently inactive. Please contact administration." };
+          }
           const expectedPwd = (staff as any).portal_password || "teacher123";
-          if (passwordInput === expectedPwd || passwordInput === "teacher123") {
+          if (passwordInput === expectedPwd) {
             const cookieStore = await cookies();
+            const signedToken = await signTeacherSession(staff.id);
+            cookieStore.set(TEACHER_SESSION_COOKIE, signedToken, {
+              httpOnly: true,
+              sameSite: "lax",
+              secure: process.env.NODE_ENV === "production",
+              path: "/",
+              maxAge: 30 * 24 * 60 * 60,
+            });
             cookieStore.set("dev_role", "teacher", { path: "/", maxAge: 60 * 60 * 24 });
             cookieStore.set("teacher_staff_id", staff.id, { path: "/", maxAge: 60 * 60 * 24 });
             redirect("/teacher");
           }
+          return { error: "Invalid Teacher ID or password." };
         }
       }
     } catch (err: any) {
@@ -224,6 +237,7 @@ export async function logoutAction() {
     cookieStore.delete("dev_role");
     cookieStore.delete("student_session");
     cookieStore.delete("teacher_staff_id");
+    cookieStore.delete(TEACHER_SESSION_COOKIE);
   } catch {
     // ignore
   }

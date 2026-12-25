@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useActionState, useEffect } from "react";
+import Link from "next/link";
 import type { StaffProfileRecord, StaffFeedback } from "@/features/staff/types";
 import {
   saveStaffProfileAction,
@@ -11,21 +12,30 @@ import { SubmitButton, FeedbackAlert } from "@/components/admin/website/FormCont
 import ImageUploadInput from "@/components/shared/ImageUploadInput";
 
 const DEPARTMENTS = [
+  "Administration",
   "Physics",
   "Chemistry",
   "Mathematics",
   "Biology",
+  "Statistics",
   "Bangla",
   "English",
   "Information & Communication Technology",
   "Accounting",
   "Business Organization & Management",
   "Finance & Banking",
+  "Production Management & Marketing",
   "Economics",
+  "Political Science",
   "Civics & Good Governance",
   "Sociology",
   "History & Islamic History",
-  "Administration",
+  "Islamic Studies",
+  "Logic",
+  "Geography",
+  "Social Work",
+  "Home Economics",
+  "Physical Education",
   "Library",
   "Accounts & Finance",
   "IT & Media",
@@ -33,6 +43,8 @@ const DEPARTMENTS = [
 ];
 
 interface StaffFormData {
+  employee_id: string;
+  portal_password: string;
   full_name: string;
   bangla_name: string;
   role: "teacher" | "staff";
@@ -62,6 +74,8 @@ interface StaffFormData {
 }
 
 const DEFAULT_FORM: StaffFormData = {
+  employee_id: "",
+  portal_password: "",
   full_name: "",
   bangla_name: "",
   role: "teacher",
@@ -116,6 +130,7 @@ export default function StaffListManager({
   });
 
   const [formValues, setFormValues] = useState<StaffFormData>(DEFAULT_FORM);
+  const [showPortalPassword, setShowPortalPassword] = useState(false);
   const [clientError, setClientError] = useState<string | null>(null);
 
   const [state, formAction] = useActionState<StaffFeedback, FormData>(
@@ -128,6 +143,8 @@ export default function StaffListManager({
   useEffect(() => {
     if (editingStaff) {
       setFormValues({
+        employee_id: editingStaff.employee_id || "",
+        portal_password: "",
         full_name: editingStaff.full_name || "",
         bangla_name: editingStaff.bangla_name || "",
         role: editingStaff.role || "teacher",
@@ -173,6 +190,7 @@ export default function StaffListManager({
               ? {
                   ...s,
                   ...formValues,
+                  portal_password: formValues.portal_password || s.portal_password,
                   assigned_subjects: formValues.assigned_subjects.split(",").map((x) => x.trim()).filter(Boolean),
                   assigned_classes: formValues.assigned_classes.split(",").map((x) => x.trim()).filter(Boolean),
                 }
@@ -279,15 +297,24 @@ export default function StaffListManager({
         <div>
           <h1 className="text-xl font-bold text-gray-900">Add / Edit / Remove Staff</h1>
           <p className="text-xs text-gray-500 mt-1">
-            Maintain the comprehensive staff directory, register new teachers or support staff, and update credentials.
+            Maintain the staff directory, register teachers or staff, and manage portal ID &amp; passwords.
           </p>
         </div>
-        <button
-          onClick={handleOpenCreate}
-          className="inline-flex items-center gap-2 rounded-lg bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white shadow transition hover:bg-teal-800"
-        >
-          <span className="text-base font-bold">+</span> Add Staff / Teacher Profile
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/admin/staff/accounts"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-teal-200 bg-teal-50 px-3.5 py-2.5 text-xs font-bold text-teal-800 hover:bg-teal-100 transition"
+          >
+            <span>🔑</span>
+            <span>Login IDs &amp; Passwords</span>
+          </Link>
+          <button
+            onClick={handleOpenCreate}
+            className="inline-flex items-center gap-2 rounded-lg bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white shadow transition hover:bg-teal-800 cursor-pointer"
+          >
+            <span className="text-base font-bold">+</span> Add Staff / Teacher Profile
+          </button>
+        </div>
       </div>
 
       {deleteMsg && (
@@ -379,34 +406,34 @@ export default function StaffListManager({
         </div>
       </div>
 
-      {/* Staff Table */}
+      {/* Staff Table (compact so full table + Edit/Delete fit cleanly without horizontal clipping) */}
       <div className="rounded-xl border border-gray-200 bg-white shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm text-gray-600">
-            <thead className="bg-gray-50 text-xs uppercase text-gray-700 border-b border-gray-200">
+          <table className="w-full text-left text-xs text-gray-600">
+            <thead className="bg-gray-50 text-[11px] uppercase text-gray-700 border-b border-gray-200">
               <tr>
-                <th className="px-4 py-3.5">ID & Name</th>
-                <th className="px-4 py-3.5">Designation & Role</th>
-                <th className="px-4 py-3.5">Department</th>
-                <th className="px-4 py-3.5">Contact</th>
-                <th className="px-4 py-3.5">Qualifications</th>
-                <th className="px-4 py-3.5">Status</th>
-                <th className="px-4 py-3.5 text-right">Actions</th>
+                <th className="px-3 py-3">ID &amp; Name</th>
+                <th className="px-3 py-3">Designation &amp; Dept</th>
+                <th className="px-3 py-3">Contact &amp; Login</th>
+                <th className="px-3 py-3">Status</th>
+                <th className="sticky right-0 bg-gray-50 px-3 py-3 text-right border-l border-gray-200 shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.06)]">
+                  Actions
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-200">
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-sm text-gray-500">
+                  <td colSpan={5} className="px-4 py-8 text-center text-sm text-gray-500">
                     No staff members match the selected filters.
                   </td>
                 </tr>
               ) : (
                 filtered.map((staff) => (
-                  <tr key={staff.id} className="hover:bg-gray-50/70 transition">
-                    <td className="px-4 py-3.5">
-                      <div className="flex items-center gap-3">
-                        <div className="h-10 w-10 shrink-0 overflow-hidden rounded-full bg-teal-100 flex items-center justify-center font-bold text-teal-800 text-xs">
+                  <tr key={staff.id} className="group hover:bg-gray-50 transition">
+                    <td className="px-3 py-2.5">
+                      <div className="flex items-center gap-2.5">
+                        <div className="h-9 w-9 shrink-0 overflow-hidden rounded-full bg-teal-100 flex items-center justify-center font-bold text-teal-800 text-xs">
                           {staff.photo_url ? (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img
@@ -418,56 +445,54 @@ export default function StaffListManager({
                             staff.full_name.charAt(0)
                           )}
                         </div>
-                        <div>
-                          <div className="font-semibold text-gray-900">{staff.full_name}</div>
+                        <div className="min-w-0">
+                          <div className="font-semibold text-gray-900 leading-snug">{staff.full_name}</div>
                           {staff.bangla_name && (
-                            <div className="text-xs text-gray-500">{staff.bangla_name}</div>
+                            <div className="text-[11px] text-gray-500 truncate max-w-[190px]">{staff.bangla_name}</div>
                           )}
-                          <span className="inline-block mt-0.5 text-[11px] font-mono font-medium text-gray-600 bg-gray-100 px-1.5 py-0.2 rounded">
+                          <span className="inline-block mt-0.5 text-[10px] font-mono font-bold text-teal-800 bg-teal-50 border border-teal-200 px-1.5 py-0.2 rounded">
                             {staff.employee_id}
                           </span>
                         </div>
                       </div>
                     </td>
-                    <td className="px-4 py-3.5">
-                      <div className="font-medium text-gray-900">{staff.designation}</div>
-                      <span
-                        className={`inline-block text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full mt-1 ${
-                          staff.role === "teacher"
-                            ? "bg-teal-50 text-teal-700 border border-teal-200"
-                            : "bg-blue-50 text-blue-700 border border-blue-200"
-                        }`}
-                      >
-                        {staff.role === "teacher" ? "Faculty" : "Staff"}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3.5">
-                      <div className="font-medium text-gray-800">{staff.department}</div>
-                      {staff.is_head_of_department && (
-                        <span className="inline-block text-[10px] bg-amber-100 text-amber-800 font-bold px-1.5 py-0.5 rounded mt-1">
-                          HOD (Dept Head)
+                    <td className="px-3 py-2.5 max-w-[220px]">
+                      <div className="font-medium text-gray-900 leading-snug">{staff.designation}</div>
+                      <div className="text-[11px] text-gray-600 mt-0.5">{staff.department}</div>
+                      <div className="mt-1 flex flex-wrap items-center gap-1">
+                        <span
+                          className={`inline-block text-[10px] font-semibold uppercase px-1.5 py-0.2 rounded-full ${
+                            staff.role === "teacher"
+                              ? "bg-teal-50 text-teal-700 border border-teal-200"
+                              : "bg-blue-50 text-blue-700 border border-blue-200"
+                          }`}
+                        >
+                          {staff.role === "teacher" ? "Faculty" : "Staff"}
                         </span>
-                      )}
-                      {staff.is_class_teacher && (
-                        <div className="text-[11px] text-teal-700 font-medium mt-0.5">
-                          CT: {staff.class_teacher_section}
-                        </div>
-                      )}
-                    </td>
-                    <td className="px-4 py-3.5 text-xs">
-                      <div className="font-medium text-gray-800">{staff.phone}</div>
-                      <div className="text-gray-500">{staff.email}</div>
-                    </td>
-                    <td className="px-4 py-3.5 text-xs">
-                      <div className="font-medium text-gray-900">{staff.highest_degree}</div>
-                      {staff.institution && (
-                        <div className="text-gray-500 text-[11px]">{staff.institution}</div>
-                      )}
-                      <div className="text-gray-400 text-[10px] mt-0.5">
-                        Exp: {staff.experience_years || 0} yrs • Joined {staff.joining_date}
+                        {staff.is_head_of_department && (
+                          <span className="inline-block text-[10px] bg-amber-100 text-amber-800 font-bold px-1.5 py-0.2 rounded">
+                            HOD
+                          </span>
+                        )}
+                        {staff.highest_degree && (
+                          <span className="text-[10px] text-gray-500 truncate max-w-[150px]">
+                            • {staff.highest_degree}
+                          </span>
+                        )}
                       </div>
                     </td>
-                    <td className="px-4 py-3.5">
+                    <td className="px-3 py-2.5 max-w-[190px]">
+                      <div className="font-medium text-gray-800 font-mono">{staff.phone || "—"}</div>
+                      {staff.email && (
+                        <div className="text-[11px] text-gray-500 truncate" title={staff.email}>
+                          {staff.email}
+                        </div>
+                      )}
+                      <div className="text-[10px] text-gray-400 font-mono mt-0.5">
+                        Pass: {staff.portal_password || (staff.role === "teacher" ? "teacher123" : "staff123")}
+                      </div>
+                    </td>
+                    <td className="px-3 py-2.5">
                       <select
                         value={staff.status}
                         onChange={(e) =>
@@ -476,7 +501,7 @@ export default function StaffListManager({
                             e.target.value as "active" | "on_leave" | "suspended" | "retired"
                           )
                         }
-                        className={`rounded-full px-2.5 py-1 text-xs font-semibold border focus:outline-none ${
+                        className={`rounded-full px-2 py-1 text-[11px] font-semibold border focus:outline-none ${
                           staff.status === "active"
                             ? "bg-green-50 text-green-800 border-green-200"
                             : staff.status === "on_leave"
@@ -490,16 +515,18 @@ export default function StaffListManager({
                         <option value="retired">Retired</option>
                       </select>
                     </td>
-                    <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                    <td className="sticky right-0 bg-white group-hover:bg-gray-50 px-3 py-2.5 text-right whitespace-nowrap border-l border-gray-100 shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.06)]">
                       <button
+                        type="button"
                         onClick={() => handleOpenEdit(staff)}
-                        className="rounded bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-700 hover:bg-teal-100 mr-1.5 transition"
+                        className="rounded bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-700 hover:bg-teal-100 mr-1.5 transition cursor-pointer"
                       >
                         Edit
                       </button>
                       <button
+                        type="button"
                         onClick={() => handleDelete(staff.id, staff.full_name)}
-                        className="rounded bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-100 transition"
+                        className="rounded bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-100 transition cursor-pointer"
                       >
                         Delete
                       </button>
@@ -514,8 +541,8 @@ export default function StaffListManager({
 
       {/* Add / Edit Profile Modal — Single Unified Form, No Tabs, Controlled Inputs */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs overflow-y-auto">
-          <div className="relative w-full max-w-3xl rounded-2xl bg-white shadow-2xl my-8 overflow-hidden">
+        <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-black/50 p-3 sm:p-4 backdrop-blur-xs overflow-y-auto">
+          <div className="relative w-full max-w-3xl rounded-2xl bg-white shadow-2xl my-auto overflow-hidden">
             {/* Modal Header */}
             <div className="flex items-center justify-between border-b border-gray-200 bg-teal-800 px-6 py-4 text-white">
               <div>
@@ -548,9 +575,6 @@ export default function StaffListManager({
               className="p-6 space-y-6 max-h-[78vh] overflow-y-auto"
             >
               {editingStaff && <input type="hidden" name="id" value={editingStaff.id} />}
-              {editingStaff?.employee_id && (
-                <input type="hidden" name="employee_id" value={editingStaff.employee_id} />
-              )}
 
               {clientError && (
                 <div className="rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-700">
@@ -633,6 +657,9 @@ export default function StaffListManager({
                             {d}
                           </option>
                         ))}
+                        {!DEPARTMENTS.includes(formValues.department) && formValues.department && (
+                          <option value={formValues.department}>{formValues.department}</option>
+                        )}
                       </select>
                     </div>
                   </div>
@@ -647,11 +674,10 @@ export default function StaffListManager({
                 <div className="space-y-4">
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
-                      <label className="block text-xs font-semibold text-gray-700 mb-1">Phone Number *</label>
+                      <label className="block text-xs font-semibold text-gray-700 mb-1">Phone Number</label>
                       <input
                         type="text"
                         name="phone"
-                        required
                         value={formValues.phone}
                         onChange={handleFieldChange}
                         placeholder="+880 1711-XXXXXX"
@@ -763,11 +789,10 @@ export default function StaffListManager({
                 <div className="space-y-4">
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
-                      <label className="block text-xs font-semibold text-gray-700 mb-1">Highest Degree *</label>
+                      <label className="block text-xs font-semibold text-gray-700 mb-1">Highest Degree</label>
                       <input
                         type="text"
                         name="highest_degree"
-                        required
                         value={formValues.highest_degree}
                         onChange={handleFieldChange}
                         placeholder="e.g. M.Sc in Physics, B.Sc (Hons)"
@@ -949,6 +974,64 @@ export default function StaffListManager({
                       placeholder="A short introduction or background..."
                       className="w-full rounded-lg border border-gray-300 p-2 text-sm focus:border-teal-500 focus:outline-none"
                     />
+                  </div>
+                </div>
+              </div>
+
+              {/* ── Section 6: Portal Login Credentials (ID & Password) ── */}
+              <div className="rounded-xl border border-teal-200 bg-teal-50/70 p-4 space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                  <div>
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-teal-900">
+                      🔑 6. Portal Login Credentials (ID &amp; Password)
+                    </h4>
+                    <p className="text-[11px] text-teal-800">
+                      Teachers log in at <code>/login</code> (select Teacher Portal) using this ID and Password.
+                    </p>
+                  </div>
+                  {editingStaff && (
+                    <span className="rounded-md bg-white border border-teal-200 px-2 py-1 text-[11px] font-mono text-teal-900 shrink-0">
+                      Current pass: <strong>{editingStaff.portal_password || (editingStaff.role === "teacher" ? "teacher123" : "staff123")}</strong>
+                    </span>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 mb-1">
+                      Employee / Teacher Login ID
+                    </label>
+                    <input
+                      type="text"
+                      name="employee_id"
+                      value={formValues.employee_id}
+                      onChange={handleFieldChange}
+                      placeholder="Auto-generated if blank (e.g. T-101)"
+                      className="w-full rounded-lg border border-gray-300 bg-white p-2 text-sm font-mono focus:border-teal-500 focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 mb-1">
+                      {editingStaff ? "New Portal Password (leave blank to keep current)" : "Initial Portal Password (default: teacher123)"}
+                    </label>
+                    <div className="relative">
+                      <input
+                        type={showPortalPassword ? "text" : "password"}
+                        name="portal_password"
+                        value={formValues.portal_password}
+                        onChange={handleFieldChange}
+                        autoComplete="new-password"
+                        placeholder={editingStaff ? "Enter new password (min 6 chars)" : "Default: teacher123"}
+                        className="w-full rounded-lg border border-gray-300 bg-white p-2 pr-14 text-sm font-mono focus:border-teal-500 focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPortalPassword((v) => !v)}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-[11px] font-bold text-teal-700 hover:underline cursor-pointer"
+                      >
+                        {showPortalPassword ? "Hide" : "Show"}
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>

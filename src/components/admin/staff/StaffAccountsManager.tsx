@@ -64,8 +64,9 @@ export default function StaffAccountsManager({
     const q = searchTerm.toLowerCase();
     return (
       s.full_name.toLowerCase().includes(q) ||
+      (s.bangla_name && s.bangla_name.toLowerCase().includes(q)) ||
       s.employee_id.toLowerCase().includes(q) ||
-      s.email.toLowerCase().includes(q)
+      (s.email || "").toLowerCase().includes(q)
     );
   });
 
@@ -86,6 +87,16 @@ export default function StaffAccountsManager({
             onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full rounded-lg border border-gray-300 px-3 py-1.5 text-xs focus:border-teal-500 focus:outline-none"
           />
+        </div>
+      </div>
+
+      <div className="rounded-xl border border-teal-200 bg-teal-50/70 p-4 text-xs text-teal-950 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div>
+          <span className="font-extrabold">How Teachers Sign In:</span> Go to{" "}
+          <code className="rounded bg-white px-1.5 py-0.5 font-mono font-bold border border-teal-200">/login</code>, select{" "}
+          <strong>Teacher Portal</strong>, and enter the teacher&apos;s <strong>Employee ID</strong> (e.g.{" "}
+          <code className="font-mono font-bold">T-101</code>) and <strong>Password</strong> (default{" "}
+          <code className="font-mono font-bold">teacher123</code> unless changed below).
         </div>
       </div>
 
@@ -189,8 +200,8 @@ export default function StaffAccountsManager({
 
       {/* Password Reset Modal for Teachers */}
       {resetModalStaff && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl space-y-4">
+        <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-black/50 p-3 sm:p-4 overflow-y-auto">
+          <div className="my-auto w-full max-w-md rounded-2xl bg-white p-6 shadow-xl space-y-4">
             <div className="flex items-center justify-between border-b pb-3">
               <h3 className="text-base font-bold text-gray-900">
                 Password Settings: {resetModalStaff.full_name}

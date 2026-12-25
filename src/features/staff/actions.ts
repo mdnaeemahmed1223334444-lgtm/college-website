@@ -114,6 +114,7 @@ export async function saveStaffProfileAction(
       assigned_classes,
       display_order: str("display_order") || 0,
       show_on_website: formData.get("show_on_website") !== "false",
+      portal_password: opt("portal_password"),
     });
 
     if (!parsed.success) {
@@ -122,6 +123,17 @@ export async function saveStaffProfileAction(
     }
 
     const payload: Record<string, any> = { ...parsed.data };
+    if (payload.portal_password) {
+      if (payload.portal_password.length < 6) {
+        return { error: "Portal password must be at least 6 characters long (or leave blank)." };
+      }
+    } else {
+      if (id) {
+        delete payload.portal_password;
+      } else {
+        payload.portal_password = isTeacher ? "teacher123" : "staff123";
+      }
+    }
     const privClient = privateAdmin();
 
     if (privClient) {
@@ -160,6 +172,7 @@ export async function saveStaffProfileAction(
     revalidatePath("/admin/staff");
     revalidatePath("/admin/staff/list");
     revalidatePath("/admin/staff/profiles");
+    revalidatePath("/admin/staff/accounts");
     revalidatePath("/admin/staff/departments");
     revalidatePath("/admin/staff/subjects");
     revalidatePath("/admin/staff/class-section");

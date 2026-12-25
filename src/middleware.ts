@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { updateSession } from "@/lib/supabase/middleware";
 import { AREA_ROLE, roleHome } from "@/lib/auth/roles";
 import type { Role } from "@/types/roles";
+import { TEACHER_SESSION_COOKIE, verifyTeacherSession } from "@/lib/auth/teacher-cookie";
 
 /**
  * First line of defence:
@@ -75,6 +76,10 @@ export async function middleware(request: NextRequest) {
 
   const { response, configured, userId, role, status } = await updateSession(request);
 
+  // Also check custom teacher_session cookie (for Employee ID + Portal Password login)
+  const teacherSessionToken = request.cookies.get(TEACHER_SESSION_COOKIE)?.value;
+  const teacherSession = teacherSessionToken ? await verifyTeacherSession(teacherSessionToken) : null;
+
   // redirect while keeping any refreshed auth cookies
   const redirectTo = (path: string, params?: Record<string, string>) => {
     const url = request.nextUrl.clone();
@@ -86,10 +91,16 @@ export async function middleware(request: NextRequest) {
     return res;
   };
 
+  if (teacherSession && area === "teacher") {
+    return response;
+  }
+
   const active = Boolean(userId && role && status === "active");
 
   if (area === "login") {
-    return active && role ? redirectTo(roleHome(role)) : response;
+    if (active && role) return redirectTo(roleHome(role));
+    if (teacherSession) return redirectTo("/teacher");
+    return response;
   }
 
 

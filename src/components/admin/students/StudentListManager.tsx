@@ -393,8 +393,8 @@ export default function StudentListManager({
 
       {/* Modal: Add or Edit Student */}
       {(isAddModalOpen || editingStudent) && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs overflow-y-auto">
-          <div className="my-8 w-full max-w-3xl rounded-2xl bg-white shadow-2xl border border-gray-100 overflow-hidden">
+        <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-black/50 p-3 sm:p-4 backdrop-blur-xs overflow-y-auto">
+          <div className="my-auto w-full max-w-3xl rounded-2xl bg-white shadow-2xl border border-gray-100 overflow-hidden">
             <div className="flex items-center justify-between border-b px-6 py-4 bg-gray-50/80">
               <div>
                 <h3 className="text-lg font-bold text-gray-900">

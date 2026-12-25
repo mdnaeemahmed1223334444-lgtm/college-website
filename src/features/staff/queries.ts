@@ -576,9 +576,10 @@ export async function getStaffList(filter?: StaffFilter): Promise<StaffProfileRe
           results = results.filter(
             (item) =>
               item.full_name.toLowerCase().includes(s) ||
+              (item.bangla_name && item.bangla_name.toLowerCase().includes(s)) ||
               item.employee_id.toLowerCase().includes(s) ||
-              item.email.toLowerCase().includes(s) ||
-              item.phone.includes(s) ||
+              (item.email || "").toLowerCase().includes(s) ||
+              (item.phone || "").includes(s) ||
               item.department.toLowerCase().includes(s)
           );
         }

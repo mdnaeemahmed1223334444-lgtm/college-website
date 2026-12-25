@@ -17,7 +17,7 @@ export const staffProfileSchema = z.object({
   designation: str(2, "Designation is required"),
   department: str(2, "Department is required"),
   email: z.preprocess((v) => v ?? "", z.string().email("Valid email required").or(z.literal(""))),
-  phone: str(6, "Valid phone number is required"),
+  phone: z.preprocess((v) => v ?? "", z.string().trim()),
   gender: strEnum(["male", "female", "other"] as const, "male"),
   blood_group: z.preprocess((v) => v || "A+", z.string().default("A+")),
   religion: strOpt,
@@ -25,7 +25,7 @@ export const staffProfileSchema = z.object({
   nid: strOpt,
   present_address: strOpt,
   permanent_address: strOpt,
-  highest_degree: str(2, "Highest degree is required"),
+  highest_degree: z.preprocess((v) => v ?? "", z.string().trim()),
   institution: strOpt,
   specialization: strOpt,
   experience_years: z.coerce.number().min(0).default(0),
@@ -43,6 +43,7 @@ export const staffProfileSchema = z.object({
   assigned_classes: z.array(z.string()).default([]),
   display_order: z.coerce.number().default(0),
   show_on_website: z.boolean().default(true),
+  portal_password: strOpt,
 });
 
 export const staffAssignmentSchema = z.object({

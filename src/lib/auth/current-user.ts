@@ -3,6 +3,8 @@ import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { privateSession } from "@/lib/supabase/private-session";
+import { privateAdmin } from "@/lib/supabase/private-server";
+import { TEACHER_SESSION_COOKIE, verifyTeacherSession } from "@/lib/auth/teacher-cookie";
 import type { Role } from "@/types/roles";
 import { roleHome, ROLE_LABEL } from "./roles";
 
@@ -18,12 +20,44 @@ const devBypass = () =>
   !process.env.PRIVATE_SUPABASE_ANON_KEY ||
   process.env.NODE_ENV !== "production";
 
+async function resolveTeacherFromCookie(): Promise<CurrentUser | null> {
+  try {
+    const cookieStore = await cookies();
+    const teacherCookie = cookieStore.get(TEACHER_SESSION_COOKIE)?.value;
+    if (!teacherCookie) return null;
+    const verified = await verifyTeacherSession(teacherCookie);
+    if (!verified) return null;
+    const admin = privateAdmin();
+    if (!admin) return null;
+    const { data: staff } = await admin
+      .from("staff_profiles")
+      .select("id, full_name, email, status")
+      .eq("id", verified.staffId)
+      .maybeSingle();
+    if (staff && staff.status === "active") {
+      return {
+        id: staff.id,
+        email: staff.email ?? null,
+        fullName: staff.full_name,
+        role: "teacher",
+      };
+    }
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
 /** The logged-in, ACTIVE user (or null). Cached per request. */
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   if (devBypass()) {
     try {
       const cookieStore = await cookies();
       const devRole = (cookieStore.get("dev_role")?.value as Role) || "admin";
+      if (devRole === "teacher") {
+        const realTeacher = await resolveTeacherFromCookie();
+        if (realTeacher) return realTeacher;
+      }
       return {
         id: "dev-user",
         email: `${devRole}@college.edu`,
@@ -41,6 +75,9 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   }
 
   try {
+    const realTeacher = await resolveTeacherFromCookie();
+    if (realTeacher) return realTeacher;
+
     const supabase = await privateSession();
     const {
       data: { user },
@@ -75,6 +112,10 @@ export async function requireRole(roles: Role[]): Promise<CurrentUser> {
       }
     } catch {
       // ignore
+    }
+    if (activeRole === "teacher") {
+      const realTeacher = await resolveTeacherFromCookie();
+      if (realTeacher) return realTeacher;
     }
     return {
       id: "dev-user",

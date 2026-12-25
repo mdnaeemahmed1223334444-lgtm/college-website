@@ -149,6 +149,46 @@ export async function getTeacherProfile(userId?: string): Promise<TeacherProfile
   const supabase = privateAdmin();
   if (supabase && userId && userId !== "dev-user") {
     try {
+      const { data: staff } = await supabase
+        .from("staff_profiles")
+        .select("*")
+        .or(`id.eq.${userId},user_id.eq.${userId}`)
+        .maybeSingle();
+
+      if (staff) {
+        return {
+          ...defaultTeacherProfile,
+          id: staff.id,
+          teacherCode: staff.employee_id || defaultTeacherProfile.teacherCode,
+          fullName: staff.full_name,
+          banglaName: staff.bangla_name || undefined,
+          designation: staff.designation || defaultTeacherProfile.designation,
+          department: staff.department || defaultTeacherProfile.department,
+          email: staff.email || "",
+          phone: staff.phone || "",
+          gender: staff.gender || "male",
+          dateOfBirth: staff.date_of_birth || undefined,
+          bloodGroup: staff.blood_group || "",
+          religion: staff.religion || "Islam",
+          joiningDate: staff.joining_date || defaultTeacherProfile.joiningDate,
+          qualification: staff.highest_degree || "",
+          specialization: staff.specialization || undefined,
+          roomNumber: staff.room_number || undefined,
+          address: staff.present_address || undefined,
+          bio: staff.bio || undefined,
+          photoUrl: staff.photo_url || undefined,
+          assignedClasses: Array.isArray(staff.assigned_subjects)
+            ? staff.assigned_subjects.map((sub: string, idx: number) => ({
+                className: staff.assigned_classes?.[idx] || "Assigned Class",
+                group: staff.department || "",
+                subject: sub,
+              }))
+            : defaultTeacherProfile.assignedClasses,
+          isClassTeacher: Boolean(staff.is_class_teacher),
+          classTeacherOf: staff.class_teacher_section || undefined,
+        };
+      }
+
       const { data: profile, error } = await supabase
         .from("profiles")
         .select("*")
